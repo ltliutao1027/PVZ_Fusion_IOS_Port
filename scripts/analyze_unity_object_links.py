@@ -30,7 +30,6 @@ MAX_CONFIGS = 1000
 MAX_REFS_PER_CONFIG = 400
 MAX_EDGES = 12000
 MAX_EXAMPLES = 250
-MAX_JSON_NODES = 100000
 
 def norm(value):
     value = unicodedata.normalize("NFKC", str(value)).casefold()
@@ -168,17 +167,19 @@ for path in config_paths:
             continue
         asset_hits = asset_index.get(key, [])
         glb_hits = glb_index.get(key, [])
+        current_matches = []
         if asset_hits:
             report["asset_path_match_count"] += 1
             report["match_kind_counts"]["exact_asset_path_component"] += 1
-            matches_for_config.append({"field": field, "value": value, "kind": "exact_asset_path_component",
-                                        "asset_paths": asset_hits[:5]})
+            current_matches.append({"field": field, "value": value, "kind": "exact_asset_path_component",
+                                    "asset_paths": asset_hits[:5]})
         if glb_hits:
             report["glb_node_match_count"] += 1
             report["match_kind_counts"]["exact_glb_node_name"] += 1
-            matches_for_config.append({"field": field, "value": value, "kind": "exact_glb_node_name",
-                                        "glb_nodes": glb_hits[:5]})
-        for edge in matches_for_config[-2:]:
+            current_matches.append({"field": field, "value": value, "kind": "exact_glb_node_name",
+                                    "glb_nodes": glb_hits[:5]})
+        matches_for_config.extend(current_matches)
+        for edge in current_matches:
             if report["edge_count"] >= MAX_EDGES:
                 report["truncated"] = True
                 break
