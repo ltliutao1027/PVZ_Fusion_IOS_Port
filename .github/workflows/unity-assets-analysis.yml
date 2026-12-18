@@ -113,8 +113,7 @@ jobs:
           done
           if [ "$LOADED" -ne 1 ]; then
             echo "AssetRipper did not finish loading the archive."
-            tail -n 200 assetripper.log 2>/dev/null || true
-            tail -n 100 assetripper-console.log || true
+            echo "See workflow step status; detailed runtime logs are intentionally not printed."
             exit 1
           fi
 
@@ -141,6 +140,11 @@ jobs:
         run: |
           python3 scripts/analyze_unity_bytes_structure.py
 
+      - name: Link level configuration references to exported assets
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_config_links.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -148,12 +152,7 @@ jobs:
           {
             echo "AssetRipper release: 2.0.0"
             echo "Linux x64 SHA256: 6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e"
-            echo
-            echo "## Console log (last 160 lines)"
-            tail -n 160 assetripper-console.log 2>/dev/null || true
-            echo
-            echo "## AssetRipper log (last 200 lines)"
-            tail -n 200 assetripper.log 2>/dev/null || true
+            echo "Runtime logs are retained only on the ephemeral runner and are not uploaded."
           } > unity-runtime-summary.txt
           python3 - <<'PY'
           import json
@@ -174,9 +173,10 @@ jobs:
             unity-input-report.json
             unity-export-report.json
             unity-content-report.json
+            unity-bytes-report.json
+            unity-bytes-structure-report.json
+            unity-config-link-report.json
             unity-runtime-summary.txt
-            assetripper-console.log
-            assetripper.log
           if-no-files-found: warn
           retention-days: 7
           compression-level: 6
