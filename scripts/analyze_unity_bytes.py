@@ -71,7 +71,7 @@ for path in files:
     records.append({
         "path": rel, "size_bytes": size, "sha256": hashlib.sha256(data).hexdigest(),
         "entropy": entropy(data), "format_guess": kind, "prefix_hex": prefix,
-        "printable_strings": printable_runs(data), "zlib_decompressed_size": zlib_ok,
+        "zlib_decompressed_size": zlib_ok,
     })
 
 report["samples"] = records[:MAX_SAMPLES]
@@ -90,7 +90,7 @@ print(json.dumps({
     "size_buckets": report["size_buckets"],
     "parent_directories": report["parent_directories"],
     "likely_formats": report["likely_formats"],
-    "sample_files": report["samples"][:30],
+    "sample_files": [{k: v for k, v in r.items() if k != "printable_strings"} for r in report["samples"][:30]],
     "largest_files": report["largest_files"][:20],
     "report_file": str(OUT),
     "report_size_bytes": OUT.stat().st_size,
