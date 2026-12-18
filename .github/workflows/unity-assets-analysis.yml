@@ -131,6 +131,11 @@ jobs:
         run: |
           python3 scripts/analyze_unity_json_content.py
 
+      - name: Analyze Unity binary level and configuration data
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_bytes.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
