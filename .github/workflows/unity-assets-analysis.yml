@@ -136,6 +136,11 @@ jobs:
         run: |
           python3 scripts/analyze_unity_bytes.py
 
+      - name: Parse readable Unity bytes configuration schemas
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_bytes_structure.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
