@@ -144,6 +144,11 @@ jobs:
         run: |
           python3 scripts/analyze_unity_config_links.py
 
+      - name: Analyze GLB model hierarchy and asset references
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_glb_structure.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -175,6 +180,7 @@ jobs:
             unity-bytes-report.json
             unity-bytes-structure-report.json
             unity-config-link-report.json
+            unity-glb-structure-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
