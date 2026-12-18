@@ -30,7 +30,7 @@ if APK.exists():
 
     with target.open("rb") as f:
         head = f.read(256)
-    parts = head.split(b"\\0")
+    parts = head.split(b"\0")
     header_strings = []
     for part in parts[:4]:
         if not part:
@@ -48,7 +48,7 @@ if APK.exists():
         "sha256": h.hexdigest(),
         "first_32_bytes_hex": head[:32].hex(),
         "header_strings": header_strings,
-        "looks_like_unityfs": head.startswith(b"UnityFS\\0"),
+        "looks_like_unityfs": head.startswith(b"UnityFS\0"),
     }
     Path("unity-input-report.json").write_text(json.dumps(input_report, indent=2), encoding="utf-8")
     print(json.dumps(input_report, indent=2))
