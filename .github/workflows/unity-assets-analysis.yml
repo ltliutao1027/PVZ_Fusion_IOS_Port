@@ -116,7 +116,6 @@ jobs:
         if: always()
         run: |
           python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk 2>/dev/null || true
-          echo "## AssetRipper runtime" >> unity-export-report.json
           {
             echo "AssetRipper release: 2.0.0"
             echo "Linux x64 SHA256: 6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e"
