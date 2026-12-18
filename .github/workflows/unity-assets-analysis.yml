@@ -1,0 +1,153 @@
+name: Unity asset extraction analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the Android APK"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-unity-assets-analysis
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extract and inspect Unity assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Download Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "PVZ_Fusion_4.2_AZ.apk"
+          ls -lh PVZ_Fusion_4.2_AZ.apk
+
+      - name: Extract Unity data archive and inspect its header
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk
+          rm -f PVZ_Fusion_4.2_AZ.apk
+          test -s work/unity-input/data.unity3d
+          cat unity-input-report.json
+
+      - name: Download pinned AssetRipper Linux x64 release
+        run: |
+          mkdir -p tools/assetripper
+          curl -fL --retry 3 \
+            "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz" \
+            -o /tmp/AssetRipper_linux_x64.tar.xz
+          echo "6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e  /tmp/AssetRipper_linux_x64.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/AssetRipper_linux_x64.tar.xz -C tools/assetripper
+          RIPPER="$(find tools/assetripper -type f -name AssetRipper -perm -u+x -print -quit)"
+          test -n "$RIPPER"
+          echo "ASSET_RIPPER=$PWD/$RIPPER" >> "$GITHUB_ENV"
+          chmod +x "$RIPPER"
+          "$RIPPER" --help || true
+
+      - name: Load Unity data archive and export primary assets
+        timeout-minutes: 150
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/primary-export
+          "$ASSET_RIPPER" --headless --port 6969 --log-path "$PWD/assetripper.log" > assetripper-console.log 2>&1 &
+          RIPPER_PID=$!
+          cleanup() {
+            kill "$RIPPER_PID" 2>/dev/null || true
+            wait "$RIPPER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:6969/Commands -o /tmp/assetripper-commands.html; then
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "AssetRipper web service did not become ready."
+            cat assetripper-console.log
+            exit 1
+          fi
+
+          echo "Loading extracted data.unity3d..."
+          curl -sS -o /tmp/load-response.txt -w "Load HTTP status: %{http_code}\n" \
+            -X POST http://127.0.0.1:6969/LoadFile \
+            --data-urlencode "Path=$PWD/work/unity-input/data.unity3d"
+
+          LOADED=0
+          for i in $(seq 1 180); do
+            if curl -fsS http://127.0.0.1:6969/Commands -o /tmp/assetripper-commands.html && \
+               grep -q "/Export/PrimaryContent" /tmp/assetripper-commands.html; then
+              LOADED=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$LOADED" -ne 1 ]; then
+            echo "AssetRipper did not finish loading the archive."
+            tail -n 200 assetripper.log 2>/dev/null || true
+            tail -n 100 assetripper-console.log || true
+            exit 1
+          fi
+
+          echo "Exporting primary content..."
+          curl -sS -o /tmp/export-response.txt -w "Export HTTP status: %{http_code}\n" \
+            -X POST http://127.0.0.1:6969/Export/PrimaryContent \
+            --data-urlencode "Path=$PWD/work/primary-export"
+          test -d work/primary-export
+          find work/primary-export -type f | head -n 40
+          tail -n 100 assetripper.log 2>/dev/null || true
+
+      - name: Generate compact Unity asset report
+        if: always()
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk 2>/dev/null || true
+          echo "## AssetRipper runtime" >> unity-export-report.json
+          {
+            echo "AssetRipper release: 2.0.0"
+            echo "Linux x64 SHA256: 6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e"
+            echo
+            echo "## Console log (last 160 lines)"
+            tail -n 160 assetripper-console.log 2>/dev/null || true
+            echo
+            echo "## AssetRipper log (last 200 lines)"
+            tail -n 200 assetripper.log 2>/dev/null || true
+          } > unity-runtime-summary.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("unity-export-report.json")
+          data = json.loads(p.read_text()) if p.exists() else {}
+          data["assetripper_version"] = "2.0.0"
+          data["input_report_present"] = Path("unity-input-report.json").exists()
+          p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+          PY
+
+      - name: Upload compact analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-unity-assets-analysis
+          path: |
+            unity-input-report.json
+            unity-export-report.json
+            unity-runtime-summary.txt
+            assetripper-console.log
+            assetripper.log
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 6
