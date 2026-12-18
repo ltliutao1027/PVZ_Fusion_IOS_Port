@@ -23,7 +23,7 @@ MAX_NAMES_PER_MODEL = 35
 
 def norm(value):
     value = unicodedata.normalize("NFKC", str(value)).casefold()
-    return re.sub(r"[^\\w]", "", value, flags=re.UNICODE)
+    return re.sub(r"[^\w]", "", value, flags=re.UNICODE)
 
 def safe_name(value):
     if not isinstance(value, str) or not value or len(value) > 120 or SENSITIVE.search(value):
@@ -70,7 +70,7 @@ def parse_glb(path):
         if json_data is None:
             return None, "missing_json_chunk"
     try:
-        doc = json.loads(json_data.decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+        doc = json.loads(json_data.decode("utf-8").rstrip(" \t\r\n\0"))
     except Exception:
         return None, "invalid_json_chunk"
     return doc, None
