@@ -1,0 +1,64 @@
+name: Initial Unity IL2CPP analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the original game archives"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-il2cpp-analysis
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    name: Download and inspect original game binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Download original archives from this private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "PVZ_Fusion_4.2_AZ.apk" \
+            --pattern "PVZ_Fusion_4.2_PC.zip"
+          ls -lh PVZ_Fusion_4.2_AZ.apk PVZ_Fusion_4.2_PC.zip
+
+      - name: Extract IL2CPP binaries and metadata
+        run: python3 scripts/extract_il2cpp_inputs.py "${{ inputs.release_tag }}"
+
+      - name: Record toolchain and archive information
+        run: |
+          {
+            echo "## Runner"
+            uname -a
+            python3 --version
+            echo
+            echo "## Archive integrity"
+            sha256sum PVZ_Fusion_4.2_AZ.apk PVZ_Fusion_4.2_PC.zip
+            echo
+            echo "## Extracted binary formats"
+            file work/extracted/*
+          } | tee -a analysis-summary.txt
+          cat analysis-report.json >> analysis-summary.txt
+
+      - name: Upload compact analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-il2cpp-initial-report
+          path: |
+            analysis-report.json
+            analysis-summary.txt
+          if-no-files-found: error
+          retention-days: 7
