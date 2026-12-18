@@ -1,0 +1,113 @@
+name: IL2CPP structure analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the original game archives"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-il2cpp-dump
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    name: Reconstruct IL2CPP type and method declarations
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Download original archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "PVZ_Fusion_4.2_AZ.apk" \
+            --pattern "PVZ_Fusion_4.2_PC.zip"
+          ls -lh PVZ_Fusion_4.2_AZ.apk PVZ_Fusion_4.2_PC.zip
+
+      - name: Extract IL2CPP inputs
+        run: python3 scripts/extract_il2cpp_inputs.py "${{ inputs.release_tag }}"
+
+      - name: Build pinned Il2CppDumper source
+        run: |
+          git clone --filter=blob:none https://github.com/ChanGu54/Il2CppDumper.git tools/Il2CppDumper
+          git -C tools/Il2CppDumper checkout cbd5daba1e0cc1b6dcabda46191d988b694c5222
+          dotnet build tools/Il2CppDumper/Il2CppDumper.sln -c Release --nologo
+          find tools/Il2CppDumper -path "*/bin/Release/net8.0/Il2CppDumper.dll" -print
+
+      - name: Run Android ARM64 and Windows x64 analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          DUMPER_DLL="$(find tools/Il2CppDumper -path "*/bin/Release/net8.0/Il2CppDumper.dll" -print -quit)"
+          test -n "$DUMPER_DLL"
+          CONFIG="$(dirname "$DUMPER_DLL")/config.json"
+          python3 - "$CONFIG" <<'PY'
+          import json, sys
+          p = sys.argv[1]
+          c = json.load(open(p, encoding="utf-8"))
+          c["RequireAnyKey"] = False
+          c["GenerateDummyDll"] = False
+          c["GenerateStruct"] = False
+          c["DumpMethod"] = True
+          c["DumpField"] = True
+          c["DumpProperty"] = False
+          c["DumpAttribute"] = False
+          json.dump(c, open(p, "w", encoding="utf-8"), indent=2)
+          PY
+          mkdir -p work/dump/android-arm64 work/dump/windows-x64
+          run_dump() {
+            label="$1"; binary="$2"; metadata="$3"; out="$4"
+            echo "===== $label ====="
+            set +e
+            timeout 35m dotnet "$DUMPER_DLL" "$binary" "$metadata" "$out" > "$out/dumper.log" 2>&1 </dev/null
+            status=$?
+            set -e
+            echo "$status" > "$out/exit-code.txt"
+            tail -n 60 "$out/dumper.log" || true
+            echo "$label exit code: $status"
+          }
+          run_dump "Android ARM64" \
+            "work/extracted/android-arm64-libil2cpp.so" \
+            "work/extracted/android-global-metadata.dat" \
+            "work/dump/android-arm64"
+          run_dump "Windows x64" \
+            "work/extracted/windows-GameAssembly.dll" \
+            "work/extracted/windows-global-metadata.dat" \
+            "work/dump/windows-x64"
+
+      - name: Generate compact structure report
+        if: always()
+        run: |
+          python3 scripts/summarize_il2cpp_dump.py
+          echo "## Analysis output files" >> analysis-summary.txt
+          find work/dump -type f -printf '%p (%s bytes)\n' 2>/dev/null | head -n 200 >> analysis-summary.txt || true
+
+      - name: Upload compact analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-il2cpp-structure-report
+          path: |
+            analysis-report.json
+            analysis-summary.txt
+            work/dump/**/dumper.log
+            work/dump/**/exit-code.txt
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 6
