@@ -49,11 +49,25 @@ jobs:
             -o /tmp/AssetRipper_linux_x64.tar.xz
           echo "6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e  /tmp/AssetRipper_linux_x64.tar.xz" | sha256sum -c -
           tar -xJf /tmp/AssetRipper_linux_x64.tar.xz -C tools/assetripper
-          RIPPER="$(find tools/assetripper -type f -name AssetRipper -perm -u+x -print -quit)"
-          test -n "$RIPPER"
-          echo "ASSET_RIPPER=$PWD/$RIPPER" >> "$GITHUB_ENV"
+          echo "Extracted AssetRipper package contents:"
+          find tools/assetripper -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -n 100
+          echo "Detecting the Linux ELF application host..."
+          RIPPER=""
+          while IFS= read -r candidate; do
+            if file "$candidate" | grep -q "ELF .* executable"; then
+              RIPPER="$candidate"
+              break
+            fi
+          done < <(find tools/assetripper -type f -print)
+          if [ -z "$RIPPER" ]; then
+            echo "No ELF executable found in the official AssetRipper archive."
+            find tools/assetripper -maxdepth 3 -type f -exec file {} \\;
+            exit 1
+          fi
           chmod +x "$RIPPER"
-          "$RIPPER" --help || true
+          echo "Detected executable: $RIPPER"
+          echo "ASSET_RIPPER=$PWD/$RIPPER" >> "$GITHUB_ENV"
+          "$RIPPER" --help
 
       - name: Load Unity data archive and export primary assets
         timeout-minutes: 150
