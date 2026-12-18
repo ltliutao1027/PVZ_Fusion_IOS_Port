@@ -130,7 +130,6 @@ jobs:
         if: success()
         run: |
           python3 scripts/analyze_unity_json_content.py
-          cat unity-content-report.json | head -n 240
 
       - name: Generate compact Unity asset report
         if: always()
