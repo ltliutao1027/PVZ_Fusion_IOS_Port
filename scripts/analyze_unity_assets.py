@@ -69,5 +69,33 @@ export_report = {
     "extensions": dict(sorted(counts.items(), key=lambda item: (-item[1], item[0]))),
     "sample_files": [str(p.relative_to(EXPORT)) for p in sorted(files)[:80]],
 }
+# Build a lightweight inventory to identify game-specific assets without uploading the
+# full 1.5 GB export. Match both paths and filenames; keep only a bounded sample.
+KEYWORDS = {
+    "plants": ["plant", "pea", "sunflower", "wallnut", "wall-nut", "potato", "cherry", "cactus", "gatling", "torchwood"],
+    "zombies": ["zombie", "gargantuar", "imp", "conehead", "buckethead", "football", "newspaper", "dancing"],
+    "levels_and_modes": ["level", "stage", "scene", "world", "map", "battle", "challenge", "minigame", "survival", "adventure"],
+    "ui": ["ui", "button", "panel", "menu", "hud", "canvas", "icon", "font"],
+    "audio": ["audio", "sound", "music", "voice", "bgm", "sfx"],
+    "effects": ["effect", "particle", "projectile", "bullet", "explosion", "animation", "anim"],
+}
+path_hits = {group: [] for group in KEYWORDS}
+for path in files:
+    lowered = str(path.relative_to(EXPORT)).lower()
+    for group, words in KEYWORDS.items():
+        if any(word in lowered for word in words):
+            if len(path_hits[group]) < 250:
+                path_hits[group].append(str(path.relative_to(EXPORT)))
+
+top_level = Counter()
+for path in files:
+    rel = path.relative_to(EXPORT)
+    top_level[rel.parts[0] if rel.parts else "[root]"] += 1
+
+export_report["top_level_directories"] = dict(top_level.most_common(80))
+export_report["keyword_path_matches"] = path_hits
+export_report["scene_files"] = [str(p.relative_to(EXPORT)) for p in files if p.suffix.lower() in {".unity", ".scene"}][:250]
+export_report["prefab_files"] = [str(p.relative_to(EXPORT)) for p in files if p.suffix.lower() == ".prefab"][:250]
+export_report["asset_bundle_files"] = [str(p.relative_to(EXPORT)) for p in files if p.suffix.lower() in {".asset", ".bundle", ".ab"}][:250]
 Path("unity-export-report.json").write_text(json.dumps(export_report, indent=2), encoding="utf-8")
 print(json.dumps(export_report, indent=2))
