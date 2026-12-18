@@ -26,7 +26,7 @@ jobs:
 
       - name: Validate analysis script syntax
         run: |
-          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py
 
       - name: Download Android APK
         env:
@@ -153,6 +153,11 @@ jobs:
         run: |
           python3 scripts/analyze_unity_glb_structure.py
 
+      - name: Reconstruct cross-links between game configs, models, and assets
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_object_links.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -185,6 +190,7 @@ jobs:
             unity-bytes-structure-report.json
             unity-config-link-report.json
             unity-glb-structure-report.json
+            unity-object-link-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
