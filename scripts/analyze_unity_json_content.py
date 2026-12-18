@@ -8,7 +8,9 @@ import re
 ROOT = Path("work/primary-export")
 OUT = Path("unity-content-report.json")
 MAX_FILE_BYTES = 64 * 1024 * 1024
-MAX_NODES_PER_FILE = 250_000
+MAX_NODES_PER_FILE = 100_000
+MAX_TOTAL_NODES = 20_000_000
+MAX_UNIQUE_STRINGS = 50_000
 MAX_EXAMPLES = 300
 
 GROUPS = {
@@ -36,7 +38,7 @@ def walk(value, counters, examples, budget, depth=0):
         for child in value:
             walk(child, counters, examples, budget, depth + 1)
     elif isinstance(value, str):
-        if len(value) <= 500:
+        if len(value) <= 500 and (value in counters["string_values"] or len(counters["string_values"]) < MAX_UNIQUE_STRINGS):
             counters["string_values"][value] += 1
         if KEY_RE.search(value):
             counters["keyword_strings"] += 1
@@ -61,7 +63,10 @@ report = {
     "named_objects": [],
     "errors": [],
 }
+total_nodes_remaining = MAX_TOTAL_NODES
 for path in files:
+    if total_nodes_remaining <= 0:
+        break
     rel = str(path.relative_to(ROOT))
     for group, pattern in GROUPS.items():
         if pattern.search(rel) and len(report["file_keyword_matches"][group]) < MAX_EXAMPLES:
@@ -76,8 +81,10 @@ for path in files:
         report["root_types"][type(data).__name__] += 1
         examples = {**{name: [] for name in GROUPS}, "key_hits": []}
         local = {"keys": Counter(), "string_values": Counter(), "array_lengths": Counter(), "keyword_strings": 0}
-        budget = [MAX_NODES_PER_FILE]
+        budget = [min(MAX_NODES_PER_FILE, total_nodes_remaining)]
         walk(data, local, examples, budget)
+        visited = min(MAX_NODES_PER_FILE, total_nodes_remaining) - budget[0]
+        total_nodes_remaining -= visited
         if budget[0] <= 0:
             report["truncated_walk_count"] += 1
         for name in ("keys", "string_values", "array_lengths"):
@@ -102,6 +109,8 @@ for path in files:
         if len(report["errors"]) < 100:
             report["errors"].append({"file": rel, "error": str(exc)[:300]})
 
+report["nodes_scanned_upper_bound"] = MAX_TOTAL_NODES - total_nodes_remaining
+report["remaining_files_not_walked"] = max(0, len(files) - report["parsed_file_count"] - report["skipped_large_file_count"] - report["invalid_json_count"])
 report["top_keys"] = report.pop("keys").most_common(250)
 report["top_string_values"] = report.pop("string_values").most_common(300)
 report["common_array_lengths"] = report.pop("array_lengths").most_common(40)
