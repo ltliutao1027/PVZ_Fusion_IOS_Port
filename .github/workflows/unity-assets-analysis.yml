@@ -123,7 +123,7 @@ jobs:
             -X POST http://127.0.0.1:6969/Export/PrimaryContent \
             --data-urlencode "Path=$PWD/work/primary-export"
           test -d work/primary-export
-          find work/primary-export -type f | head -n 40
+          find work/primary-export -type f -print | sed -n '1,40p'
           tail -n 100 assetripper.log 2>/dev/null || true
 
       - name: Generate compact Unity asset report
