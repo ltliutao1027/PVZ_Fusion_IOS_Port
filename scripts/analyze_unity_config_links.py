@@ -33,12 +33,14 @@ def safe_scalar(value):
 
 asset_files = sorted(p for p in ROOT.rglob("*") if p.is_file()) if ROOT.exists() else []
 asset_index = {}
+GENERIC_PARTS = {"assets", "resources", "resource", "prefab", "texture", "sprite", "default", "game", "plant", "zombie", "ui", "audio", "effect", "material", "animation"}
 for path in asset_files:
     rel = str(path.relative_to(ROOT))
-    stem = path.stem
-    key = norm(stem)
-    if len(key) >= 2:
-        asset_index.setdefault(key, []).append(rel)
+    parts = list(path.relative_to(ROOT).parts[:-1]) + [path.stem]
+    for part in parts:
+        key = norm(part)
+        if len(key) >= 2 and key not in GENERIC_PARTS:
+            asset_index.setdefault(key, []).append(rel)
 
 configs = sorted(ROOT.rglob("*.bytes")) if ROOT.exists() else []
 report = {
@@ -101,11 +103,6 @@ for path in configs:
         if len(key) < 3:
             continue
         candidates = asset_index.get(key, [])
-        if not candidates:
-            # Conservative substring matching; avoid broad matches for short names.
-            candidates = [asset for asset_key, paths in asset_index.items()
-                          if len(asset_key) >= 4 and (key in asset_key or asset_key in key)
-                          for asset in paths[:3]][:MAX_MATCHES_PER_FILE]
         if candidates:
             matches.append({
                 "field": ref["field"],
