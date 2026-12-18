@@ -126,6 +126,12 @@ jobs:
           find work/primary-export -type f -print | sed -n '1,40p'
           tail -n 100 assetripper.log 2>/dev/null || true
 
+      - name: Analyze Unity JSON content and object references
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_json_content.py
+          cat unity-content-report.json | head -n 240
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -158,6 +164,7 @@ jobs:
           path: |
             unity-input-report.json
             unity-export-report.json
+            unity-content-report.json
             unity-runtime-summary.txt
             assetripper-console.log
             assetripper.log
