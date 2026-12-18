@@ -93,7 +93,7 @@ jobs:
           done
           if [ "$READY" -ne 1 ]; then
             echo "AssetRipper web service did not become ready."
-            cat assetripper-console.log
+            echo "Detailed runtime logs are intentionally not printed."
             exit 1
           fi
 
@@ -123,7 +123,6 @@ jobs:
             --data-urlencode "Path=$PWD/work/primary-export"
           test -d work/primary-export
           find work/primary-export -type f -print | sed -n '1,40p'
-          tail -n 100 assetripper.log 2>/dev/null || true
 
       - name: Analyze Unity JSON content and object references
         if: success()
