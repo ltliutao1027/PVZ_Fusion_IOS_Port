@@ -24,6 +24,10 @@ jobs:
       - name: Checkout analysis scripts
         uses: actions/checkout@v4
 
+      - name: Validate analysis script syntax
+        run: |
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py
+
       - name: Download Android APK
         env:
           GH_TOKEN: ${{ github.token }}
