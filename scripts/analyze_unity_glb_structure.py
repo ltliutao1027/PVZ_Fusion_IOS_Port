@@ -178,7 +178,7 @@ for path in glbs:
         if len(key) < 3:
             continue
         report["node_name_reference_count"] += 1
-        candidates = stem_index.get(key, [])
+        candidates = [candidate for candidate in stem_index.get(key, []) if candidate != rel]
         if candidates:
             report["node_name_match_count"] += 1
             if len(report["node_asset_matches"]) < 300:
