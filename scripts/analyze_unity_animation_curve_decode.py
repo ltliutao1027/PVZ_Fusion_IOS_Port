@@ -205,6 +205,16 @@ for obj in env.objects:
         delta_pose = get(muscle, "m_DeltaPose")
         dof_array = as_list(get(delta_pose, "m_DoFArray"))
         tdof_array = as_list(get(delta_pose, "m_TDoFArray"))
+        goal_array = as_list(get(delta_pose, "m_GoalArray"))
+        active_value_delta_details = []
+        for index in active_indices:
+            if 0 <= index < len(value_array_delta):
+                item = value_array_delta[index]
+                active_value_delta_details.append({
+                    "index": index,
+                    "fields": {key: get(item, key) for key in ("m_Start", "m_Stop")}
+                })
+
         def compact_value(value):
             if value is None or isinstance(value, (str, int, float, bool)):
                 return value
@@ -301,6 +311,15 @@ for obj in env.objects:
                 "active_index_nonzero_delta_values": active_delta_nonzero[:200],
                 "muscle_field_types": muscle_field_types,
                 "delta_pose_field_types": delta_pose_field_types,
+                "goal_array_count": len(goal_array),
+                "goal_array_element_types": dict(Counter(type(x).__name__ for x in goal_array)),
+                "goal_array_sample": [compact_value(x) for x in goal_array[:80]],
+                "root_transform": compact_value(get(delta_pose, "m_RootX")),
+                "look_at_position": compact_value(get(delta_pose, "m_LookAtPosition")),
+                "look_at_weight": compact_value(get(delta_pose, "m_LookAtWeight")),
+                "left_hand_pose": compact_value(get(delta_pose, "m_LeftHandPose")),
+                "right_hand_pose": compact_value(get(delta_pose, "m_RightHandPose")),
+                "active_value_delta_details": active_value_delta_details[:200],
                 "value_delta_element_type_counts": dict(delta_value_type_counts),
                 "delta_pose_dof_nonzero_count": len(dof_nonzero),
                 "delta_pose_dof_nonzero_sample": dof_nonzero[:100],
