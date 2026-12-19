@@ -173,6 +173,12 @@ jobs:
         run: |
           python3 scripts/analyze_unity_object_reference_resolution.py
 
+      - name: Build Unity GUID cross-link index
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_guid_crosslinks.py
+          python3 scripts/analyze_unity_guid_crosslinks.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -209,6 +215,7 @@ jobs:
             unity-scene-ui-report.json
             unity-serialized-links-report.json
             unity-object-reference-resolution-report.json
+            unity-guid-crosslink-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
