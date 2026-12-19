@@ -49,6 +49,10 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check UnityPy
 
+      - name: Install Unity IL2CPP typetree generator
+        run: |
+          python3 -m pip install --disable-pip-version-check TypeTreeGeneratorAPI
+
       - name: Download pinned AssetRipper Linux x64 release
         run: |
           mkdir -p tools/assetripper
@@ -346,6 +350,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_gameplay_system_map.py
           python3 scripts/analyze_il2cpp_gameplay_system_map.py
 
+      - name: Decode PlantFusionRecipes serialized instances
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_fusion_recipes.py
+          python3 scripts/analyze_unity_fusion_recipes.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -391,6 +401,7 @@ jobs:
             unity-sprite-atlas-map-report.json
             unity-sprite-texture-validation-report.json
             unity-raw-object-index-report.json
+            unity-fusion-recipes-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
