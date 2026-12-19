@@ -26,7 +26,7 @@ jobs:
 
       - name: Validate analysis script syntax
         run: |
-          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py scripts/analyze_unity_guid_crosslinks.py scripts/analyze_unity_guid_contexts.py scripts/analyze_unity_bone_models.py scripts/analyze_unity_animation_assets.py scripts/analyze_unity_reanim_resources.py scripts/analyze_unity_sprite_atlas_map.py scripts/analyze_unity_raw_object_index.py scripts/analyze_unity_raw_animation_index.py scripts/analyze_unity_animation_nested.py scripts/analyze_unity_animation_curve_decode.py scripts/analyze_unity_animation_hierarchy.py scripts/analyze_unity_animation_controller_links.py scripts/analyze_unity_animation_relative_paths.py scripts/analyze_unity_animation_runtime_assignment.py
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_il2cpp_runtime_index.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py scripts/analyze_unity_guid_crosslinks.py scripts/analyze_unity_guid_contexts.py scripts/analyze_unity_bone_models.py scripts/analyze_unity_animation_assets.py scripts/analyze_unity_reanim_resources.py scripts/analyze_unity_sprite_atlas_map.py scripts/analyze_unity_raw_object_index.py scripts/analyze_unity_raw_animation_index.py scripts/analyze_unity_animation_nested.py scripts/analyze_unity_animation_curve_decode.py scripts/analyze_unity_animation_hierarchy.py scripts/analyze_unity_animation_controller_links.py scripts/analyze_unity_animation_relative_paths.py scripts/analyze_unity_animation_runtime_assignment.py
 
       - name: Download Android APK
         env:
@@ -267,6 +267,64 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_animation_runtime_assignment.py
           python3 scripts/analyze_unity_animation_runtime_assignment.py
 
+      - name: Prepare Android IL2CPP metadata
+        if: success()
+        run: |
+          mkdir -p work/il2cpp-input
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("PVZ_Fusion_4.2_AZ.apk")
+          with zipfile.ZipFile(apk) as z:
+              candidates = [n for n in z.namelist() if n.endswith("global-metadata.dat")]
+              if not candidates:
+                  raise SystemExit("global-metadata.dat not found in APK")
+              chosen = candidates[0]
+              Path("work/il2cpp-input/global-metadata.dat").write_bytes(z.read(chosen))
+              print(f"Extracted {chosen}")
+          PY
+
+      - name: Download Windows IL2CPP binary
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --pattern "PVZ_Fusion_4.2_PC.zip" --dir work/pc
+          mkdir -p work/pc-unpacked
+          unzip -q work/pc/PVZ_Fusion_4.2_PC.zip -d work/pc-unpacked
+          BINARY="$(find work/pc-unpacked -type f -name GameAssembly.dll -print -quit)"
+          test -n "$BINARY"
+          echo "IL2CPP_BINARY=$BINARY" >> "$GITHUB_ENV"
+          echo "Found GameAssembly.dll"
+
+      - name: Download Il2CppDumper
+        if: success()
+        run: |
+          mkdir -p tools/il2cppdumper
+          curl -fL "https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip" -o /tmp/il2cppdumper.zip
+          unzip -q /tmp/il2cppdumper.zip -d tools/il2cppdumper
+          DUMPER="$(find tools/il2cppdumper -type f -name Il2CppDumper.dll -print -quit)"
+          test -n "$DUMPER"
+          echo "IL2CPP_DUMPER=$DUMPER" >> "$GITHUB_ENV"
+
+      - name: Setup .NET runtime for Il2CppDumper
+        if: success()
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Run Il2CppDumper
+        if: success()
+        run: |
+          mkdir -p work/il2cpp-dump
+          dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"
+
+      - name: Index IL2CPP runtime and animation logic
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_runtime_index.py
+          python3 scripts/analyze_il2cpp_runtime_index.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -319,6 +377,7 @@ jobs:
             unity-animation-runtime-assignment-report.json
             unity-animation-relative-path-report.json
             unity-runtime-summary.txt
+            il2cpp-runtime-index-report.json
           if-no-files-found: warn
           retention-days: 7
           compression-level: 6
