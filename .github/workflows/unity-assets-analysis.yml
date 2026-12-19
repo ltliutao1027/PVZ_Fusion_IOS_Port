@@ -26,7 +26,7 @@ jobs:
 
       - name: Validate analysis script syntax
         run: |
-          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_il2cpp_runtime_index.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py scripts/analyze_unity_guid_crosslinks.py scripts/analyze_unity_guid_contexts.py scripts/analyze_unity_bone_models.py scripts/analyze_unity_animation_assets.py scripts/analyze_unity_reanim_resources.py scripts/analyze_unity_sprite_atlas_map.py scripts/analyze_unity_raw_object_index.py scripts/analyze_unity_raw_animation_index.py scripts/analyze_unity_animation_nested.py scripts/analyze_unity_animation_curve_decode.py scripts/analyze_unity_animation_hierarchy.py scripts/analyze_unity_animation_controller_links.py scripts/analyze_unity_animation_relative_paths.py scripts/analyze_unity_animation_runtime_assignment.py
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_il2cpp_runtime_index.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py scripts/analyze_unity_guid_crosslinks.py scripts/analyze_unity_guid_contexts.py scripts/analyze_unity_bone_models.py scripts/analyze_unity_animation_assets.py scripts/analyze_unity_reanim_resources.py scripts/analyze_unity_sprite_atlas_map.py scripts/analyze_unity_raw_object_index.py scripts/analyze_unity_raw_animation_index.py scripts/analyze_unity_animation_nested.py scripts/analyze_unity_animation_curve_decode.py scripts/analyze_unity_animation_hierarchy.py scripts/analyze_unity_animation_controller_links.py scripts/analyze_unity_animation_relative_paths.py scripts/analyze_unity_animation_runtime_assignment.py scripts/analyze_il2cpp_gameplay_system_map.py
 
       - name: Download Android APK
         env:
@@ -337,6 +337,8 @@ jobs:
         run: |
           python3 -m py_compile scripts/analyze_il2cpp_runtime_index.py
           python3 scripts/analyze_il2cpp_runtime_index.py
+          python3 -m py_compile scripts/analyze_il2cpp_gameplay_system_map.py
+          python3 scripts/analyze_il2cpp_gameplay_system_map.py
 
       - name: Generate compact Unity asset report
         if: always()
@@ -392,6 +394,7 @@ jobs:
             unity-runtime-summary.txt
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
+            il2cpp-gameplay-system-map-report.json
           if-no-files-found: warn
           retention-days: 7
           compression-level: 6
