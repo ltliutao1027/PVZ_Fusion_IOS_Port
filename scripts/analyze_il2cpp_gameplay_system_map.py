@@ -13,7 +13,9 @@ targets = {
     "Plant", "Zombie", "Bullet", "Level", "WaveManager", "ZombieSpawnData",
     "OrderedSpawn", "GridSystem", "BoardGrid", "PlantFusionRecipes",
     "DrawCardManager", "Card", "Mower", "LawnMower", "BoardSpawner",
-    "GameManager", "SpatialGrid2D"
+    "GameManager", "SpatialGrid2D", "PlantType", "ZombieType", "BulletType",
+    "LevelType", "DamageType", "Layer", "BoxType", "SceneType", "GameMode",
+    "ArmorType", "Team"
 }
 all_types = []
 blocks = []
