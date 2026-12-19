@@ -267,6 +267,14 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_animation_runtime_assignment.py
           python3 scripts/analyze_unity_animation_runtime_assignment.py
 
+      - name: Re-download APK for IL2CPP metadata
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk"
+
       - name: Prepare Android IL2CPP metadata
         if: success()
         run: |
