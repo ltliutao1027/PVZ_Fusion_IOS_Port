@@ -292,19 +292,24 @@ jobs:
               print(f"Extracted {chosen}")
           PY
 
-      - name: Download Windows IL2CPP binary
+      - name: Extract Android IL2CPP binary matching APK metadata
         if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --pattern "PVZ_Fusion_4.2_PC.zip" --dir work/pc
-          mkdir -p work/pc-unpacked
-          unzip -q work/pc/PVZ_Fusion_4.2_PC.zip -d work/pc-unpacked
-          BINARY="$(find work/pc-unpacked -type f -name GameAssembly.dll -print -quit)"
-          test -n "$BINARY"
-          echo "IL2CPP_BINARY=$BINARY" >> "$GITHUB_ENV"
-          echo "Found GameAssembly.dll"
-
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("PVZ_Fusion_4.2_AZ.apk")
+          with zipfile.ZipFile(apk) as z:
+              candidates = [n for n in z.namelist() if n.endswith("libil2cpp.so") and "arm64-v8a" in n]
+              if not candidates:
+                  raise SystemExit("Android arm64-v8a libil2cpp.so not found in APK")
+              chosen = candidates[0]
+              out = Path("work/il2cpp-input/libil2cpp.so")
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(z.read(chosen))
+              print(f"Extracted matching Android binary: {chosen} ({out.stat().st_size} bytes)")
+          PY
+          echo "IL2CPP_BINARY=$PWD/work/il2cpp-input/libil2cpp.so" >> "$GITHUB_ENV"
       - name: Download Il2CppDumper
         if: success()
         run: |
