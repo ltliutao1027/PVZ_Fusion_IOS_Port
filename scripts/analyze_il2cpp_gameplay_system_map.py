@@ -30,7 +30,7 @@ for lineno, line in enumerate(lines, 1):
         all_types.append(item)
         active = item
         depth = line.count("{") - line.count("}")
-        if depth <= 0 and kind == "enum":
+        if depth <= 0 and "{" in line and kind == "enum":
             active = None
         continue
     if active is not None:
