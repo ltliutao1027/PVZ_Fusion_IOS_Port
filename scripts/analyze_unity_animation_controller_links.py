@@ -235,7 +235,7 @@ for a in animators:
 
 # Trace only lightweight serialized containers. The previous generic attrs()/dir()
 # walk expanded every UnityPy wrapper for every asset and could run for hours.
-TARGET_PATH_IDS = {7844, 5110, 5111}
+TARGET_PATH_IDS = {7844, 5110, 5111, 27315, 27316}
 reference_consumers = []
 # 21k Unity objects × 350 nodes is a bounded full-environment scan.
 # The previous 250k global cap stopped after only a small fraction of objects.
