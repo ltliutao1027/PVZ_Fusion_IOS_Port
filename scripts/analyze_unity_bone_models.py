@@ -81,6 +81,7 @@ def scalar(value):
     return None
 
 def find_bone_arrays(doc):
+    found = []
     stack = [(doc, "$", 0)]
     budget = MAX_WALK_NODES
     while stack and budget:
@@ -92,14 +93,14 @@ def find_bone_arrays(doc):
             for key, value in obj.items():
                 child_loc = (loc + "." + str(key))[:400]
                 if str(key).lower() == "m_bones" and isinstance(value, list):
-                    yield child_loc, value
+                    found.append((child_loc, value))
                 if isinstance(value, (dict, list)):
                     stack.append((value, child_loc, depth + 1))
         elif isinstance(obj, list):
             for i, value in enumerate(obj):
                 if isinstance(value, (dict, list)):
                     stack.append((value, f"{loc}[{i}]"[:400], depth + 1))
-    return budget == 0
+    return found, budget == 0
 
 def hierarchy(bones):
     records = []
@@ -206,7 +207,9 @@ for path in json_files:
         report["json_invalid_count"] += 1
         continue
     rel = str(path.relative_to(ROOT)).replace("\\", "/")
-    arrays = list(find_bone_arrays(doc))
+    arrays, walk_truncated = find_bone_arrays(doc)
+    if walk_truncated:
+        report["json_walk_truncated_count"] += 1
     if len(arrays) == 0:
         continue
     report["bone_array_file_count"] += 1
