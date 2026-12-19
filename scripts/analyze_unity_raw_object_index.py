@@ -116,13 +116,10 @@ for obj in objects:
                 data = obj.read()
             except Exception as exc:
                 first_error = exc
-                # Some Unity bundles expose MonoBehaviour objects without a generated
-                # Python class; the typetree reader can still decode their fields.
-                reader = getattr(obj, "read_typetree", None)
-                if callable(reader):
-                    data = reader()
-                else:
-                    raise first_error
+                # MonoBehaviour assets often lack their custom typetree. UnityPy's
+                # documented fallback reads only the base MonoBehaviour header,
+                # including m_Name and m_Script, with check_read=False.
+                data = obj.read(check_read=False)
             def field(value, key, default=None):
                 if isinstance(value, dict):
                     return value.get(key, default)
