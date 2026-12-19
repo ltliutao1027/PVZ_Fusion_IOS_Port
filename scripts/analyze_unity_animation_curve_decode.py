@@ -215,30 +215,32 @@ for obj in env.objects:
                     "fields": {key: get(item, key) for key in ("m_Start", "m_Stop")}
                 })
 
-        def compact_value(value):
+        def compact_value(value, depth=0):
             if value is None or isinstance(value, (str, int, float, bool)):
                 return value
             if isinstance(value, (list, tuple)):
-                return [compact_value(x) for x in value[:16]]
+                return [compact_value(x, depth + 1) for x in value[:32]]
+            if depth >= 4:
+                return type(value).__name__
             fields = attrs(value)
             compact = {}
-            for field_name, field_value in list(fields.items())[:24]:
-                if field_name.startswith("_") or callable(field_value):
-                    continue
-                if field_name == "object_reader":
+            for field_name, field_value in list(fields.items())[:40]:
+                if field_name.startswith("_") or callable(field_value) or field_name == "object_reader":
                     continue
                 if field_value is None or isinstance(field_value, (str, int, float, bool)):
                     compact[field_name] = field_value
                 elif isinstance(field_value, (list, tuple)):
-                    compact[field_name] = [compact_value(x) for x in field_value[:8]]
+                    compact[field_name] = [compact_value(x, depth + 1) for x in field_value[:32]]
                 elif hasattr(field_value, "m_FileID") or hasattr(field_value, "m_PathID"):
                     compact[field_name] = {
                         "file_id": get(field_value, "m_FileID"),
                         "path_id": get(field_value, "m_PathID")
                     }
                 else:
-                    compact[field_name] = type(field_value).__name__
+                    nested = attrs(field_value)
+                    compact[field_name] = compact_value(field_value, depth + 1) if nested else type(field_value).__name__
             return compact
+
         index_positions = [{"position": i, "value": int(x)} for i, x in enumerate(index_array)
                            if isinstance(x, int) and x >= 0]
         dof_numeric = [float(x) for x in dof_array if isinstance(x, (int, float))]
@@ -427,7 +429,7 @@ report = {
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
-    "note": "Nonzero scans cover complete DoF, TDoF, and value-delta arrays; active index mappings include nested field type inventories.",
+    "note": "Nested Unity structs are recursively expanded to expose numeric transform, quaternion, vector, and pose values; recursion and collection sizes are capped."
     "clips_with_active_muscle_index_arrays": active_muscle_clip_count,
     "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
