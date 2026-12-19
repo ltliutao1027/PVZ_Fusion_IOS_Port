@@ -268,6 +268,52 @@ attribute_candidate_coverage = {
     }
 }
 
+
+# Focused inventory of Transform animation attributes (Unity class/type ID 4).
+# Attribute values are serialized property identifiers; do not assume they are
+# component-field CRC32 hashes or assign semantic names without curve evidence.
+transform_attribute_counts = Counter()
+transform_attribute_signatures = Counter()
+transform_attribute_samples = []
+transform_attribute_sample_limit = MAX_SAMPLES
+for clip in clips.values():
+    for binding in clip["bindings"]:
+        try:
+            type_id = int(binding["type_id"])
+            attribute = int(binding["attribute"])
+        except Exception:
+            continue
+        if type_id != 4:
+            continue
+        transform_attribute_counts[attribute] += 1
+        signature = (attribute, str(binding["class_id"]), str(bool(binding["is_pptr_curve"])))
+        transform_attribute_signatures[signature] += 1
+        if len(transform_attribute_samples) < transform_attribute_sample_limit:
+            transform_attribute_samples.append({
+                "clip": clip["name"],
+                "binding_index": binding["index"],
+                "path_hash": binding["hash"],
+                "attribute": attribute,
+                "class_id": binding["class_id"],
+                "is_pptr_curve": binding["is_pptr_curve"]
+            })
+transform_attribute_report = {
+    "unity_type_id": 4,
+    "binding_occurrences": sum(transform_attribute_counts.values()),
+    "distinct_attribute_values": len(transform_attribute_counts),
+    "attribute_value_counts": [
+        {"attribute": attribute, "count": count}
+        for attribute, count in transform_attribute_counts.most_common()
+    ],
+    "attribute_class_pptr_signature_counts": [
+        {"attribute": signature[0], "class_id": signature[1],
+         "is_pptr_curve": signature[2], "count": count}
+        for signature, count in transform_attribute_signatures.most_common()
+    ],
+    "samples": transform_attribute_samples,
+    "interpretation_note": "Attribute values are identifiers. This inventory does not infer position/rotation/scale semantics."
+}
+
 animator_rows=[]
 all_binding_total=0
 matched_bindings=0
@@ -384,6 +430,7 @@ report={
  "attribute_hash_field_name_candidates":attribute_hash_candidates,
  "attribute_hash_candidate_coverage":attribute_candidate_coverage,
  "attribute_hash_candidate_samples":attribute_candidate_samples,
+ "transform_animation_attribute_inventory":transform_attribute_report,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
