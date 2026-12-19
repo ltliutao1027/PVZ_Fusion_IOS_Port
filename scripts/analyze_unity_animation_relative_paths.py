@@ -435,6 +435,8 @@ binding_signature_counts=Counter()
 matched_target_component_counts=Counter()
 matched_target_signature_counts=Counter()
 binding_target_samples=[]
+active_muscle_clip_animator_binding_matches=[]
+FOCUSED_ACTIVE_CLIP_PATH_IDS = {5095, 5096, 5104, 5105, 5110, 5111, 5119, 5120}
 binding_type_component_validation=Counter()
 binding_type_component_samples=[]
 for a in animators:
@@ -452,7 +454,42 @@ for a in animators:
     local_total=local_match=0
     local_unmatched=Counter()
     for ck in clip_keys:
-        for b in clips.get(ck,{}).get("bindings",[]):
+        clip_info = clips.get(ck, {})
+        if ck[1] in FOCUSED_ACTIVE_CLIP_PATH_IDS and clip_info.get("active_muscle_indices"):
+            focused_rows = []
+            for fb in clip_info.get("bindings", []):
+                fh = fb.get("hash")
+                candidates = hindex.get(fh, []) if fh is not None else []
+                target_types = set()
+                for candidate in candidates:
+                    candidate_go = tuple(candidate["game_object"])
+                    target_types.update(go_component_types.get(candidate_go, []))
+                focused_rows.append({
+                    "generic_binding_index": fb["index"],
+                    "path_hash": fh,
+                    "candidate_relative_paths": [x["path"] for x in candidates],
+                    "candidate_transform_keys": [x["transform"] for x in candidates],
+                    "candidate_game_object_keys": [x["game_object"] for x in candidates],
+                    "candidate_component_types": sorted(target_types),
+                    "attribute": fb["attribute"],
+                    "type_id": fb["type_id"],
+                    "class_id": fb["class_id"],
+                    "is_pptr_curve": fb["is_pptr_curve"],
+                    "path_hash_match_count": len(candidates)
+                })
+            active_muscle_clip_animator_binding_matches.append({
+                "animator_path_id": ak[1],
+                "animator_game_object_name": gos.get(go, {}).get("name") if go else None,
+                "controller_name": controllers.get(ctrl, {}).get("name") if ctrl else None,
+                "clip_path_id": ck[1],
+                "clip_name": clip_info.get("name"),
+                "active_muscle_index_count": len(clip_info["active_muscle_indices"]),
+                "active_muscle_indices": clip_info["active_muscle_indices"],
+                "generic_binding_count": len(focused_rows),
+                "generic_bindings_with_relative_path_candidates": sum(1 for x in focused_rows if x["path_hash_match_count"]),
+                "generic_binding_rows": focused_rows
+            })
+        for b in clip_info.get("bindings", []):
             binding_signature_counts[(str(b["class_id"]),str(b["type_id"]),str(b["attribute"]),str(bool(b["is_pptr_curve"])))] += 1
             h=b["hash"]
             if h is None: continue
