@@ -61,7 +61,16 @@ if not unity_version:
     raise SystemExit("Could not determine Unity version from serialized assets")
 
 generator = TypeTreeGenerator(unity_version)
-generator.load_il2cpp(IL2CPP.read_bytes(), METADATA.read_bytes())
+# Prefer Il2CppDumper's generated managed assemblies when available. They
+# expose assembly/type names in the exact form expected by UnityPy's generator.
+dummy_dll_dir = Path("work/il2cpp-dump/DummyDll")
+dummy_dlls = list(dummy_dll_dir.glob("*.dll")) if dummy_dll_dir.is_dir() else []
+generator_source = "il2cpp"
+if dummy_dlls:
+    generator.load_local_dll_folder(str(dummy_dll_dir))
+    generator_source = "Il2CppDumper DummyDll"
+else:
+    generator.load_il2cpp(IL2CPP.read_bytes(), METADATA.read_bytes())
 env.typetree_generator = generator
 
 matches = []
@@ -116,7 +125,7 @@ report = {
     "input": str(UNITY_INPUT),
     "unitypy_version": getattr(UnityPy, "__version__", "unknown"),
     "unity_version": unity_version,
-    "typetree_generator": "IL2CPP",
+    "typetree_generator": generator_source,
     "target_class": TARGET_CLASS,
     "instance_count": len(matches),
     "instances": matches,
@@ -129,6 +138,9 @@ report = {
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps({
     "unity_version": unity_version,
+    "typetree_generator": generator_source,
+    "dummy_dll_count": len(dummy_dlls),
+    "dummy_dll_names": [p.name for p in dummy_dlls],
     "instance_count": len(matches),
     "instances": [{
         "path_id": x["path_id"],
