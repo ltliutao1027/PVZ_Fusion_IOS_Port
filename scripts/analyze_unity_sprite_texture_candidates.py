@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Validate exported Sprite PNG candidates against SpriteAtlas render rectangles."""
+from collections import Counter
+from pathlib import Path
+import json, struct
+
+ROOT=Path("work/primary-export")
+ATLAS_REPORT=Path("unity-sprite-atlas-map-report.json")
+OUT=Path("unity-sprite-texture-validation-report.json")
+
+def png_info(path):
+    try:
+        with path.open("rb") as f:
+            h=f.read(29)
+        if len(h)<26 or h[:8]!=b"\x89PNG\r\n\x1a\n" or h[12:16]!=b"IHDR":
+            return None
+        w,hg=struct.unpack(">II",h[16:24])
+        return {"width":w,"height":hg,"bit_depth":h[24],"color_type":h[25]}
+    except Exception:
+        return None
+
+if not ATLAS_REPORT.exists():
+    raise SystemExit("Missing unity-sprite-atlas-map-report.json")
+report=json.loads(ATLAS_REPORT.read_text(encoding="utf-8"))
+stats=Counter()
+rows=[]
+for atlas in report.get("atlas_reports",[]):
+    for sprite in atlas.get("sprite_entries",[]):
+        rect=sprite.get("texture_rect") or {}
+        rw=rect.get("m_Width"); rh=rect.get("m_Height")
+        try: rwf=float(rw); rhf=float(rh)
+        except (TypeError,ValueError): rwf=rhf=None
+        candidates=[]
+        for rel in sprite.get("png_candidates",[]):
+            p=ROOT/rel
+            info=png_info(p)
+            if not info: continue
+            exact=False
+            if rwf is not None and rhf is not None:
+                exact=round(rwf)==info["width"] and round(rhf)==info["height"]
+            # A candidate is atlas-sized only if the rectangle fits inside it.
+            fits=False
+            if rwf is not None and rhf is not None:
+                x=float(rect.get("m_X",0)); y=float(rect.get("m_Y",0))
+                fits=(x>=0 and y>=0 and x+rwf<=info["width"]+1 and y+rhf<=info["height"]+1)
+            classification=("same_dimensions_as_sprite_rect" if exact else
+                            "rect_fits_inside_candidate" if fits else
+                            "dimensions_do_not_validate_rect")
+            stats[classification]+=1
+            candidates.append({"file":rel,**info,"classification":classification})
+        rows.append({"atlas":atlas.get("file"),"sprite_name":sprite.get("sprite_name"),
+          "texture_ref":sprite.get("texture_ref"),"texture_rect":rect,
+          "candidate_count":len(candidates),"png_candidates":candidates})
+# Also summarize PNG dimensions grouped by exported folder to expose likely atlas sheets.
+folder_dims=Counter()
+for p in ROOT.rglob("*.png"):
+    info=png_info(p)
+    if info:
+        folder=str(p.parent.relative_to(ROOT)).replace("\\","/")
+        folder_dims[(folder,info["width"],info["height"])]+=1
+largest=sorted(({"folder":k[0],"width":k[1],"height":k[2],"count":v}
+                for k,v in folder_dims.items()),key=lambda x:x["count"],reverse=True)[:100]
+out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+     "atlas_sprite_validation":rows,"common_png_dimension_groups":largest,
+     "limitations":["PNG filename matches are candidates, not proof of the referenced Texture2D.",
+       "A matching sprite-rectangle size suggests an already-exported standalone sprite, not the original atlas texture.",
+       "A rectangle fitting a PNG is only a geometric check; texture PathID resolution is still required.",
+       "No image is cropped unless the source texture object is identified unambiguously."]}
+OUT.write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
+print(json.dumps({"sprite_entries":len(rows),"candidate_classification_counts":dict(stats),
+ "common_png_dimension_groups":largest[:20],"report":str(OUT)},ensure_ascii=False,indent=2))
