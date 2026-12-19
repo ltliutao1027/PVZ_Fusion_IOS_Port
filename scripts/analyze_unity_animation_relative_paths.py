@@ -344,16 +344,31 @@ for o in objects:
     clip_fields = attrs(d)
     family_counts = {field: len(seq(clip_fields.get(field))) for field in curve_family_fields}
     if len(animation_clip_serialized_field_inventory) < MAX_SAMPLES:
+        muscle = clip_fields.get("m_MuscleClip")
+        muscle_fields = attrs(muscle)
         animation_clip_serialized_field_inventory.append({
             "clip": name(d),
             "python_type": type(d).__name__,
+            "compressed": bool(clip_fields.get("m_Compressed", False)),
+            "muscle_clip_size": clip_fields.get("m_MuscleClipSize"),
+            "muscle_clip_python_type": type(muscle).__name__,
+            "muscle_clip_field_names": sorted(muscle_fields.keys()),
+            "muscle_clip_field_types": {
+                field: type(value).__name__ for field, value in muscle_fields.items()
+                if field != "object_reader"
+            },
+            "muscle_clip_list_lengths": {
+                field: len(seq(value)) for field, value in muscle_fields.items()
+                if isinstance(value, (list, tuple))
+            },
             "field_names": sorted(clip_fields.keys()),
             "curve_family_field_presence": {
                 field: field in clip_fields for field in curve_family_fields
             },
             "curve_family_value_types": {
                 field: type(clip_fields.get(field)).__name__ for field in curve_family_fields
-            }
+            },
+            "curve_family_list_lengths": family_counts
         })
     active_families = [field for field, count in family_counts.items() if count > 0]
     for attribute in transform_attrs:
