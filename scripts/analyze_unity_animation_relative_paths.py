@@ -436,6 +436,7 @@ matched_target_component_counts=Counter()
 matched_target_signature_counts=Counter()
 binding_target_samples=[]
 active_muscle_clip_animator_binding_matches=[]
+focused_clip_global_candidate_scores=defaultdict(list)
 FOCUSED_ACTIVE_CLIP_PATH_IDS = {5095, 5096, 5104, 5105, 5110, 5111, 5119, 5120}
 binding_type_component_validation=Counter()
 binding_type_component_samples=[]
@@ -451,6 +452,46 @@ for a in animators:
         h=zlib.crc32(path.encode("utf-8"))&0xffffffff
         hindex[h].append({"path":path,"transform":list(tk),"game_object":list(component_owner.get(tk,()))})
         unique_relative_hashes.add(h)
+    # Compare every focused clip's binding path hashes against every Animator
+    # hierarchy, even when that Animator does not reference the clip's controller.
+    # This is particularly useful for clips present in a controller with no
+    # directly resolved Animator component.
+    for focused_key, focused_info in clips.items():
+        if focused_key[1] not in FOCUSED_ACTIVE_CLIP_PATH_IDS:
+            continue
+        candidate_rows = []
+        for binding in focused_info.get("bindings", []):
+            path_hash = binding.get("hash")
+            candidates = hindex.get(path_hash, []) if path_hash is not None else []
+            if candidates:
+                candidate_rows.append({
+                    "generic_binding_index": binding["index"],
+                    "path_hash": path_hash,
+                    "attribute": binding["attribute"],
+                    "type_id": binding["type_id"],
+                    "class_id": binding["class_id"],
+                    "candidate_relative_paths": [x["path"] for x in candidates],
+                    "candidate_transform_keys": [x["transform"] for x in candidates],
+                    "candidate_game_object_keys": [x["game_object"] for x in candidates],
+                    "candidate_component_types": sorted({
+                        component_type
+                        for candidate in candidates
+                        for component_type in go_component_types.get(tuple(candidate["game_object"]), [])
+                    })
+                })
+        if candidate_rows:
+            total_rows = len(focused_info.get("bindings", []))
+            focused_clip_global_candidate_scores[focused_key[1]].append({
+                "clip_path_id": focused_key[1],
+                "clip_name": focused_info.get("name"),
+                "animator_path_id": ak[1],
+                "animator_game_object_name": gos.get(go, {}).get("name") if go else None,
+                "controller_name": controllers.get(ctrl, {}).get("name") if ctrl else None,
+                "generic_binding_count": total_rows,
+                "matched_generic_binding_count": len(candidate_rows),
+                "coverage_ratio": round(len(candidate_rows) / total_rows, 6) if total_rows else 0,
+                "binding_matches": candidate_rows
+            })
     local_total=local_match=0
     local_unmatched=Counter()
     for ck in clip_keys:
@@ -586,6 +627,13 @@ report={
  ],
  "binding_target_samples":binding_target_samples,
  "active_muscle_clip_animator_binding_matches":active_muscle_clip_animator_binding_matches,
+ "active_muscle_clip_global_hierarchy_candidates":{
+   str(clip_id):{
+     "candidate_animator_hierarchy_count":len(candidates),
+     "top_candidates":sorted(candidates,key=lambda x:(x["matched_generic_binding_count"],x["coverage_ratio"]),reverse=True)[:10]
+   }
+   for clip_id,candidates in sorted(focused_clip_global_candidate_scores.items())
+ },
  "active_muscle_clip_animator_binding_match_summary":{
    "focused_clip_path_ids":sorted(FOCUSED_ACTIVE_CLIP_PATH_IDS),
    "animator_clip_context_count":len(active_muscle_clip_animator_binding_matches),
