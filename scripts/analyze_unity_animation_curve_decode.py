@@ -368,9 +368,16 @@ for obj in env.objects:
                 "value_array_delta_count": len(value_array_delta),
                 "value_array_delta": delta_samples,
                 "reference_pose_count": len(value_array_reference_pose),
-                "generic_binding_count": len(generic_bindings)
+                "generic_binding_count": len(generic_bindings),
+                "generic_binding_rows": active_binding_rows
             })
         binding_rows = [summarize_binding(x) for x in generic_bindings[:SAMPLE_LIMIT]]
+        active_binding_rows = []
+        if active_indices:
+            for binding_index, binding_item in enumerate(generic_bindings):
+                binding_row = summarize_binding(binding_item)
+                binding_row["binding_index"] = binding_index
+                active_binding_rows.append(binding_row)
         row = {
             "path_id": str(get(obj, "path_id", "")),
             "assets_file": str(get(get(obj, "assets_file"), "name", "")),
@@ -422,7 +429,8 @@ for obj in env.objects:
             "binding": {
                 "generic_binding_count": len(generic_bindings),
                 "pptr_curve_mapping_count": len(pptr_mapping),
-                "sample": binding_rows
+                "sample": binding_rows,
+                "active_muscle_index_binding_rows": active_binding_rows
             }
         }
         rows.append(row)
