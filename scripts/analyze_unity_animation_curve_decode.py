@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Decode Unity StreamedClip word streams and correlate them with clip bindings."""
+from collections import Counter
+from pathlib import Path
+import json
+import math
+import struct
+
+INPUT = Path("work/unity-input/data.unity3d")
+OUT = Path("unity-animation-curve-decode-report.json")
+TARGET = "AnimationClip"
+MAX_KEYS_PER_FRAME = 1 << 20
+SAMPLE_LIMIT = 12
+
+
+def attrs(value):
+    result = {}
+    if value is None:
+        return result
+    try:
+        result.update(vars(value))
+    except Exception:
+        pass
+    try:
+        for name in dir(value):
+            if name.startswith("_") or name in result or name == "object_reader":
+                continue
+            try:
+                item = getattr(value, name)
+            except Exception:
+                continue
+            if not callable(item):
+                result[name] = item
+    except Exception:
+        pass
+    return result
+
+
+def get(value, name, default=None):
+    if isinstance(value, dict):
+        return value.get(name, default)
+    try:
+        return getattr(value, name)
+    except Exception:
+        return default
+
+
+def unwrap_offset(value):
+    seen = set()
+    while value is not None and id(value) not in seen:
+        seen.add(id(value))
+        if "OffsetPtr" not in type(value).__name__:
+            break
+        nxt = get(value, "data")
+        if nxt is None:
+            break
+        value = nxt
+    return value
+
+
+def as_list(value):
+    if value is None:
+        return []
+    try:
+        return list(value)
+    except Exception:
+        return []
+
+
+def decode_stream(words, declared_curve_count, declared_discrete_count):
+    raw = bytearray()
+    for word in words:
+        try:
+            raw.extend(struct.pack("<I", int(word) & 0xFFFFFFFF))
+        except Exception:
+            return {"error": "non_integer_word", "word_count": len(words)}
+    result = {
+        "word_count": len(words), "byte_count": len(raw), "frame_count": 0,
+        "finite_frame_count": 0, "sentinel_frame_count": 0,
+        "key_count": 0, "curve_indices": [], "out_of_range_index_count": 0,
+        "non_finite_coefficient_count": 0, "malformed": False,
+        "malformed_reason": None, "frames": []
+    }
+    curve_indices = set()
+    offset = 0
+    while offset < len(raw):
+        if len(raw) - offset < 8:
+            result["malformed"] = True
+            result["malformed_reason"] = "trailing_bytes_before_frame_header"
+            break
+        frame_time, key_count = struct.unpack_from("<fi", raw, offset)
+        offset += 8
+        result["frame_count"] += 1
+        if key_count < 0 or key_count > MAX_KEYS_PER_FRAME:
+            result["malformed"] = True
+            result["malformed_reason"] = "implausible_key_count"
+            break
+        required = key_count * 20
+        if len(raw) - offset < required:
+            result["malformed"] = True
+            result["malformed_reason"] = "truncated_frame_keys"
+            break
+        frame_indices = []
+        frame_coefficients = []
+        for _ in range(key_count):
+            curve_index = struct.unpack_from("<i", raw, offset)[0]
+            coeff = struct.unpack_from("<4f", raw, offset + 4)
+            offset += 20
+            frame_indices.append(curve_index)
+            curve_indices.add(curve_index)
+            if any(not math.isfinite(x) for x in coeff):
+                result["non_finite_coefficient_count"] += 1
+            frame_coefficients.append(coeff)
+            if curve_index < 0 or curve_index >= declared_curve_count + declared_discrete_count:
+                result["out_of_range_index_count"] += 1
+        result["key_count"] += key_count
+        if math.isfinite(frame_time):
+            result["finite_frame_count"] += 1
+        else:
+            result["sentinel_frame_count"] += 1
+        if len(result["frames"]) < SAMPLE_LIMIT:
+            result["frames"].append({
+                "time": frame_time if math.isfinite(frame_time) else str(frame_time),
+                "key_count": key_count,
+                "curve_indices_sample": frame_indices[:SAMPLE_LIMIT],
+                "coefficient_sample": [list(x) for x in frame_coefficients[:2]]
+            })
+    result["curve_indices"] = sorted(curve_indices)[:500]
+    result["unique_curve_index_count"] = len(curve_indices)
+    result["remaining_byte_count"] = len(raw) - offset
+    return result
+
+
+def summarize_binding(binding):
+    fields = attrs(binding)
+    output = {}
+    for key in ("path", "attribute", "typeID", "classID", "customType",
+                "isPPtrCurve", "isIntCurve", "isSerializeReferenceCurve", "metaData"):
+        if key in fields:
+            value = fields[key]
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                output[key] = value
+            else:
+                output[key] = str(value)[:160]
+    script = fields.get("script")
+    if script is not None:
+        sd = attrs(script)
+        output["script"] = {
+            "file_id": sd.get("m_FileID", sd.get("file_id")),
+            "path_id": sd.get("m_PathID", sd.get("path_id"))
+        }
+    return output
+
+
+if not INPUT.is_file():
+    raise SystemExit(f"Missing original Unity bundle: {INPUT}")
+try:
+    import UnityPy
+except Exception as exc:
+    raise SystemExit(f"UnityPy import failed: {exc}")
+
+env = UnityPy.load(str(INPUT))
+rows = []
+counts = Counter()
+curve_count_dist = Counter()
+binding_count_dist = Counter()
+dense_curve_dist = Counter()
+constant_value_count_dist = Counter()
+error_counts = Counter()
+
+for obj in env.objects:
+    typ = getattr(getattr(obj, "type", None), "name", str(getattr(obj, "type", "")))
+    if typ != TARGET:
+        continue
+    try:
+        data = obj.read()
+        name = str(get(data, "m_Name", "") or "")
+        muscle = get(data, "m_MuscleClip")
+        clip_ptr = get(muscle, "m_Clip")
+        clip = unwrap_offset(clip_ptr)
+        stream = get(clip, "m_StreamedClip")
+        dense = get(clip, "m_DenseClip")
+        constant = get(clip, "m_ConstantClip")
+        binding = get(data, "m_ClipBindingConstant")
+
+        stream_words = as_list(get(stream, "data"))
+        stream_curve_count = int(get(stream, "curveCount", 0) or 0)
+        discrete_curve_count = int(get(stream, "discreteCurveCount", 0) or 0)
+        dense_curve_count = int(get(dense, "m_CurveCount", 0) or 0)
+        dense_samples = as_list(get(dense, "m_SampleArray"))
+        constant_values = as_list(get(constant, "data"))
+        generic_bindings = as_list(get(binding, "genericBindings"))
+        pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
+
+        decoded = decode_stream(stream_words, stream_curve_count, discrete_curve_count)
+        binding_rows = [summarize_binding(x) for x in generic_bindings[:SAMPLE_LIMIT]]
+        row = {
+            "path_id": str(get(obj, "path_id", "")),
+            "assets_file": str(get(get(obj, "assets_file"), "name", "")),
+            "name": name,
+            "start_time": get(muscle, "m_StartTime"),
+            "stop_time": get(muscle, "m_StopTime"),
+            "sample_rate": get(muscle, "m_SampleRate"),
+            "streamed": {
+                "curve_count": stream_curve_count,
+                "discrete_curve_count": discrete_curve_count,
+                "decode": decoded
+            },
+            "dense": {
+                "curve_count": dense_curve_count,
+                "frame_count": get(dense, "m_FrameCount"),
+                "sample_rate": get(dense, "m_SampleRate"),
+                "sample_count": len(dense_samples)
+            },
+            "constant_value_count": len(constant_values),
+            "binding": {
+                "generic_binding_count": len(generic_bindings),
+                "pptr_curve_mapping_count": len(pptr_mapping),
+                "sample": binding_rows
+            }
+        }
+        rows.append(row)
+        counts["clips"] += 1
+        curve_count_dist[str(stream_curve_count)] += 1
+        binding_count_dist[str(len(generic_bindings))] += 1
+        dense_curve_dist[str(dense_curve_count)] += 1
+        constant_value_count_dist[str(len(constant_values))] += 1
+        if decoded.get("malformed"):
+            counts["malformed_streams"] += 1
+            error_counts[decoded.get("malformed_reason", "unknown")] += 1
+        if decoded.get("key_count", 0):
+            counts["clips_with_streamed_keys"] += 1
+        if decoded.get("finite_frame_count", 0):
+            counts["clips_with_finite_stream_frames"] += 1
+        counts["streamed_keys_total"] += decoded.get("key_count", 0)
+        counts["streamed_frames_total"] += decoded.get("finite_frame_count", 0)
+        counts["streamed_curve_indices_total"] += decoded.get("unique_curve_index_count", 0)
+        counts["out_of_range_curve_indices"] += decoded.get("out_of_range_index_count", 0)
+        counts["non_finite_coefficients"] += decoded.get("non_finite_coefficient_count", 0)
+    except Exception as exc:
+        error_counts[type(exc).__name__ + ": " + str(exc)[:160]] += 1
+
+report = {
+    "unitypy_version": getattr(UnityPy, "__version__", "unknown"),
+    "environment_object_count": len(env.objects),
+    "summary": dict(counts),
+    "stream_curve_count_distribution": dict(curve_count_dist),
+    "generic_binding_count_distribution": dict(binding_count_dist),
+    "dense_curve_count_distribution": dict(dense_curve_dist),
+    "constant_value_count_distribution": dict(constant_value_count_dist),
+    "decode_errors": dict(error_counts),
+    "clips": rows,
+    "format_notes": [
+        "StreamedClip.data is interpreted as little-endian uint32 words and decoded as repeated frame headers (float time, int32 key count) followed by key records (int32 curve index and four float coefficients).",
+        "Non-finite frame times are retained as sentinel-frame counts and are not treated as playable timeline samples.",
+        "Curve-index range checks are provisional because Unity's serialized curve-index space and GenericBinding records are not necessarily one-to-one.",
+        "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms."
+    ]
+}
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({
+    "summary": dict(counts),
+    "stream_curve_count_distribution": dict(curve_count_dist.most_common(20)),
+    "decode_errors": dict(error_counts),
+    "report": str(OUT)
+}, ensure_ascii=False, indent=2))
