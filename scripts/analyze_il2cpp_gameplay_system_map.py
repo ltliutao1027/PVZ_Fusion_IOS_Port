@@ -18,7 +18,6 @@ targets = {
     "ArmorType", "Team"
 }
 all_types = []
-blocks = []
 active = None
 depth = 0
 for lineno, line in enumerate(lines, 1):
@@ -45,8 +44,7 @@ for item in all_types:
     name = item["name"]
     if name not in targets and not any(name.startswith(t + ".") for t in targets):
         continue
-    members = []
-    enum_values = []
+    members, fields, enum_values = [], [], []
     for n, raw in item["body_lines"]:
         s = raw.strip()
         if not s or s in ("{", "}") or s.startswith("//"):
@@ -57,23 +55,37 @@ for item in all_types:
             if value:
                 enum_values.append({"name": value.group(1), "value": value.group(2), "line": n})
             continue
-        if ("(" in s and ")" in s) or s.endswith(";") or s.startswith("["):
+
+        # Il2CppDumper field lines commonly end with an offset comment:
+        #   private int health; // 0x18
+        # Keep these separately from methods/properties so serialized gameplay
+        # data (health, speed, damage, cooldowns, IDs, etc.) is not discarded.
+        field_line = re.sub(r"\s*//.*$", "", s).strip()
+        if "(" not in field_line and ";" in field_line:
+            declaration = field_line.split(";", 1)[0].strip()
+            if declaration and not declaration.startswith(("using ", "return ")):
+                refs = sorted({token for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_.]*\b", declaration)
+                               if token in type_names and token != name})
+                fields.append({"line": n, "declaration": declaration,
+                               "type_references": refs, "offset_comment": s[len(field_line):].strip()})
+            continue
+        if ("(" in s and ")" in s) or s.startswith("["):
             refs = sorted({token for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_.]*\b", s)
                            if token in type_names and token != name})
             members.append({"line": n, "signature": s[:600], "type_references": refs})
     selected.append({
         "kind": item["kind"], "name": name, "line": item["line"],
-        "declaration": item["declaration"], "members": members[:1200],
-        "enum_values": enum_values
+        "declaration": item["declaration"], "fields": fields[:2000],
+        "members": members[:1200], "enum_values": enum_values
     })
 
-# Cross-system links are grounded only in visible signatures/type names.
 edges = []
 for item in selected:
-    for member in item["members"]:
-        for ref in member["type_references"]:
+    for entry in item["fields"] + item["members"]:
+        for ref in entry["type_references"]:
+            label = entry.get("declaration", entry.get("signature", ""))
             edges.append({"from": item["name"], "to": ref,
-                          "member": member["signature"][:240], "line": member["line"]})
+                          "member": label[:240], "line": entry["line"]})
 report = {
     "source": "work/il2cpp-dump/dump.cs",
     "dump_cs_bytes": dump.stat().st_size,
@@ -86,7 +98,7 @@ report = {
     "type_reference_edges": edges,
     "limitations": [
         "This is a static map of Il2CppDumper declarations and visible signatures, not runtime call-flow reconstruction.",
-        "Method bodies are not available in this dump; inferred relationships are limited to explicit type references in signatures and fields.",
+        "Field declarations and offsets are static metadata; they do not by themselves provide runtime values or method bodies.",
         "A missing target class may be renamed, nested, stripped, or absent from the selected binary."
     ]
 }
@@ -95,6 +107,7 @@ Path("il2cpp-gameplay-system-map-report.json").write_text(
 print(json.dumps({
     "matched_target_type_count": len(selected),
     "matched_names": [x["name"] for x in selected],
+    "field_count": sum(len(x["fields"]) for x in selected),
     "member_signature_count": sum(len(x["members"]) for x in selected),
     "type_reference_edge_count": len(edges),
     "enum_value_count": sum(len(x["enum_values"]) for x in selected)
