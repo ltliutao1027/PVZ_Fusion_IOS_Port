@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Match animation binding path hashes against Animator-root-relative Transform paths."""
+from collections import Counter, defaultdict
+from pathlib import Path
+import json
+import zlib
+
+INPUT = Path("work/unity-input/data.unity3d")
+OUT = Path("unity-animation-relative-path-report.json")
+MAX_SAMPLES = 100
+try:
+    import UnityPy
+except Exception as exc:
+    raise SystemExit(f"UnityPy import failed: {exc}")
+if not INPUT.is_file():
+    raise SystemExit(f"Missing Unity bundle: {INPUT}")
+
+def get(v, n, default=None):
+    if isinstance(v, dict): return v.get(n, default)
+    try: return getattr(v, n)
+    except Exception: return default
+
+def attrs(v):
+    d = {}
+    if v is None: return d
+    try: d.update(vars(v))
+    except Exception: pass
+    try:
+        for n in dir(v):
+            if n.startswith("_") or n in d or n == "object_reader": continue
+            try:
+                x = getattr(v, n)
+                if not callable(x): d[n] = x
+            except Exception: pass
+    except Exception: pass
+    return d
+
+def seq(v):
+    try: return list(v) if v is not None else []
+    except Exception: return []
+
+def ptr(v):
+    if v is None: return None
+    d = attrs(v)
+    pid = d.get("m_PathID", d.get("path_id", get(v, "m_PathID")))
+    fid = d.get("m_FileID", d.get("file_id", get(v, "m_FileID")))
+    if pid is None: return None
+    try: return {"file_id": int(fid or 0), "path_id": int(pid)}
+    except Exception: return None
+
+def key(o):
+    return (str(get(get(o, "assets_file"), "name", "<unknown>")), int(get(o, "path_id", 0)))
+
+def typ(o):
+    return str(get(get(o, "type"), "name", get(o, "type", "unknown")))
+
+def name(d):
+    return str(get(d, "m_Name", "") or "")
+
+env = UnityPy.load(str(INPUT))
+objects = list(env.objects)
+by_key = {key(o): o for o in objects}
+by_path = defaultdict(list)
+for o in objects: by_path[int(get(o, "path_id", 0))].append(o)
+cache = {}
+read_errors = Counter()
+def read(o):
+    k=key(o)
+    if k not in cache:
+        try: cache[k]=o.read()
+        except Exception as e: cache[k]=None; read_errors[type(e).__name__]+=1
+    return cache[k]
+
+def resolve(p, owner_file, expected=None):
+    if not p: return None, "null"
+    if p["file_id"] == 0:
+        o=by_key.get((owner_file,p["path_id"]))
+        if o is not None and (expected is None or typ(o)==expected): return key(o), "same-file"
+        return None, "same-file-unresolved"
+    xs=[o for o in by_path.get(p["path_id"],[]) if expected is None or typ(o)==expected]
+    if len(xs)==1: return key(xs[0]), "unique-external-candidate"
+    return None, "external-unresolved" if not xs else "external-ambiguous"
+
+# Read GameObjects and Transform hierarchy.
+gos, transforms, animators = {}, {}, []
+for o in objects:
+    t=typ(o)
+    if t not in ("GameObject","Transform","RectTransform","Animator"): continue
+    d=read(o)
+    if d is None: continue
+    k=key(o)
+    if t=="GameObject":
+        gos[k]={"name":name(d),"components":[ptr(get(x,"component")) for x in seq(get(d,"m_Component"))]}
+    elif t in ("Transform","RectTransform"):
+        transforms[k]={"game_object":ptr(get(d,"m_GameObject")),"father":ptr(get(d,"m_Father")),
+                       "children":[ptr(x) for x in seq(get(d,"m_Children"))]}
+    else:
+        animators.append({"key":k,"game_object":ptr(get(d,"m_GameObject")),
+                          "controller":ptr(get(d,"m_Controller"))})
+
+component_owner={}
+go_transform={}
+for gk,g in gos.items():
+    for p in g["components"]:
+        target,_=resolve(p,gk[0])
+        if target: component_owner[target]=gk
+for tk,tr in transforms.items():
+    target,_=resolve(tr["game_object"],tk[0],"GameObject")
+    if target:
+        go_transform[target]=tk
+        component_owner[tk]=target
+
+def parent(tk):
+    p=transforms[tk]["father"]
+    target,_=resolve(p,tk[0],"Transform")
+    if target: return target
+    target,_=resolve(p,tk[0],"RectTransform")
+    return target
+
+children=defaultdict(list)
+for tk in transforms:
+    p=parent(tk)
+    if p: children[p].append(tk)
+
+def relative_paths(root):
+    result={}
+    stack=[(root,"",set())]
+    while stack:
+        tk,path,seen=stack.pop()
+        if tk in seen or len(seen)>128: continue
+        result[tk]=path
+        newseen=set(seen); newseen.add(tk)
+        for child in children.get(tk,[]):
+            gk=component_owner.get(child)
+            part=gos.get(gk,{}).get("name","")
+            cp=part if not path else path+"/"+part
+            stack.append((child,cp,newseen))
+    return result
+
+# Cache clips and their GenericBinding hashes.
+clips={}
+for o in objects:
+    if typ(o)!="AnimationClip": continue
+    d=read(o)
+    if d is None: continue
+    bindings=[]
+    root=get(d,"m_ClipBindingConstant")
+    for i,b in enumerate(seq(get(root,"genericBindings"))):
+        bd=attrs(b); h=bd.get("path")
+        bindings.append({"index":i,"hash":(int(h)&0xffffffff) if isinstance(h,int) else None,
+                         "attribute":bd.get("attribute"),"type_id":bd.get("typeID"),
+                         "class_id":bd.get("classID"),"is_pptr_curve":bd.get("isPPtrCurve")})
+    clips[key(o)]={"name":name(d),"bindings":bindings}
+
+# Controllers: base controller clip refs and override controller mapping.
+controllers={}
+for o in objects:
+    t=typ(o)
+    if t not in ("AnimatorController","AnimatorOverrideController"): continue
+    d=read(o)
+    if d is None: continue
+    k=key(o)
+    if t=="AnimatorController":
+        refs=[ptr(x) for x in seq(get(d,"m_AnimationClips"))]
+        base=None; overrides=[]
+    else:
+        refs=[]
+        base=ptr(get(d,"m_Controller"))
+        overrides=[]
+        for x in seq(get(d,"m_Clips")):
+            xd=attrs(x)
+            overrides.append({"original":ptr(xd.get("m_OriginalClip")),"override":ptr(xd.get("m_OverrideClip"))})
+    controllers[k]={"type":t,"name":name(d),"refs":refs,"base":base,"overrides":overrides}
+
+def clips_for_controller(ck, seen=None):
+    if seen is None: seen=set()
+    if ck in seen or ck not in controllers: return []
+    seen.add(ck); c=controllers[ck]
+    if c["type"]=="AnimatorController":
+        out=[]
+        for p in c["refs"]:
+            target,_=resolve(p,ck[0],"AnimationClip")
+            if target in clips: out.append(target)
+        return out
+    base,_=resolve(c["base"],ck[0],"AnimatorController")
+    baseclips=clips_for_controller(base,seen) if base else []
+    replace={}
+    for pair in c["overrides"]:
+        orig,_=resolve(pair["original"],ck[0],"AnimationClip")
+        over,_=resolve(pair["override"],ck[0],"AnimationClip")
+        if orig and over: replace[orig]=over
+    return [replace.get(x,x) for x in baseclips]
+
+animator_rows=[]
+all_binding_total=0
+matched_bindings=0
+unmatched_bindings=0
+unique_relative_hashes=set()
+per_animator=Counter()
+match_samples=[]
+for a in animators:
+    ak=a["key"]
+    go,_=resolve(a["game_object"],ak[0],"GameObject")
+    root=go_transform.get(go) if go else None
+    ctrl,_=resolve(a["controller"],ak[0])
+    clip_keys=clips_for_controller(ctrl) if ctrl else []
+    rel=relative_paths(root) if root else {}
+    hindex=defaultdict(list)
+    for tk,path in rel.items():
+        h=zlib.crc32(path.encode("utf-8"))&0xffffffff
+        hindex[h].append({"path":path,"transform":list(tk),"game_object":list(component_owner.get(tk,()))})
+        unique_relative_hashes.add(h)
+    local_total=local_match=0
+    local_unmatched=Counter()
+    for ck in clip_keys:
+        for b in clips.get(ck,{}).get("bindings",[]):
+            h=b["hash"]
+            if h is None: continue
+            local_total+=1
+            if h in hindex:
+                local_match+=1
+                if len(match_samples)<MAX_SAMPLES:
+                    match_samples.append({"animator_path_id":ak[1],"controller":list(ctrl) if ctrl else None,
+                      "clip":clips[ck]["name"],"binding_index":b["index"],"path_hash":h,
+                      "relative_path_candidates":hindex[h][:5],"attribute":b["attribute"],"type_id":b["type_id"]})
+            else: local_unmatched[str(h)]+=1
+    all_binding_total+=local_total
+    matched_bindings+=local_match
+    unmatched_bindings+=local_total-local_match
+    per_animator["with_relative_path_matches" if local_match else "without_relative_path_matches"]+=1
+    animator_rows.append({"animator":list(ak),"game_object":list(go) if go else None,
+      "game_object_name":gos.get(go,{}).get("name") if go else None,
+      "controller":list(ctrl) if ctrl else None,"controller_name":controllers.get(ctrl,{}).get("name") if ctrl else None,
+      "clip_count":len(clip_keys),"relative_transform_count":len(rel),
+      "binding_count":local_total,"matched_binding_count":local_match,
+      "unmatched_binding_count":local_total-local_match,
+      "top_unmatched_hashes":local_unmatched.most_common(10)})
+
+report={
+ "unitypy_version":getattr(UnityPy,"__version__","unknown"),
+ "environment_object_count":len(objects),
+ "game_object_count":len(gos),"transform_count":len(transforms),
+ "animator_count":len(animators),"controller_count":len(controllers),
+ "animation_clip_count":len(clips),
+ "animators_with_resolved_gameobject":sum(1 for x in animator_rows if x["game_object"]),
+ "animators_with_resolved_controller":sum(1 for x in animator_rows if x["controller"]),
+ "animators_with_clip_bindings":sum(1 for x in animator_rows if x["binding_count"]),
+ "animator_relative_path_hash_count":len(unique_relative_hashes),
+ "binding_count_in_animator_contexts":all_binding_total,
+ "crc32_relative_path_candidate_matches":matched_bindings,
+ "crc32_relative_path_unmatched":unmatched_bindings,
+ "animators_with_and_without_matches":dict(per_animator),
+ "top_animators_by_matched_bindings":sorted(animator_rows,key=lambda x:x["matched_binding_count"],reverse=True)[:MAX_SAMPLES],
+ "animator_samples":animator_rows[:MAX_SAMPLES],
+ "binding_match_samples":match_samples,
+ "read_errors":dict(read_errors),
+ "limitations":[
+  "Relative paths are reconstructed from serialized Transform parent links beneath each Animator GameObject.",
+  "CRC32 is tested as a candidate path hash only; this analysis does not assert it is Unity's exact Animator.StringToHash implementation.",
+  "AnimatorOverrideController replacements are applied only when both original and override AnimationClip PPtrs resolve exactly.",
+  "External PPtrs that cannot be resolved uniquely are omitted from clip associations.",
+  "A path hash match may collide; candidate paths are retained rather than treated as proof of semantic property binding."
+ ]
+}
+OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+print(json.dumps({k:report[k] for k in (
+ "game_object_count","transform_count","animator_count","controller_count","animation_clip_count",
+ "animators_with_resolved_gameobject","animators_with_resolved_controller","animators_with_clip_bindings",
+ "animator_relative_path_hash_count","binding_count_in_animator_contexts",
+ "crc32_relative_path_candidate_matches","crc32_relative_path_unmatched",
+ "animators_with_and_without_matches","read_errors")},ensure_ascii=False,indent=2))
