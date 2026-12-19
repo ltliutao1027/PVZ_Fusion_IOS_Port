@@ -98,6 +98,7 @@ env=UnityPy.load(str(INPUT))
 type_counts=Counter()
 file_counts=Counter()
 targets=[]
+scriptable_objects=[]
 read_errors=Counter()
 objects=list(env.objects)
 for obj in objects:
@@ -106,6 +107,42 @@ for obj in objects:
     fn=file_name(obj)
     type_counts[typ]+=1
     file_counts[fn]+=1
+    if typ == "MonoBehaviour":
+        try:
+            data = obj.read()
+            script_ptr = getattr(data, "m_Script", None)
+            script_data = None
+            if script_ptr is not None:
+                for method_name in ("read", "deref", "resolve"):
+                    method = getattr(script_ptr, method_name, None)
+                    if callable(method):
+                        try:
+                            script_data = method()
+                            if script_data is not None:
+                                break
+                        except Exception:
+                            pass
+            script_info = {}
+            if script_data is not None:
+                for key in ("m_ClassName", "m_Namespace", "m_AssemblyName"):
+                    value = getattr(script_data, key, None)
+                    if value is not None:
+                        script_info[key] = safe_name(value)
+            class_name = script_info.get("m_ClassName", "")
+            if class_name and any(token in class_name.lower() for token in ("fusion", "recipe", "evolution", "leveldata")):
+                row = {"type": typ, "path_id": safe_name(getattr(obj, "path_id", None)),
+                       "assets_file": fn, "byte_size": getattr(obj, "byte_size", None),
+                       "script": script_info, "object_name": safe_name(getattr(data, "m_Name", ""))}
+                try:
+                    row["serialized_fields"] = {k: compact_value(v) for k, v in list(attrs(data).items())[:120]
+                                                if not k.startswith("_") and k not in ("object_reader", "m_Script")}
+                    row["pointer_refs"] = walk(data)
+                except Exception as exc:
+                    row["field_error"] = safe_name(exc)[:300]
+                scriptable_objects.append(row)
+        except Exception:
+            read_errors["MonoBehaviour"] += 1
+        continue
     if typ not in ("SpriteAtlas","Sprite","Texture2D"):
         continue
     row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
@@ -134,6 +171,8 @@ report={
  "target_object_counts":dict(Counter(x["type"] for x in targets)),
  "target_objects":targets,
  "target_object_total":len(targets),
+ "scriptable_object_candidates":scriptable_objects,
+ "scriptable_object_candidate_count":len(scriptable_objects),
  "read_errors":dict(read_errors),
  "limitations":[
   "This report indexes objects exposed by UnityPy from the input bundle; it does not claim all external files or serialized dependencies are loaded.",
@@ -145,5 +184,6 @@ OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"unitypy_version":report["unitypy_version"],
  "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
  "target_object_counts":report["target_object_counts"],
- "target_object_total":len(targets),"read_errors":dict(read_errors),
+ "target_object_total":len(targets),"scriptable_object_candidate_count":len(scriptable_objects),
+ "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),
  "report":str(OUT)},ensure_ascii=False,indent=2))
