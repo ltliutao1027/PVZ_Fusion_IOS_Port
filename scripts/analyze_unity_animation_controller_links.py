@@ -233,57 +233,95 @@ for a in animators:
             "controller_name": c["name"], "clip_names": clip_names
         })
 
-# Trace serialized PPtr consumers of the shared controller and focused clips.
-# This helps find prefab/asset owners even when no Animator component directly
-# resolves to the controller in the loaded bundle.
+# Trace only lightweight serialized containers. The previous generic attrs()/dir()
+# walk expanded every UnityPy wrapper for every asset and could run for hours.
 TARGET_PATH_IDS = {7844, 5110, 5111}
 reference_consumers = []
+REFERENCE_NODE_BUDGET = 250000
+REFERENCE_NODES_PER_OWNER = 350
+REFERENCE_MAX_DEPTH = 6
+reference_nodes_visited = 0
+reference_owners_scanned = 0
+reference_budget_exhausted = False
+
+def fast_pointer(value):
+    """Read PPtr identifiers without attrs()/dir() or dynamic __getattr__."""
+    try:
+        data = vars(value)
+    except Exception:
+        data = {}
+    pid = data.get("m_PathID", data.get("path_id"))
+    fid = data.get("m_FileID", data.get("file_id", 0))
+    if pid is None:
+        # A few UnityPy PPtr versions expose these as simple properties.
+        try:
+            pid = object.__getattribute__(value, "m_PathID")
+        except Exception:
+            return None
+        try:
+            fid = object.__getattribute__(value, "m_FileID")
+        except Exception:
+            fid = 0
+    try:
+        return {"file_id": int(fid or 0), "path_id": int(pid)}
+    except Exception:
+        return None
+
 for owner in objects:
+    if reference_nodes_visited >= REFERENCE_NODE_BUDGET:
+        reference_budget_exhausted = True
+        break
     owner_data = read(owner)
     if owner_data is None:
         continue
+    reference_owners_scanned += 1
     owner_key = key(owner)
     stack = [(owner_data, "", 0)]
     seen_nodes = set()
-    visited = 0
-    while stack and visited < 12000:
+    owner_visited = 0
+    while stack and owner_visited < REFERENCE_NODES_PER_OWNER:
         value, field_path, depth = stack.pop()
-        visited += 1
-        if value is None or depth > 8:
-            continue
-        if isinstance(value, (str, bytes, int, float, bool)):
+        owner_visited += 1
+        reference_nodes_visited += 1
+        if reference_nodes_visited >= REFERENCE_NODE_BUDGET:
+            reference_budget_exhausted = True
+        if value is None or depth > REFERENCE_MAX_DEPTH or isinstance(value, (str, bytes, int, float, bool)):
             continue
         oid = id(value)
         if oid in seen_nodes:
             continue
         seen_nodes.add(oid)
         if isinstance(value, dict):
-            for field, child in value.items():
-                stack.append((child, f"{field_path}.{field}" if field_path else str(field), depth + 1))
-            continue
-        if isinstance(value, (list, tuple)):
-            for index, child in enumerate(value):
-                stack.append((child, f"{field_path}[{index}]", depth + 1))
-            continue
-        value_attrs = attrs(value)
-        p = ptr(value)
-        if p and p.get("path_id") in TARGET_PATH_IDS:
-            target_candidates = by_path.get(p["path_id"], [])
-            reference_consumers.append({
-                "owner": list(owner_key), "owner_type": typ(owner),
-                "owner_name": nm(owner_data), "field_path": field_path,
-                "pointer": p, "target_type_candidates": sorted({typ(x) for x in target_candidates}),
-                "target_name_candidates": sorted({nm(read(x)) for x in target_candidates if read(x) is not None})
-            })
-            continue
-        # Traverse serialized structs only; never follow object_reader or PPtr targets.
-        for field, child in value_attrs.items():
-            if field == "object_reader":
+            children = value.items()
+        elif isinstance(value, (list, tuple)):
+            children = enumerate(value)
+        else:
+            # vars() is intentionally used instead of dir()/attrs(); it only
+            # exposes already-materialized serialized fields and avoids UnityPy
+            # dynamic attribute lookup. Opaque wrappers are skipped.
+            try:
+                children = vars(value).items()
+            except Exception:
+                continue
+            p = fast_pointer(value)
+            if p and p.get("path_id") in TARGET_PATH_IDS:
+                target_candidates = by_path.get(p["path_id"], [])
+                reference_consumers.append({
+                    "owner": list(owner_key), "owner_type": typ(owner),
+                    "owner_name": nm(owner_data), "field_path": field_path,
+                    "pointer": p, "target_type_candidates": sorted({typ(x) for x in target_candidates}),
+                    "target_name_candidates": sorted({nm(read(x)) for x in target_candidates if read(x) is not None})
+                })
+                continue
+        for field, child in children:
+            if field in ("object_reader", "assets_file", "parent"):
                 continue
             if child is not None and not isinstance(child, (str, bytes, int, float, bool)):
-                # Avoid hasattr(child, "__dict__"): UnityPy container wrappers
-                # implement dynamic __getattr__ and may raise KeyError.
-                stack.append((child, f"{field_path}.{field}" if field_path else str(field), depth + 1))
+                part = f"[{field}]" if isinstance(value, (list, tuple)) else str(field)
+                next_path = f"{field_path}{part}" if field_path else part
+                stack.append((child, next_path, depth + 1))
+        if reference_budget_exhausted:
+            break
 
 reference_consumer_summary = Counter(
     (row["pointer"]["path_id"], row["owner_type"]) for row in reference_consumers
@@ -321,6 +359,14 @@ report = {
     "binding_type_id_distribution": dict(binding_type_counts.most_common(100)),
     "controllers": controller_rows,
     "focused_reference_consumers": reference_consumers,
+    "reference_traversal_metrics": {
+        "owners_scanned": reference_owners_scanned,
+        "nodes_visited": reference_nodes_visited,
+        "node_budget": REFERENCE_NODE_BUDGET,
+        "nodes_per_owner_limit": REFERENCE_NODES_PER_OWNER,
+        "max_depth": REFERENCE_MAX_DEPTH,
+        "budget_exhausted": reference_budget_exhausted
+    },
     "focused_reference_consumer_summary": [
         {"target_path_id": key[0], "owner_type": key[1], "reference_count": count}
         for key, count in reference_consumer_summary.most_common(100)
@@ -332,6 +378,14 @@ report = {
         for k, v in clips.items()
     ],
     "read_errors": dict(errors),
+    "reference_traversal_metrics": {
+        "owners_scanned": reference_owners_scanned,
+        "nodes_visited": reference_nodes_visited,
+        "node_budget": REFERENCE_NODE_BUDGET,
+        "nodes_per_owner_limit": REFERENCE_NODES_PER_OWNER,
+        "max_depth": REFERENCE_MAX_DEPTH,
+        "budget_exhausted": reference_budget_exhausted
+    },
     "limitations": [
         "Same-file PPtrs are resolved exactly within their owning serialized file.",
         "Nonzero external file_id references are only matched when a pathID has exactly one object of the expected type across the loaded environment; these are candidates, not definitive external-file resolution.",
