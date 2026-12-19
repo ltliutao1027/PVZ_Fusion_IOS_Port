@@ -222,6 +222,7 @@ jobs:
             unity-serialized-links-report.json
             unity-object-reference-resolution-report.json
             unity-guid-crosslink-report.json
+            unity-guid-context-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
