@@ -100,6 +100,7 @@ file_counts=Counter()
 targets=[]
 scriptable_objects=[]
 read_errors=Counter()
+mono_read_error_details=Counter()
 objects=list(env.objects)
 for obj in objects:
     typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
@@ -109,8 +110,24 @@ for obj in objects:
     file_counts[fn]+=1
     if typ == "MonoBehaviour":
         try:
-            data = obj.read()
-            script_ptr = getattr(data, "m_Script", None)
+            data = None
+            first_error = None
+            try:
+                data = obj.read()
+            except Exception as exc:
+                first_error = exc
+                # Some Unity bundles expose MonoBehaviour objects without a generated
+                # Python class; the typetree reader can still decode their fields.
+                reader = getattr(obj, "read_typetree", None)
+                if callable(reader):
+                    data = reader()
+                else:
+                    raise first_error
+            def field(value, key, default=None):
+                if isinstance(value, dict):
+                    return value.get(key, default)
+                return getattr(value, key, default)
+            script_ptr = field(data, "m_Script")
             script_data = None
             if script_ptr is not None:
                 for method_name in ("read", "deref", "resolve"):
@@ -125,23 +142,26 @@ for obj in objects:
             script_info = {}
             if script_data is not None:
                 for key in ("m_ClassName", "m_Namespace", "m_AssemblyName"):
-                    value = getattr(script_data, key, None)
+                    value = field(script_data, key)
                     if value is not None:
                         script_info[key] = safe_name(value)
             class_name = script_info.get("m_ClassName", "")
             if class_name and any(token in class_name.lower() for token in ("fusion", "recipe", "evolution", "leveldata")):
+                data_fields = data if isinstance(data, dict) else attrs(data)
                 row = {"type": typ, "path_id": safe_name(getattr(obj, "path_id", None)),
                        "assets_file": fn, "byte_size": getattr(obj, "byte_size", None),
-                       "script": script_info, "object_name": safe_name(getattr(data, "m_Name", ""))}
+                       "script": script_info, "object_name": safe_name(field(data, "m_Name", ""))}
                 try:
-                    row["serialized_fields"] = {k: compact_value(v) for k, v in list(attrs(data).items())[:120]
+                    row["serialized_fields"] = {k: compact_value(v) for k, v in list(data_fields.items())[:120]
                                                 if not k.startswith("_") and k not in ("object_reader", "m_Script")}
                     row["pointer_refs"] = walk(data)
                 except Exception as exc:
                     row["field_error"] = safe_name(exc)[:300]
                 scriptable_objects.append(row)
-        except Exception:
+        except Exception as exc:
             read_errors["MonoBehaviour"] += 1
+            error_key = type(exc).__name__ + ": " + safe_name(exc)[:180]
+            mono_read_error_details[error_key] += 1
         continue
     if typ not in ("SpriteAtlas","Sprite","Texture2D"):
         continue
@@ -174,6 +194,7 @@ report={
  "scriptable_object_candidates":scriptable_objects,
  "scriptable_object_candidate_count":len(scriptable_objects),
  "read_errors":dict(read_errors),
+ "mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "limitations":[
   "This report indexes objects exposed by UnityPy from the input bundle; it does not claim all external files or serialized dependencies are loaded.",
   "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
@@ -185,5 +206,5 @@ print(json.dumps({"unitypy_version":report["unitypy_version"],
  "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
  "target_object_counts":report["target_object_counts"],
  "target_object_total":len(targets),"scriptable_object_candidate_count":len(scriptable_objects),
- "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),
+ "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),"mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "report":str(OUT)},ensure_ascii=False,indent=2))
