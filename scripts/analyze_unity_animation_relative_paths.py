@@ -61,7 +61,16 @@ env = UnityPy.load(str(INPUT))
 objects = list(env.objects)
 by_key = {key(o): o for o in objects}
 by_path = defaultdict(list)
-for o in objects: by_path[int(get(o, "path_id", 0))].append(o)
+type_id_to_names = defaultdict(set)
+for o in objects:
+    by_path[int(get(o, "path_id", 0))].append(o)
+    raw_type = get(o, "type")
+    try:
+        numeric_type = int(get(raw_type, "value", raw_type))
+        type_id_to_names[numeric_type].add(typ(o))
+    except Exception:
+        pass
+type_id_to_names = {k: sorted(v) for k, v in type_id_to_names.items()}
 cache = {}
 read_errors = Counter()
 def read(o):
@@ -207,6 +216,8 @@ binding_signature_counts=Counter()
 matched_target_component_counts=Counter()
 matched_target_signature_counts=Counter()
 binding_target_samples=[]
+binding_type_component_validation=Counter()
+binding_type_component_samples=[]
 for a in animators:
     ak=a["key"]
     go,_=resolve(a["game_object"],ak[0],"GameObject")
@@ -236,6 +247,21 @@ for a in animators:
                     target_types.update(go_component_types.get(candidate_go,[]))
                     target_paths.append(candidate["path"])
                 target_types=tuple(sorted(target_types))
+                try:
+                    expected_type_id=int(b["type_id"])
+                except Exception:
+                    expected_type_id=None
+                expected_type_names=type_id_to_names.get(expected_type_id,[]) if expected_type_id is not None else []
+                exact_component_match=any(t in target_types for t in expected_type_names)
+                validation_key=(expected_type_names[0] if len(expected_type_names)==1 else str(expected_type_id),
+                                "component-present" if exact_component_match else "component-not-confirmed")
+                binding_type_component_validation[validation_key]+=1
+                if len(binding_type_component_samples)<MAX_SAMPLES:
+                    binding_type_component_samples.append({
+                      "clip":clips[ck]["name"],"path_hash":h,"candidate_paths":target_paths[:5],
+                      "type_id":b["type_id"],"expected_unity_type_names":expected_type_names,
+                      "components_on_candidate_gameobject":list(target_types),
+                      "exact_component_present":exact_component_match})
                 for component_type in target_types:
                     matched_target_component_counts[component_type]+=1
                 target_signature=(str(b["class_id"]),str(b["type_id"]),str(b["attribute"]),target_types)
@@ -286,6 +312,12 @@ report={
    for k,v in binding_signature_counts.most_common(300)
  ],
  "matched_target_component_type_counts":dict(matched_target_component_counts.most_common()),
+ "binding_type_id_to_unity_object_type":{str(k):v for k,v in sorted(type_id_to_names.items())},
+ "binding_type_component_validation":[
+   {"unity_type":k[0],"validation":k[1],"count":v}
+   for k,v in binding_type_component_validation.most_common()
+ ],
+ "binding_type_component_samples":binding_type_component_samples,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
