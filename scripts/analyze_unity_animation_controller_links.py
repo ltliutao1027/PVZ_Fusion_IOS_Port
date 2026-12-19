@@ -233,6 +233,45 @@ def game_object_hierarchy(start_key, max_depth=12):
         current_go_key, _ = resolve_target(parent_go_ptr, father_key[0], "GameObject")
     return chain
 
+def game_object_subtree(start_key, max_nodes=250, max_depth=10):
+    if not start_key or start_key not in by_key:
+        return []
+    result = []
+    queue = [(start_key, 0)]
+    seen = set()
+    while queue and len(result) < max_nodes:
+        go_key, depth = queue.pop(0)
+        if go_key in seen or go_key not in by_key or depth > max_depth:
+            continue
+        seen.add(go_key)
+        go_data = read(by_key[go_key])
+        if go_data is None:
+            continue
+        component_types = []
+        transform_key = None
+        for entry in seq(get(go_data, "m_Component")):
+            component_ptr = ptr(get(entry, "component", entry))
+            component_key, _ = resolve_target(component_ptr, go_key[0], None)
+            if not component_key or component_key not in by_key:
+                continue
+            component_obj = by_key[component_key]
+            component_types.append(typ(component_obj))
+            if typ(component_obj) == "Transform":
+                transform_key = component_key
+        result.append({"key": list(go_key), "name": nm(go_data),
+                       "depth": depth, "component_types": component_types})
+        if transform_key:
+            transform_data = read(by_key[transform_key])
+            for child_ptr in seq(get(transform_data, "m_Children")) if transform_data is not None else []:
+                child_transform_key, _ = resolve_target(ptr(child_ptr), transform_key[0], "Transform")
+                if child_transform_key and child_transform_key in by_key:
+                    child_transform_data = read(by_key[child_transform_key])
+                    child_go_key, _ = resolve_target(ptr(get(child_transform_data, "m_GameObject")) if child_transform_data is not None else None,
+                                                     child_transform_key[0], "GameObject")
+                    if child_go_key:
+                        queue.append((child_go_key, depth + 1))
+    return result
+
 # Connect Animator -> controller -> clips, preserving unresolved external references.
 animator_rows = []
 animator_controller_status = Counter()
@@ -261,6 +300,7 @@ for a in animators:
            "game_object_resolution": game_object_status,
            "game_object_name": nm(game_object_data) if game_object_data is not None else None,
            "game_object_hierarchy": game_object_hierarchy(game_object_key) if game_object_key else [],
+           "game_object_subtree": game_object_subtree(game_object_key) if game_object_key else [],
            "controller_target": list(target) if target else None,
            "controller_resolution": status, "controller_name": c["name"] if c else None,
            "clip_names": clip_names}
