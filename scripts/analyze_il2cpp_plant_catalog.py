@@ -24,8 +24,6 @@ for number, line in enumerate(lines, 1):
                    "fields": [], "methods": [], "enum_values": []}
         types.append(current)
         depth = line.count("{") - line.count("}")
-        if depth <= 0 and "{" not in line:
-            current = None
         continue
     if current is None:
         continue
