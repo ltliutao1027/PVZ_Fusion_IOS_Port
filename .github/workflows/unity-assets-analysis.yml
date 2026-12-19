@@ -330,7 +330,7 @@ jobs:
         if: success()
         run: |
           mkdir -p work/il2cpp-dump
-          dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"
+          script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
 
       - name: Index IL2CPP runtime and animation logic
         if: success()
