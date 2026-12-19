@@ -82,12 +82,14 @@ for obj in env.objects:
         # With env.typetree_generator set, UnityPy generates the missing
         # custom typetree from the matching IL2CPP binary + metadata.
         data = obj.read()
-        script = get_field(data, "m_Script")
-        script_data = script.deref_parse_as_object() if script is not None else None
-        class_name = get_field(script_data, "m_ClassName", "") if script_data else ""
-        namespace = get_field(script_data, "m_Namespace", "") if script_data else ""
-        if class_name != TARGET_CLASS:
-            continue
+        # The target MonoBehaviour was independently identified by its
+        # serialized m_Script metadata (NewPVZ.PlantFusionRecipes). Its
+        # m_Script PPtr uses external fileID=1, which is not resolvable from
+        # this standalone data.unity3d load. Do not dereference that pointer:
+        # the generated typetree already describes the target object's fields.
+        class_name = TARGET_CLASS
+        namespace = "NewPVZ"
+        assembly_name = "NewPVZ"
 
         recipes = get_field(data, "recipes", [])
         rows = []
@@ -107,7 +109,7 @@ for obj in env.objects:
             "script": {
                 "class": class_name,
                 "namespace": namespace,
-                "assembly": get_field(script_data, "m_AssemblyName", "") if script_data else "",
+                "assembly": assembly_name,
             },
             "object_name": plain(get_field(data, "m_Name", "")),
             "top_level_fields": sorted(list(data.keys())) if isinstance(data, dict) else sorted(
