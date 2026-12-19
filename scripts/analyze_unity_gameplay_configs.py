@@ -95,6 +95,93 @@ report = {
         "A fusion recipe is reported only if an exported configuration file or its content identifies one."
     ]
 }
+
+# Build normalized indexes for level setup, zombie availability, and plant evolution.
+def level_summary(rec):
+    data = rec["data"] if isinstance(rec.get("data"), dict) else {}
+    zombies = data.get("zombiesToAppear", data.get("zombietTypes", []))
+    preset = data.get("prePlant", data.get("plants", []))
+    plant_ids = []
+    if isinstance(preset, list):
+        for plant in preset:
+            if isinstance(plant, dict):
+                plant_ids.append(plant.get("thePlantType", plant.get("plantType")))
+    wave_keys = {}
+    for key, value in data.items():
+        low = str(key).lower()
+        if "wave" in low or "spawn" in low:
+            wave_keys[key] = value
+    return {
+        "file": rec["file"],
+        "level": data.get("level", data.get("levelNumber")),
+        "level_type": data.get("levelType"),
+        "scene_type": data.get("sceneType"),
+        "max_wave": data.get("maxWave"),
+        "starting_sun": data.get("theSun"),
+        "zombie_type_ids": zombies if isinstance(zombies, list) else [],
+        "available_zombie_type_count": len(zombies) if isinstance(zombies, list) else 0,
+        "preset_plant_count": len(preset) if isinstance(preset, list) else 0,
+        "preset_plant_type_ids": sorted({x for x in plant_ids if isinstance(x, int)}),
+        "usable_plant_ids": data.get("usePlant", []),
+        "wave_timing_and_spawn_fields": wave_keys,
+        "zombie_health_multiplier": data.get("zombieHealthMultiplier"),
+        "zombie_speed_adder": data.get("zombieSpeedAdder"),
+    }
+
+level_summaries = [level_summary(x) for x in level_files]
+izlevel_summaries = [level_summary(x) for x in iz_files]
+
+# Expand PlantEvolutionData into a compact, queryable route/stage index.
+evolution_index = []
+for rec in plant_data_candidates:
+    if "PlantEvolutionData" not in rec["file"]:
+        continue
+    roots = rec["data"].get("plants", []) if isinstance(rec["data"], dict) else []
+    for plant in roots if isinstance(roots, list) else []:
+        if not isinstance(plant, dict):
+            continue
+        value = plant.get("value", {})
+        routes = value.get("routes", []) if isinstance(value, dict) else []
+        for route in routes if isinstance(routes, list) else []:
+            stages = route.get("stages", []) if isinstance(route, dict) else []
+            evolution_index.append({
+                "base_plant": value.get("basePlant", plant.get("key")),
+                "route_name": route.get("routeName"),
+                "stage_costs": route.get("stageCost", []),
+                "stages": stages,
+            })
+
+# Search exported assets (not only .bytes) for the ScriptableObject type and
+# recipe field names. PlantFusionRecipes is a ScriptableObject whose serialized
+# recipe list may be exported separately from JSON configuration files.
+fusion_asset_candidates = []
+fusion_tokens = (b"PlantFusionRecipes", b"PlantFusionRecipes.Recipe")
+for file in sorted(ROOT.rglob("*")):
+    if not file.is_file() or file.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".ogg", ".wav"):
+        continue
+    try:
+        raw = file.read_bytes()
+    except OSError:
+        continue
+    if any(token in raw for token in fusion_tokens):
+        sample = raw[:20000].decode("utf-8", errors="replace")
+        fusion_asset_candidates.append({
+            "file": file.relative_to(ROOT).as_posix(),
+            "size_bytes": len(raw),
+            "contains_plant_fusion_type": True,
+            "contains_recipe_field_names": all(x in raw for x in (b"incoming", b"existing", b"result")),
+            "text_excerpt": sample[:4000],
+        })
+
+report.update({
+    "level_summaries": level_summaries,
+    "izlevel_summaries": izlevel_summaries,
+    "plant_evolution_route_count": len(evolution_index),
+    "plant_evolution_routes": evolution_index,
+    "fusion_asset_candidate_count": len(fusion_asset_candidates),
+    "fusion_asset_candidates": fusion_asset_candidates,
+})
+
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps({
     "bytes_file_count": len(files), "json_parsed_count": len(parsed),
