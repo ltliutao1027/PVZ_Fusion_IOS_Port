@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Decode PlantFusionRecipes MonoBehaviour data with an IL2CPP-generated typetree."""
+from pathlib import Path
+import json
+
+UNITY_INPUT = Path("work/unity-input/data.unity3d")
+IL2CPP = Path("work/il2cpp-input/libil2cpp.so")
+METADATA = Path("work/il2cpp-input/global-metadata.dat")
+OUT = Path("unity-fusion-recipes-report.json")
+TARGET_CLASS = "PlantFusionRecipes"
+
+
+def plain(value, depth=0):
+    if depth > 12:
+        return "<max-depth>"
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [plain(x, depth + 1) for x in value]
+    if isinstance(value, dict):
+        return {str(k): plain(v, depth + 1) for k, v in value.items()
+                if k not in ("object_reader",)}
+    name = getattr(value, "name", None)
+    enum_value = getattr(value, "value", None)
+    if name is not None and enum_value is not None:
+        return {"name": str(name), "value": plain(enum_value, depth + 1)}
+    try:
+        data = vars(value)
+    except Exception:
+        data = {}
+    if data:
+        result = {"__type__": type(value).__name__}
+        for key, item in data.items():
+            if key.startswith("_") or key == "object_reader":
+                continue
+            result[key] = plain(item, depth + 1)
+        return result
+    return {"__type__": type(value).__name__, "__repr__": repr(value)[:300]}
+
+
+def get_field(value, key, default=None):
+    if isinstance(value, dict):
+        return value.get(key, default)
+    return getattr(value, key, default)
+
+
+if not all(p.is_file() for p in (UNITY_INPUT, IL2CPP, METADATA)):
+    raise SystemExit("Unity bundle or matching Android IL2CPP inputs are missing")
+
+import UnityPy
+from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+
+env = UnityPy.load(str(UNITY_INPUT))
+unity_version = None
+for obj in env.objects:
+    if obj.type.name == "MonoBehaviour":
+        unity_version = getattr(obj.assets_file, "unity_version", None)
+        if unity_version:
+            break
+if not unity_version:
+    raise SystemExit("Could not determine Unity version from serialized assets")
+
+generator = TypeTreeGenerator(unity_version)
+generator.load_il2cpp(IL2CPP.read_bytes(), METADATA.read_bytes())
+env.typetree_generator = generator
+
+matches = []
+errors = []
+for obj in env.objects:
+    if obj.type.name != "MonoBehaviour":
+        continue
+    try:
+        # With env.typetree_generator set, UnityPy generates the missing
+        # custom typetree from the matching IL2CPP binary + metadata.
+        data = obj.read()
+        script = get_field(data, "m_Script")
+        script_data = script.deref_parse_as_object() if script is not None else None
+        class_name = get_field(script_data, "m_ClassName", "") if script_data else ""
+        namespace = get_field(script_data, "m_Namespace", "") if script_data else ""
+        if class_name != TARGET_CLASS:
+            continue
+
+        recipes = get_field(data, "recipes", [])
+        rows = []
+        for index, recipe in enumerate(recipes or []):
+            rows.append({
+                "index": index,
+                "incoming": plain(get_field(recipe, "incoming")),
+                "existing": plain(get_field(recipe, "existing")),
+                "result": plain(get_field(recipe, "result")),
+                "unordered": plain(get_field(recipe, "unordered")),
+                "raw": plain(recipe),
+            })
+        matches.append({
+            "path_id": str(getattr(obj, "path_id", "")),
+            "assets_file": getattr(getattr(obj, "assets_file", None), "name", ""),
+            "unity_version": unity_version,
+            "script": {
+                "class": class_name,
+                "namespace": namespace,
+                "assembly": get_field(script_data, "m_AssemblyName", "") if script_data else "",
+            },
+            "object_name": plain(get_field(data, "m_Name", "")),
+            "top_level_fields": sorted(list(data.keys())) if isinstance(data, dict) else sorted(
+                k for k in vars(data).keys() if not k.startswith("_") and k != "object_reader"
+            ),
+            "recipe_count": len(rows),
+            "recipes": rows,
+        })
+    except Exception as exc:
+        # Retain errors only for the previously identified target instance.
+        if str(getattr(obj, "path_id", "")) == "211268":
+            errors.append({"path_id": str(obj.path_id), "error": type(exc).__name__ + ": " + str(exc)[:500]})
+
+report = {
+    "input": str(UNITY_INPUT),
+    "unitypy_version": getattr(UnityPy, "__version__", "unknown"),
+    "unity_version": unity_version,
+    "typetree_generator": "IL2CPP",
+    "target_class": TARGET_CLASS,
+    "instance_count": len(matches),
+    "instances": matches,
+    "target_instance_errors": errors,
+    "limitations": [
+        "Enum values may be numeric; map them to PlantType names using the IL2CPP enum report.",
+        "An empty recipe list is reported as decoded data, not proof that the game has no fusion recipes.",
+    ],
+}
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({
+    "unity_version": unity_version,
+    "instance_count": len(matches),
+    "instances": [{
+        "path_id": x["path_id"],
+        "recipe_count": x["recipe_count"],
+        "top_level_fields": x["top_level_fields"],
+        "sample_recipes": x["recipes"][:5],
+    } for x in matches],
+    "target_instance_errors": errors,
+    "report": str(OUT),
+}, ensure_ascii=False, indent=2))
