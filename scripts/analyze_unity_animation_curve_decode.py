@@ -223,7 +223,19 @@ for obj in env.objects:
                 "sample_count": len(dense_samples)
             },
             "constant_value_count": len(constant_values),
-            "muscle_data": {\n                "index_array_length": len(index_array),\n                "index_array_active_count": len(active_indices),\n                "index_array_unique_active_count": len(set(active_indices)),\n                "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],\n                "value_array_delta_count": len(value_array_delta),\n                "value_array_delta_sample": delta_samples,\n                "value_array_reference_pose_count": len(value_array_reference_pose),\n                "delta_pose_dof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_DoFArray"))),\n                "delta_pose_tdof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_TDoFArray"))),\n                "constant_clip_values_sample": constant_values[:SAMPLE_LIMIT]\n            },\n            "binding": {
+            "muscle_data": {
+                "index_array_length": len(index_array),
+                "index_array_active_count": len(active_indices),
+                "index_array_unique_active_count": len(set(active_indices)),
+                "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],
+                "value_array_delta_count": len(value_array_delta),
+                "value_array_delta_sample": delta_samples,
+                "value_array_reference_pose_count": len(value_array_reference_pose),
+                "delta_pose_dof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_DoFArray"))),
+                "delta_pose_tdof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_TDoFArray"))),
+                "constant_clip_values_sample": constant_values[:SAMPLE_LIMIT]
+            },
+            "binding": {
                 "generic_binding_count": len(generic_bindings),
                 "pptr_curve_mapping_count": len(pptr_mapping),
                 "sample": binding_rows
