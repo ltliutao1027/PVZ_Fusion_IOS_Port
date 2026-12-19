@@ -209,6 +209,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_sprite_atlas_map.py
           python3 scripts/analyze_unity_sprite_atlas_map.py
 
+      - name: Validate SpriteAtlas PNG candidates against texture rectangles
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_sprite_texture_candidates.py
+          python3 scripts/analyze_unity_sprite_texture_candidates.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -251,6 +257,7 @@ jobs:
             unity-animation-assets-report.json
             unity-reanim-resource-report.json
             unity-sprite-atlas-map-report.json
+            unity-sprite-texture-validation-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
