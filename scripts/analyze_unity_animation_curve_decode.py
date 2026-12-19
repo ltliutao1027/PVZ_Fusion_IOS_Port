@@ -429,7 +429,7 @@ report = {
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
-    "note": "Nested Unity structs are recursively expanded to expose numeric transform, quaternion, vector, and pose values; recursion and collection sizes are capped."
+    "note": "Nested Unity structs are recursively expanded to expose numeric transform, quaternion, vector, and pose values; recursion and collection sizes are capped.",
     "clips_with_active_muscle_index_arrays": active_muscle_clip_count,
     "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
