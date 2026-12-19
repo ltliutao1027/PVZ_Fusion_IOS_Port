@@ -248,6 +248,19 @@ for obj in env.objects:
             if any(isinstance(v, (int, float)) and math.isfinite(float(v)) and abs(float(v)) > 1e-8
                    for v in (start, stop)):
                 delta_nonzero.append({"position": i, "start": start, "stop": stop})
+        muscle_index_delta_samples = []
+        muscle_index_delta_out_of_range = []
+        for position, index in enumerate(active_indices):
+            if 0 <= index < len(value_array_delta):
+                item = value_array_delta[index]
+                muscle_index_delta_samples.append({
+                    "index_array_position": position,
+                    "delta_index": index,
+                    "start": get(item, "m_Start"),
+                    "stop": get(item, "m_Stop")
+                })
+            else:
+                muscle_index_delta_out_of_range.append(index)
         generic_bindings = as_list(get(binding, "genericBindings"))
         pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
 
@@ -268,6 +281,9 @@ for obj in env.objects:
                 "index_array_active_count": len(active_indices),
                 "index_array_active_indices": active_indices[:200],
                 "index_array_active_positions": index_positions[:200],
+                "index_delta_in_range_count": len(muscle_index_delta_samples),
+                "index_delta_out_of_range": muscle_index_delta_out_of_range,
+                "index_delta_value_samples": muscle_index_delta_samples[:200],
                 "delta_pose_dof_nonzero_count": len(dof_nonzero),
                 "delta_pose_dof_nonzero_sample": dof_nonzero[:100],
                 "delta_pose_dof_min": min(dof_numeric) if dof_numeric else None,
@@ -310,6 +326,9 @@ for obj in env.objects:
                 "index_array_unique_active_count": len(set(active_indices)),
                 "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],
                 "index_array_active_positions": index_positions[:80],
+                "index_delta_in_range_count": len(muscle_index_delta_samples),
+                "index_delta_out_of_range": muscle_index_delta_out_of_range,
+                "index_delta_value_samples": muscle_index_delta_samples[:200],
                 "index_array_min": min(index_array) if index_array else None,
                 "index_array_max": max(index_array) if index_array else None,
                 "value_array_delta_count": len(value_array_delta),
