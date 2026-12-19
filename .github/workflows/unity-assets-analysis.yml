@@ -391,6 +391,7 @@ jobs:
             unity-animation-relative-path-report.json
             unity-runtime-summary.txt
             il2cpp-runtime-index-report.json
+            il2cpp-gameplay-structure-report.json
           if-no-files-found: warn
           retention-days: 7
           compression-level: 6
