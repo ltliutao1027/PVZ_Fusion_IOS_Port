@@ -26,7 +26,7 @@ jobs:
 
       - name: Validate analysis script syntax
         run: |
-          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py
 
       - name: Download Android APK
         env:
@@ -168,7 +168,7 @@ jobs:
         run: |
           python3 scripts/analyze_unity_serialized_links.py
 
-      - name: Generate compact Unity asset report
+      - name: Resolve serialized object reference candidates\n        if: success()\n        run: |\n          python3 scripts/analyze_unity_object_reference_resolution.py\n\n      - name: Generate compact Unity asset report
         if: always()
         run: |
           python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk 2>/dev/null || true
@@ -202,7 +202,7 @@ jobs:
             unity-glb-structure-report.json
             unity-object-link-report.json
             unity-scene-ui-report.json
-            unity-serialized-links-report.json
+            unity-serialized-links-report.json\n            unity-object-reference-resolution-report.json
             unity-runtime-summary.txt
           if-no-files-found: warn
           retention-days: 7
