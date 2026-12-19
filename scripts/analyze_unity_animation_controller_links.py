@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Link Unity Animator controllers, clips, GameObjects and animation bindings."""
+from collections import Counter, defaultdict
+from pathlib import Path
+import json
+
+INPUT = Path("work/unity-input/data.unity3d")
+OUT = Path("unity-animation-controller-links-report.json")
+MAX_SAMPLES = 250
+MAX_CLIPS_PER_CONTROLLER = 2000
+
+try:
+    import UnityPy
+except Exception as exc:
+    raise SystemExit(f"UnityPy import failed: {exc}")
+if not INPUT.is_file():
+    raise SystemExit(f"Missing Unity bundle: {INPUT}")
+
+def get(v, n, default=None):
+    if isinstance(v, dict):
+        return v.get(n, default)
+    try:
+        return getattr(v, n)
+    except Exception:
+        return default
+
+def attrs(v):
+    d = {}
+    if v is None:
+        return d
+    try:
+        d.update(vars(v))
+    except Exception:
+        pass
+    try:
+        for n in dir(v):
+            if n.startswith("_") or n in d or n == "object_reader":
+                continue
+            try:
+                x = getattr(v, n)
+                if not callable(x):
+                    d[n] = x
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return d
+
+def seq(v):
+    try:
+        return list(v) if v is not None else []
+    except Exception:
+        return []
+
+def ptr(v):
+    if v is None:
+        return None
+    d = attrs(v)
+    pid = d.get("m_PathID", d.get("path_id", get(v, "m_PathID")))
+    fid = d.get("m_FileID", d.get("file_id", get(v, "m_FileID")))
+    if pid is None:
+        return None
+    try:
+        return {"file_id": int(fid or 0), "path_id": int(pid)}
+    except Exception:
+        return None
+
+def key(o):
+    return (str(get(get(o, "assets_file"), "name", "<unknown>")), int(get(o, "path_id", 0)))
+
+def typ(o):
+    return str(get(get(o, "type"), "name", get(o, "type", "unknown")))
+
+def nm(d):
+    return str(get(d, "m_Name", "") or "")
+
+env = UnityPy.load(str(INPUT))
+objects = list(env.objects)
+by_key = {key(o): o for o in objects}
+by_path = defaultdict(list)
+for o in objects:
+    by_path[int(get(o, "path_id", 0))].append(o)
+
+cache = {}
+errors = Counter()
+def read(o):
+    k = key(o)
+    if k not in cache:
+        try:
+            cache[k] = o.read()
+        except Exception as e:
+            cache[k] = None
+            errors[type(e).__name__] += 1
+    return cache[k]
+
+# Build a compact index of animation clips and their binding path hashes.
+clips = {}
+for o in objects:
+    if typ(o) != "AnimationClip":
+        continue
+    d = read(o)
+    if d is None:
+        continue
+    root = get(d, "m_ClipBindingConstant")
+    bindings = []
+    for i, b in enumerate(seq(get(root, "genericBindings"))):
+        bd = attrs(b)
+        p = bd.get("path")
+        bindings.append({
+            "index": i,
+            "path_hash": (int(p) & 0xFFFFFFFF) if isinstance(p, int) else None,
+            "attribute": bd.get("attribute"),
+            "type_id": bd.get("typeID"),
+            "custom_type": bd.get("customType"),
+            "is_pptr_curve": bd.get("isPPtrCurve"),
+            "is_int_curve": bd.get("isIntCurve")
+        })
+    clips[key(o)] = {"name": nm(d), "binding_count": len(bindings), "bindings": bindings}
+
+# Read Animator and controller-like objects.
+animators = []
+controllers = {}
+for o in objects:
+    t = typ(o)
+    if t not in ("Animator", "AnimatorController", "AnimatorOverrideController"):
+        continue
+    d = read(o)
+    if d is None:
+        continue
+    k = key(o)
+    if t == "Animator":
+        animators.append({
+            "key": list(k), "game_object": ptr(get(d, "m_GameObject")),
+            "controller": ptr(get(d, "m_Controller"))
+        })
+    else:
+        raw_clips = seq(get(d, "m_AnimationClips")) if t == "AnimatorController" else seq(get(d, "m_Clips"))
+        clip_ptrs = []
+        for item in raw_clips:
+            # Override controller entries are structs with m_OriginalClip/m_OverrideClip.
+            if t == "AnimatorOverrideController":
+                itemd = attrs(item)
+                pair = {}
+                for field in ("m_OriginalClip", "m_OverrideClip"):
+                    p = ptr(itemd.get(field))
+                    pair[field] = p
+                clip_ptrs.append(pair)
+            else:
+                clip_ptrs.append(ptr(item))
+        tos = get(d, "m_TOS")
+        tos_items = []
+        for item in seq(tos):
+            try:
+                tos_items.append([str(x) for x in item])
+            except Exception:
+                tos_items.append(str(item))
+        controllers[k] = {
+            "type": t, "name": nm(d), "clip_ptrs": clip_ptrs,
+            "tos_count": len(tos_items), "tos_samples": tos_items[:80],
+            "field_names": sorted(attrs(d).keys())
+        }
+
+# Resolve local PPtrs strictly; for external PPtrs, report unique global path-ID matches as candidates.
+def resolve_target(p, owner_file, expected_type=None):
+    if not p:
+        return None, "null"
+    if p["file_id"] == 0:
+        o = by_key.get((owner_file, p["path_id"]))
+        if o is not None and (expected_type is None or typ(o) == expected_type):
+            return key(o), "same-file"
+        return None, "same-file-unresolved"
+    candidates = [o for o in by_path.get(p["path_id"], []) if expected_type is None or typ(o) == expected_type]
+    if len(candidates) == 1:
+        return key(candidates[0]), "unique-path-id-candidate"
+    return None, "external-unresolved" if not candidates else "external-ambiguous"
+
+controller_rows = []
+controller_clip_links = 0
+controller_clip_unresolved = Counter()
+for ck, c in controllers.items():
+    links = []
+    for p in c["clip_ptrs"][:MAX_CLIPS_PER_CONTROLLER]:
+        if isinstance(p, dict) and ("m_OriginalClip" in p or "m_OverrideClip" in p):
+            entry = {}
+            for field, pp in p.items():
+                target, status = resolve_target(pp, ck[0], "AnimationClip")
+                entry[field] = {"ptr": pp, "target": list(target) if target else None, "resolution": status,
+                                "clip_name": clips[target]["name"] if target in clips else None}
+            links.append(entry)
+        else:
+            target, status = resolve_target(p, ck[0], "AnimationClip")
+            links.append({"ptr": p, "target": list(target) if target else None, "resolution": status,
+                          "clip_name": clips[target]["name"] if target in clips else None})
+            if target in clips:
+                controller_clip_links += 1
+            else:
+                controller_clip_unresolved[status] += 1
+    controller_rows.append({
+        "key": list(ck), **c, "resolved_clip_links": links,
+        "resolved_clip_count": sum(1 for x in links if x.get("clip_name") or
+                                   any(v.get("clip_name") for v in x.values() if isinstance(v, dict)))
+    })
+
+# Connect Animator -> controller -> clips, preserving unresolved external references.
+animator_rows = []
+animator_controller_status = Counter()
+animator_clip_associations = []
+for a in animators:
+    ak = tuple(a["key"])
+    cp = a["controller"]
+    target, status = resolve_target(cp, ak[0], None)
+    animator_controller_status[status] += 1
+    c = controllers.get(target) if target else None
+    clip_names = []
+    if c:
+        for p in c["clip_ptrs"]:
+            if isinstance(p, dict) and "m_OriginalClip" in p:
+                for pp in p.values():
+                    tkey, _ = resolve_target(pp, target[0], "AnimationClip")
+                    if tkey in clips:
+                        clip_names.append(clips[tkey]["name"])
+            else:
+                tkey, _ = resolve_target(p, target[0], "AnimationClip")
+                if tkey in clips:
+                    clip_names.append(clips[tkey]["name"])
+    row = {**a, "controller_target": list(target) if target else None,
+           "controller_resolution": status, "controller_name": c["name"] if c else None,
+           "clip_names": clip_names}
+    animator_rows.append(row)
+    if c:
+        animator_clip_associations.append({
+            "animator": a["key"], "controller": list(target),
+            "controller_name": c["name"], "clip_names": clip_names
+        })
+
+# Aggregate which binding path hashes occur in clips referenced by each resolved Animator.
+binding_hash_by_animator = Counter()
+binding_clip_by_animator = Counter()
+for row in animator_clip_associations:
+    for clip_name in row["clip_names"]:
+        # Names are not unique; aggregate via controller clip pointers again below.
+        pass
+controller_type_counts = Counter(c["type"] for c in controllers.values())
+binding_attr_counts = Counter()
+binding_type_counts = Counter()
+for c in clips.values():
+    for b in c["bindings"]:
+        if b["attribute"] is not None: binding_attr_counts[str(b["attribute"])] += 1
+        if b["type_id"] is not None: binding_type_counts[str(b["type_id"])] += 1
+
+report = {
+    "unitypy_version": getattr(UnityPy, "__version__", "unknown"),
+    "environment_object_count": len(objects),
+    "controller_object_counts": dict(controller_type_counts),
+    "animation_clip_count": len(clips),
+    "animator_count": len(animators),
+    "animator_controller_resolution": dict(animator_controller_status),
+    "controller_clip_reference_count": sum(len(c["clip_ptrs"]) for c in controllers.values()),
+    "resolved_controller_clip_links": controller_clip_links,
+    "unresolved_controller_clip_references": dict(controller_clip_unresolved),
+    "animators_with_resolved_controller": sum(1 for a in animator_rows if a["controller_target"]),
+    "animators_with_clip_associations": sum(1 for a in animator_rows if a["clip_names"]),
+    "binding_count_total": sum(c["binding_count"] for c in clips.values()),
+    "binding_attribute_distribution": dict(binding_attr_counts.most_common(100)),
+    "binding_type_id_distribution": dict(binding_type_counts.most_common(100)),
+    "controllers": controller_rows,
+    "animators": animator_rows,
+    "clips": [
+        {"key": list(k), "name": v["name"], "binding_count": v["binding_count"],
+         "bindings": v["bindings"]}
+        for k, v in clips.items()
+    ],
+    "read_errors": dict(errors),
+    "limitations": [
+        "Same-file PPtrs are resolved exactly within their owning serialized file.",
+        "Nonzero external file_id references are only matched when a pathID has exactly one object of the expected type across the loaded environment; these are candidates, not definitive external-file resolution.",
+        "AnimatorOverrideController clip pairs are retained separately and are not treated as ordinary controller clip arrays.",
+        "Controller clip references do not prove that every clip is reachable in a runtime state machine.",
+        "Binding path hashes and numeric attribute/type identifiers are retained; this report does not claim semantic path/property decoding."
+    ]
+}
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: report[k] for k in (
+    "controller_object_counts", "animation_clip_count", "animator_count",
+    "animator_controller_resolution", "controller_clip_reference_count",
+    "resolved_controller_clip_links", "unresolved_controller_clip_references",
+    "animators_with_resolved_controller", "animators_with_clip_associations",
+    "binding_count_total", "read_errors"
+)}, ensure_ascii=False, indent=2))
