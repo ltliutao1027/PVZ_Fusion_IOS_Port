@@ -131,6 +131,33 @@ def decode_stream(words, declared_curve_count, declared_discrete_count):
     return result
 
 
+
+def sample_stream_curves(words, target_indices, limit=12):
+    targets = set(target_indices)
+    if not targets:
+        return {}
+    raw = bytearray()
+    for word in words:
+        raw.extend(struct.pack("<I", int(word) & 0xFFFFFFFF))
+    found = {index: [] for index in targets}
+    offset = 0
+    while offset + 8 <= len(raw):
+        frame_time, key_count = struct.unpack_from("<fi", raw, offset)
+        offset += 8
+        if key_count < 0 or key_count > MAX_KEYS_PER_FRAME or offset + key_count * 20 > len(raw):
+            break
+        for _ in range(key_count):
+            curve_index = struct.unpack_from("<i", raw, offset)[0]
+            coeff = struct.unpack_from("<4f", raw, offset + 4)
+            offset += 20
+            if curve_index in targets and len(found[curve_index]) < limit:
+                found[curve_index].append({
+                    "time": frame_time if math.isfinite(frame_time) else str(frame_time),
+                    "coefficients": list(coeff)
+                })
+    return {str(index): samples for index, samples in found.items() if samples}
+
+
 def summarize_binding(binding):
     fields = attrs(binding)
     output = {}
@@ -279,6 +306,9 @@ for obj in env.objects:
         decoded = decode_stream(stream_words, stream_curve_count, discrete_curve_count)
         stream_indices = set(decoded.get("curve_indices", []))
         muscle_indices = set(active_indices)
+        active_index_stream_key_samples = sample_stream_curves(
+            stream_words, sorted(stream_indices & muscle_indices), limit=24
+        )
         overlap_count = len(stream_indices & muscle_indices)
         index_stream_overlap_dist[str(overlap_count)] += 1
         if active_indices:
@@ -309,6 +339,7 @@ for obj in env.objects:
                 "index_delta_in_range_count": len(muscle_index_delta_samples),
                 "index_delta_out_of_range": muscle_index_delta_out_of_range,
                 "index_delta_value_samples": muscle_index_delta_samples[:200],
+                "active_index_stream_key_samples": active_index_stream_key_samples,
                 "active_index_nonzero_delta_count": len(active_delta_nonzero),
                 "active_index_nonzero_delta_values": active_delta_nonzero[:200],
                 "muscle_field_types": muscle_field_types,
@@ -368,6 +399,7 @@ for obj in env.objects:
                 "index_delta_in_range_count": len(muscle_index_delta_samples),
                 "index_delta_out_of_range": muscle_index_delta_out_of_range,
                 "index_delta_value_samples": muscle_index_delta_samples[:200],
+                "active_index_stream_key_samples": active_index_stream_key_samples,
                 "index_array_min": min(index_array) if index_array else None,
                 "index_array_max": max(index_array) if index_array else None,
                 "value_array_delta_count": len(value_array_delta),
