@@ -6,7 +6,6 @@ import json
 
 INPUT = Path("work/unity-input/data.unity3d")
 OUT = Path("unity-raw-object-index-report.json")
-MAX_TARGETS = 1200
 MAX_DEPTH = 7
 
 def safe_name(value):
@@ -74,6 +73,8 @@ def compact_value(value):
     if d:
         result={"kind":type(value).__name__}
         for k,v in list(d.items())[:40]:
+            if k == "object_reader":
+                continue
             if isinstance(v,(str,int,float,bool)) or v is None:
                 result[k]=v
             elif isinstance(v,(list,tuple,dict)):
@@ -109,7 +110,7 @@ for obj in objects:
         continue
     row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
          "assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
-    if typ in ("SpriteAtlas","Sprite"):
+    if typ in ("SpriteAtlas","Sprite","Texture2D"):
         try:
             data=obj.read()
             row["data_class"]=type(data).__name__
@@ -131,13 +132,13 @@ report={
  "serialized_files":[{"name":k,"object_count":v} for k,v in file_counts.most_common()],
  "object_type_counts":[{"type":k,"count":v} for k,v in type_counts.most_common()],
  "target_object_counts":dict(Counter(x["type"] for x in targets)),
- "target_objects":targets[:MAX_TARGETS],
+ "target_objects":targets,
  "target_object_total":len(targets),
  "read_errors":dict(read_errors),
  "limitations":[
   "This report indexes objects exposed by UnityPy from the input bundle; it does not claim all external files or serialized dependencies are loaded.",
   "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
-  "Texture2D payloads are indexed by object identity only; pixel extraction and atlas reconstruction are not performed."
+  "Texture2D metadata is read for object names, dimensions, and references where exposed by UnityPy; pixel extraction and atlas reconstruction are not performed."
  ]
 }
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
