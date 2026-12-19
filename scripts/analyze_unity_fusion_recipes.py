@@ -67,7 +67,7 @@ env.typetree_generator = generator
 matches = []
 errors = []
 for obj in env.objects:
-    if obj.type.name != "MonoBehaviour":
+    if obj.type.name != "MonoBehaviour" or str(getattr(obj, "path_id", "")) != "211268":
         continue
     try:
         # With env.typetree_generator set, UnityPy generates the missing
