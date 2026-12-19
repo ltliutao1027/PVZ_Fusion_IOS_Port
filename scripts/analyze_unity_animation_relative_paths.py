@@ -164,7 +164,10 @@ for o in objects:
         bindings.append({"index":i,"hash":(int(h)&0xffffffff) if isinstance(h,int) else None,
                          "attribute":bd.get("attribute"),"type_id":bd.get("typeID"),
                          "class_id":bd.get("classID"),"is_pptr_curve":bd.get("isPPtrCurve")})
-    clips[key(o)]={"name":name(d),"bindings":bindings}
+    muscle = get(d, "m_MuscleClip")
+    index_array = seq(get(muscle, "m_IndexArray"))
+    active_indices = [int(x) for x in index_array if isinstance(x, int) and x >= 0]
+    clips[key(o)]={"name":name(d),"bindings":bindings,"active_muscle_indices":active_indices}
 
 # Controllers: base controller clip refs and override controller mapping.
 controllers={}
@@ -545,13 +548,21 @@ report={
    for k,v in matched_target_signature_counts.most_common(500)
  ],
  "binding_target_samples":binding_target_samples,
+ "active_muscle_clip_animator_binding_matches":active_muscle_clip_animator_binding_matches,
+ "active_muscle_clip_animator_binding_match_summary":{
+   "focused_clip_path_ids":sorted(FOCUSED_ACTIVE_CLIP_PATH_IDS),
+   "animator_clip_context_count":len(active_muscle_clip_animator_binding_matches),
+   "matched_generic_binding_rows":sum(x["generic_bindings_with_relative_path_candidates"] for x in active_muscle_clip_animator_binding_matches),
+   "total_generic_binding_rows":sum(x["generic_binding_count"] for x in active_muscle_clip_animator_binding_matches)
+ },
  "read_errors":dict(read_errors),
  "limitations":[
   "Relative paths are reconstructed from serialized Transform parent links beneath each Animator GameObject.",
   "CRC32 is tested as a candidate path hash only; this analysis does not assert it is Unity's exact Animator.StringToHash implementation.",
   "AnimatorOverrideController replacements are applied only when both original and override AnimationClip PPtrs resolve exactly.",
   "External PPtrs that cannot be resolved uniquely are omitted from clip associations.",
-  "A path hash match may collide; candidate paths are retained rather than treated as proof of semantic property binding."
+  "A path hash match may collide; candidate paths are retained rather than treated as proof of semantic property binding.",
+  "The focused active-muscle report associates selected AnimationClip objects with Animator/controller contexts and GenericBinding path-hash candidates; it does not map StreamedClip curve indices to GenericBinding indices."
  ]
 }
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
