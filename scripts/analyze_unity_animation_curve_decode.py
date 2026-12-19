@@ -271,6 +271,19 @@ for obj in env.objects:
         index_stream_overlap_dist[str(overlap_count)] += 1
         if active_indices:
             active_muscle_clip_count += 1
+        muscle_field_types = {key: type(value).__name__ for key, value in attrs(muscle).items()
+                              if not key.startswith("_") and key != "object_reader"}
+        delta_pose_field_types = {key: type(value).__name__ for key, value in attrs(delta_pose).items()
+                                  if not key.startswith("_") and key != "object_reader"}
+        delta_value_type_counts = Counter(type(item).__name__ for item in value_array_delta)
+        active_delta_nonzero = []
+        for index in active_indices:
+            if 0 <= index < len(value_array_delta):
+                item = value_array_delta[index]
+                start, stop = get(item, "m_Start"), get(item, "m_Stop")
+                if any(isinstance(v, (int, float)) and math.isfinite(float(v)) and abs(float(v)) > 1e-8
+                       for v in (start, stop)):
+                    active_delta_nonzero.append({"index": index, "start": start, "stop": stop})
         if active_indices and len(active_muscle_samples) < 80:
             active_muscle_samples.append({
                 "clip": name,
@@ -284,6 +297,11 @@ for obj in env.objects:
                 "index_delta_in_range_count": len(muscle_index_delta_samples),
                 "index_delta_out_of_range": muscle_index_delta_out_of_range,
                 "index_delta_value_samples": muscle_index_delta_samples[:200],
+                "active_index_nonzero_delta_count": len(active_delta_nonzero),
+                "active_index_nonzero_delta_values": active_delta_nonzero[:200],
+                "muscle_field_types": muscle_field_types,
+                "delta_pose_field_types": delta_pose_field_types,
+                "value_delta_element_type_counts": dict(delta_value_type_counts),
                 "delta_pose_dof_nonzero_count": len(dof_nonzero),
                 "delta_pose_dof_nonzero_sample": dof_nonzero[:100],
                 "delta_pose_dof_min": min(dof_numeric) if dof_numeric else None,
@@ -390,7 +408,7 @@ report = {
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
-    "note": "Nonzero scans cover complete DoF, TDoF, and value-delta arrays; samples are capped for report size.",
+    "note": "Nonzero scans cover complete DoF, TDoF, and value-delta arrays; active index mappings include nested field type inventories.",
     "clips_with_active_muscle_index_arrays": active_muscle_clip_count,
     "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
