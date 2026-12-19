@@ -237,7 +237,9 @@ for a in animators:
 # walk expanded every UnityPy wrapper for every asset and could run for hours.
 TARGET_PATH_IDS = {7844, 5110, 5111}
 reference_consumers = []
-REFERENCE_NODE_BUDGET = 250000
+# 21k Unity objects × 350 nodes is a bounded full-environment scan.
+# The previous 250k global cap stopped after only a small fraction of objects.
+REFERENCE_NODE_BUDGET = 10000000
 REFERENCE_NODES_PER_OWNER = 350
 REFERENCE_MAX_DEPTH = 6
 reference_nodes_visited = 0
@@ -246,10 +248,13 @@ reference_budget_exhausted = False
 
 def fast_pointer(value):
     """Read PPtr identifiers without attrs()/dir() or dynamic __getattr__."""
-    try:
-        data = vars(value)
-    except Exception:
-        data = {}
+    if isinstance(value, dict):
+        data = value
+    else:
+        try:
+            data = vars(value)
+        except Exception:
+            data = {}
     pid = data.get("m_PathID", data.get("path_id"))
     fid = data.get("m_FileID", data.get("file_id", 0))
     if pid is None:
@@ -291,6 +296,17 @@ for owner in objects:
         if oid in seen_nodes:
             continue
         seen_nodes.add(oid)
+        # Check pointer-like dicts and wrapper objects before descending.
+        p = fast_pointer(value)
+        if p and p.get("path_id") in TARGET_PATH_IDS:
+            target_candidates = by_path.get(p["path_id"], [])
+            reference_consumers.append({
+                "owner": list(owner_key), "owner_type": typ(owner),
+                "owner_name": nm(owner_data), "field_path": field_path,
+                "pointer": p, "target_type_candidates": sorted({typ(x) for x in target_candidates}),
+                "target_name_candidates": sorted({nm(read(x)) for x in target_candidates if read(x) is not None})
+            })
+            continue
         if isinstance(value, dict):
             children = value.items()
         elif isinstance(value, (list, tuple)):
@@ -302,16 +318,6 @@ for owner in objects:
             try:
                 children = vars(value).items()
             except Exception:
-                continue
-            p = fast_pointer(value)
-            if p and p.get("path_id") in TARGET_PATH_IDS:
-                target_candidates = by_path.get(p["path_id"], [])
-                reference_consumers.append({
-                    "owner": list(owner_key), "owner_type": typ(owner),
-                    "owner_name": nm(owner_data), "field_path": field_path,
-                    "pointer": p, "target_type_candidates": sorted({typ(x) for x in target_candidates}),
-                    "target_name_candidates": sorted({nm(read(x)) for x in target_candidates if read(x) is not None})
-                })
                 continue
         for field, child in children:
             if field in ("object_reader", "assets_file", "parent"):
