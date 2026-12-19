@@ -169,6 +169,8 @@ constant_value_count_dist = Counter()
 index_array_length_dist = Counter()
 index_array_active_count_dist = Counter()
 value_delta_length_dist = Counter()
+index_stream_overlap_dist = Counter()
+active_muscle_samples = []
 error_counts = Counter()
 
 for obj in env.objects:
@@ -203,6 +205,25 @@ for obj in env.objects:
         pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
 
         decoded = decode_stream(stream_words, stream_curve_count, discrete_curve_count)
+        stream_indices = set(decoded.get("curve_indices", []))
+        muscle_indices = set(active_indices)
+        overlap_count = len(stream_indices & muscle_indices)
+        index_stream_overlap_dist[str(overlap_count)] += 1
+        if active_indices and len(active_muscle_samples) < 80:
+            active_muscle_samples.append({
+                "clip": name,
+                "path_id": str(get(obj, "path_id", "")),
+                "assets_file": str(get(get(obj, "assets_file"), "name", "")),
+                "stream_curve_count": stream_curve_count,
+                "stream_curve_indices": sorted(stream_indices)[:100],
+                "index_array_active_count": len(active_indices),
+                "index_array_active_indices": active_indices[:200],
+                "index_array_length": len(index_array),
+                "value_array_delta_count": len(value_array_delta),
+                "value_array_delta": delta_samples,
+                "reference_pose_count": len(value_array_reference_pose),
+                "generic_binding_count": len(generic_bindings)
+            })
         binding_rows = [summarize_binding(x) for x in generic_bindings[:SAMPLE_LIMIT]]
         row = {
             "path_id": str(get(obj, "path_id", "")),
@@ -276,6 +297,9 @@ report = {
     "muscle_index_array_length_distribution": dict(index_array_length_dist),
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
+    "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
+    "clips_with_active_muscle_index_arrays": len(active_muscle_samples),
+    "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
     "clips": rows,
     "format_notes": [
@@ -283,7 +307,8 @@ report = {
         "Non-finite frame times are retained as sentinel-frame counts and are not treated as playable timeline samples.",
         "Curve-index range checks are provisional because Unity's serialized curve-index space and GenericBinding records are not necessarily one-to-one.",
         "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms.",
-        "ClipMuscleConstant index/value arrays are inventoried separately from StreamedClip curve indices; their index spaces are not assumed equivalent."
+        "ClipMuscleConstant index/value arrays are compared with decoded StreamedClip curve indices as a diagnostic only; overlap does not prove identical index semantics.",
+        "Active muscle-index clips are sampled with their StreamedClip indices, delta values, reference-pose count, and binding count for follow-up mapping."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
