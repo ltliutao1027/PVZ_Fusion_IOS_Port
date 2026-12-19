@@ -314,6 +314,52 @@ transform_attribute_report = {
     "interpretation_note": "Attribute values are identifiers. This inventory does not infer position/rotation/scale semantics."
 }
 
+
+# Cross-reference Transform binding attribute identifiers with serialized curve families
+# present in each AnimationClip. This is correlation evidence, not semantic proof.
+transform_attribute_curve_family_counts = Counter()
+transform_attribute_curve_family_samples = []
+curve_family_fields = (
+    "m_PositionCurves", "m_RotationCurves", "m_CompressedRotationCurves",
+    "m_EulerCurves", "m_ScaleCurves", "m_FloatCurves", "m_PPtrCurves"
+)
+for o in objects:
+    if typ(o) != "AnimationClip":
+        continue
+    d = read(o)
+    if d is None:
+        continue
+    binding_root = get(d, "m_ClipBindingConstant")
+    clip_bindings = seq(get(binding_root, "genericBindings"))
+    transform_attrs = []
+    for b in clip_bindings:
+        try:
+            if int(get(b, "typeID")) == 4:
+                transform_attrs.append(int(get(b, "attribute")))
+        except Exception:
+            pass
+    if not transform_attrs:
+        continue
+    family_counts = {field: len(seq(get(d, field))) for field in curve_family_fields}
+    active_families = [field for field, count in family_counts.items() if count > 0]
+    for attribute in transform_attrs:
+        for field in active_families:
+            transform_attribute_curve_family_counts[(attribute, field)] += 1
+    if len(transform_attribute_curve_family_samples) < MAX_SAMPLES:
+        transform_attribute_curve_family_samples.append({
+            "clip": name(d),
+            "transform_attributes": transform_attrs[:50],
+            "curve_family_counts": family_counts
+        })
+transform_attribute_curve_family_report = {
+    "counts": [
+        {"attribute": attribute, "curve_family": field, "binding_clip_occurrences": count}
+        for (attribute, field), count in transform_attribute_curve_family_counts.most_common()
+    ],
+    "samples": transform_attribute_curve_family_samples,
+    "interpretation_note": "Curve-family co-occurrence is correlation only; clips may contain multiple families and do not prove an attribute's semantic channel."
+}
+
 animator_rows=[]
 all_binding_total=0
 matched_bindings=0
