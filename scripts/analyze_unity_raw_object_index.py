@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Inspect original Unity serialized objects and SpriteAtlas/Texture2D PPtrs with UnityPy."""
+from collections import Counter
+from pathlib import Path
+import json
+
+INPUT = Path("work/unity-input/data.unity3d")
+OUT = Path("unity-raw-object-index-report.json")
+MAX_TARGETS = 1200
+MAX_DEPTH = 7
+
+def safe_name(value):
+    try:
+        return str(value)
+    except Exception:
+        return "<unprintable>"
+
+def attrs(value):
+    try:
+        return vars(value)
+    except Exception:
+        return {}
+
+def file_name(obj):
+    af = getattr(obj, "assets_file", None)
+    return safe_name(getattr(af, "name", "<unknown>"))
+
+def ptr_record(value):
+    cls = type(value).__name__
+    d = attrs(value)
+    path_id = d.get("m_PathID", d.get("path_id"))
+    file_id = d.get("m_FileID", d.get("file_id"))
+    if path_id is None:
+        path_id = getattr(value, "m_PathID", None)
+    if file_id is None:
+        file_id = getattr(value, "m_FileID", None)
+    if path_id is not None and ("PPtr" in cls or file_id is not None):
+        return {"class": cls, "file_id": safe_name(file_id) if file_id is not None else None,
+                "path_id": safe_name(path_id)}
+    return None
+
+def walk(value, path="$", depth=0, seen=None, out=None):
+    if seen is None: seen=set()
+    if out is None: out=[]
+    if depth > MAX_DEPTH or len(out) >= 250: return out
+    ident=id(value)
+    if ident in seen: return out
+    if isinstance(value, (dict, list, tuple)) or hasattr(value, "__dict__"):
+        seen.add(ident)
+    ptr=ptr_record(value)
+    if ptr:
+        ptr["field_path"]=path
+        out.append(ptr)
+        return out
+    if isinstance(value, dict):
+        for k,v in list(value.items())[:300]:
+            walk(v, f"{path}.{k}", depth+1, seen, out)
+    elif isinstance(value, (list, tuple)):
+        for i,v in enumerate(value[:300]):
+            walk(v, f"{path}[{i}]", depth+1, seen, out)
+    else:
+        for k,v in list(attrs(value).items())[:300]:
+            if k.startswith("_"): continue
+            if isinstance(v, (str,int,float,bool,type(None))): continue
+            walk(v, f"{path}.{k}", depth+1, seen, out)
+    return out
+
+def compact_value(value):
+    if isinstance(value, (str,int,float,bool)) or value is None:
+        return value
+    if isinstance(value, (list,tuple)):
+        return {"kind":type(value).__name__,"length":len(value)}
+    d=attrs(value)
+    if d:
+        result={"kind":type(value).__name__}
+        for k,v in list(d.items())[:40]:
+            if isinstance(v,(str,int,float,bool)) or v is None:
+                result[k]=v
+            elif isinstance(v,(list,tuple,dict)):
+                result[k]={"kind":type(v).__name__,"length":len(v)}
+            else:
+                p=ptr_record(v)
+                if p: result[k]=p
+                else: result[k]={"kind":type(v).__name__}
+        return result
+    return {"kind":type(value).__name__}
+
+if not INPUT.is_file():
+    raise SystemExit(f"Missing original Unity bundle: {INPUT}")
+
+try:
+    import UnityPy
+except Exception as exc:
+    raise SystemExit(f"UnityPy import failed: {exc}")
+
+env=UnityPy.load(str(INPUT))
+type_counts=Counter()
+file_counts=Counter()
+targets=[]
+read_errors=Counter()
+objects=list(env.objects)
+for obj in objects:
+    typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
+    typ=safe_name(typ)
+    fn=file_name(obj)
+    type_counts[typ]+=1
+    file_counts[fn]+=1
+    if typ not in ("SpriteAtlas","Sprite","Texture2D"):
+        continue
+    row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
+         "assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
+    if typ in ("SpriteAtlas","Sprite"):
+        try:
+            data=obj.read()
+            row["data_class"]=type(data).__name__
+            row["top_level_fields"]={}
+            for k,v in list(attrs(data).items())[:100]:
+                if k.startswith("_"): continue
+                row["top_level_fields"][k]=compact_value(v)
+            row["pointer_refs"]=walk(data)
+        except Exception as exc:
+            read_errors[typ]+=1
+            row["read_error"]=safe_name(exc)[:300]
+    targets.append(row)
+
+targets.sort(key=lambda x:(x["type"],x["assets_file"],int(x["path_id"]) if str(x["path_id"]).lstrip("-").isdigit() else 0))
+report={
+ "input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
+ "environment_object_count":len(objects),
+ "serialized_file_count":len(file_counts),
+ "serialized_files":[{"name":k,"object_count":v} for k,v in file_counts.most_common()],
+ "object_type_counts":[{"type":k,"count":v} for k,v in type_counts.most_common()],
+ "target_object_counts":dict(Counter(x["type"] for x in targets)),
+ "target_objects":targets[:MAX_TARGETS],
+ "target_object_total":len(targets),
+ "read_errors":dict(read_errors),
+ "limitations":[
+  "This report indexes objects exposed by UnityPy from the input bundle; it does not claim all external files or serialized dependencies are loaded.",
+  "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
+  "Texture2D payloads are indexed by object identity only; pixel extraction and atlas reconstruction are not performed."
+ ]
+}
+OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+print(json.dumps({"unitypy_version":report["unitypy_version"],
+ "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
+ "target_object_counts":report["target_object_counts"],
+ "target_object_total":len(targets),"read_errors":dict(read_errors),
+ "report":str(OUT)},ensure_ascii=False,indent=2))
