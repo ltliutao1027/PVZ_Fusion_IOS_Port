@@ -346,6 +346,21 @@ for o in objects:
     if len(animation_clip_serialized_field_inventory) < MAX_SAMPLES:
         muscle = clip_fields.get("m_MuscleClip")
         muscle_fields = attrs(muscle)
+        muscle_clip_ptr = muscle_fields.get("m_Clip")
+        muscle_clip_ptr_fields = attrs(muscle_clip_ptr)
+        muscle_clip_target = None
+        muscle_clip_read_error = None
+        if muscle_clip_ptr is not None:
+            for method_name in ("read", "deref", "get_obj"):
+                method = getattr(muscle_clip_ptr, method_name, None)
+                if callable(method):
+                    try:
+                        muscle_clip_target = method()
+                        if muscle_clip_target is not None:
+                            break
+                    except Exception as exc:
+                        muscle_clip_read_error = f"{method_name}: {type(exc).__name__}: {exc}"
+        muscle_clip_target_fields = attrs(muscle_clip_target)
         animation_clip_serialized_field_inventory.append({
             "clip": name(d),
             "python_type": type(d).__name__,
@@ -361,6 +376,23 @@ for o in objects:
                 field: len(seq(value)) for field, value in muscle_fields.items()
                 if isinstance(value, (list, tuple))
             },
+            "muscle_clip_pointer_type": type(muscle_clip_ptr).__name__,
+            "muscle_clip_pointer_field_names": sorted(muscle_clip_ptr_fields.keys()),
+            "muscle_clip_pointer_field_types": {
+                field: type(value).__name__ for field, value in muscle_clip_ptr_fields.items()
+                if field != "object_reader"
+            },
+            "muscle_clip_target_type": type(muscle_clip_target).__name__ if muscle_clip_target is not None else None,
+            "muscle_clip_target_field_names": sorted(muscle_clip_target_fields.keys()),
+            "muscle_clip_target_field_types": {
+                field: type(value).__name__ for field, value in muscle_clip_target_fields.items()
+                if field != "object_reader"
+            },
+            "muscle_clip_target_list_lengths": {
+                field: len(seq(value)) for field, value in muscle_clip_target_fields.items()
+                if isinstance(value, (list, tuple))
+            },
+            "muscle_clip_read_error": muscle_clip_read_error,
             "field_names": sorted(clip_fields.keys()),
             "curve_family_field_presence": {
                 field: field in clip_fields for field in curve_family_fields
