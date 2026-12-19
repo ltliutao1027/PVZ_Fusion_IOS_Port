@@ -230,6 +230,44 @@ attribute_hash_candidates = {
     for type_id, hashes in attribute_names_by_type.items()
 }
 
+# Quantify how often each serialized-field candidate is supported by clip bindings.
+attribute_binding_counts = Counter()
+attribute_candidate_binding_counts = Counter()
+attribute_candidate_samples = []
+for clip in clips.values():
+    for binding in clip["bindings"]:
+        try:
+            type_id = int(binding["type_id"])
+            attribute_hash = int(binding["attribute"]) & 0xffffffff
+        except Exception:
+            continue
+        attribute_binding_counts[(type_id, attribute_hash)] += 1
+        candidates = attribute_names_by_type.get(type_id, {}).get(attribute_hash, set())
+        if candidates:
+            attribute_candidate_binding_counts[(type_id, attribute_hash)] += 1
+            if len(attribute_candidate_samples) < MAX_SAMPLES:
+                attribute_candidate_samples.append({
+                    "clip": clip["name"], "type_id": type_id,
+                    "attribute_hash": attribute_hash,
+                    "candidate_field_names": sorted(candidates),
+                    "candidate_count": len(candidates)
+                })
+attribute_candidate_coverage = {
+    "binding_occurrence_total": sum(attribute_binding_counts.values()),
+    "binding_occurrences_with_field_candidate": sum(attribute_candidate_binding_counts.values()),
+    "unique_type_attribute_pairs_total": len(attribute_binding_counts),
+    "unique_type_attribute_pairs_with_candidate": len(attribute_candidate_binding_counts),
+    "per_type": {
+        str(type_id): {
+            "binding_occurrences": sum(count for (tid, _), count in attribute_binding_counts.items() if tid == type_id),
+            "occurrences_with_candidate": sum(count for (tid, _), count in attribute_candidate_binding_counts.items() if tid == type_id),
+            "unique_attribute_hashes": sum(1 for tid, _ in attribute_binding_counts if tid == type_id),
+            "unique_hashes_with_candidate": sum(1 for tid, h in attribute_binding_counts if tid == type_id and (tid, h) in attribute_candidate_binding_counts)
+        }
+        for type_id in sorted(used_binding_type_ids)
+    }
+}
+
 animator_rows=[]
 all_binding_total=0
 matched_bindings=0
@@ -344,6 +382,8 @@ report={
  ],
  "binding_type_component_samples":binding_type_component_samples,
  "attribute_hash_field_name_candidates":attribute_hash_candidates,
+ "attribute_hash_candidate_coverage":attribute_candidate_coverage,
+ "attribute_hash_candidate_samples":attribute_candidate_samples,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
