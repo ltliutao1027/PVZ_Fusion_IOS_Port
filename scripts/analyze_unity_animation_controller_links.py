@@ -280,7 +280,9 @@ for owner in objects:
         for field, child in value_attrs.items():
             if field == "object_reader":
                 continue
-            if isinstance(child, (dict, list, tuple)) or hasattr(child, "__dict__"):
+            if child is not None and not isinstance(child, (str, bytes, int, float, bool)):
+                # Avoid hasattr(child, "__dict__"): UnityPy container wrappers
+                # implement dynamic __getattr__ and may raise KeyError.
                 stack.append((child, f"{field_path}.{field}" if field_path else str(field), depth + 1))
 
 reference_consumer_summary = Counter(
