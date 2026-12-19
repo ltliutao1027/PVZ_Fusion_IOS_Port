@@ -205,6 +205,31 @@ def clips_for_controller(ck, seen=None):
         if orig and over: replace[orig]=over
     return [replace.get(x,x) for x in baseclips]
 
+# Build candidate attribute-name hashes from serialized fields on matching Unity component types.
+attribute_names_by_type = defaultdict(lambda: defaultdict(set))
+used_binding_type_ids = set()
+used_attribute_hashes = set()
+for clip in clips.values():
+    for binding in clip["bindings"]:
+        try: used_binding_type_ids.add(int(binding["type_id"]))
+        except Exception: pass
+        if isinstance(binding["attribute"], int): used_attribute_hashes.add(int(binding["attribute"]) & 0xffffffff)
+for o in objects:
+    raw_type = get(o, "type")
+    try: numeric_type = int(get(raw_type, "value", raw_type))
+    except Exception: continue
+    if numeric_type not in used_binding_type_ids: continue
+    d = read(o)
+    if d is None: continue
+    for field_name in attrs(d):
+        h = zlib.crc32(field_name.encode("utf-8")) & 0xffffffff
+        if h in used_attribute_hashes:
+            attribute_names_by_type[numeric_type][h].add(field_name)
+attribute_hash_candidates = {
+    str(type_id): {str(h): sorted(names) for h, names in hashes.items()}
+    for type_id, hashes in attribute_names_by_type.items()
+}
+
 animator_rows=[]
 all_binding_total=0
 matched_bindings=0
@@ -318,6 +343,7 @@ report={
    for k,v in binding_type_component_validation.most_common()
  ],
  "binding_type_component_samples":binding_type_component_samples,
+ "attribute_hash_field_name_candidates":attribute_hash_candidates,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
