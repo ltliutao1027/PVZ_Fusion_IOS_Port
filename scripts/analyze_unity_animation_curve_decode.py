@@ -282,7 +282,8 @@ report = {
         "StreamedClip.data is interpreted as little-endian uint32 words and decoded as repeated frame headers (float time, int32 key count) followed by key records (int32 curve index and four float coefficients).",
         "Non-finite frame times are retained as sentinel-frame counts and are not treated as playable timeline samples.",
         "Curve-index range checks are provisional because Unity's serialized curve-index space and GenericBinding records are not necessarily one-to-one.",
-        "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms.",\n        "ClipMuscleConstant index/value arrays are inventoried separately from StreamedClip curve indices; their index spaces are not assumed equivalent."
+        "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms.",
+        "ClipMuscleConstant index/value arrays are inventoried separately from StreamedClip curve indices; their index spaces are not assumed equivalent."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
