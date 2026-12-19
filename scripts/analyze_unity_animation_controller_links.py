@@ -201,6 +201,38 @@ for ck, c in controllers.items():
                                    any(v.get("clip_name") for v in x.values() if isinstance(v, dict)))
     })
 
+# Recover the prefab hierarchy above each Animator GameObject.
+def game_object_hierarchy(start_key, max_depth=12):
+    chain = []
+    current_go_key = start_key
+    seen = set()
+    for _ in range(max_depth):
+        if not current_go_key or current_go_key in seen or current_go_key not in by_key:
+            break
+        seen.add(current_go_key)
+        go_data = read(by_key[current_go_key])
+        if go_data is None:
+            break
+        chain.append({"key": list(current_go_key), "name": nm(go_data)})
+        transform_key = None
+        for component_entry in seq(get(go_data, "m_Component")):
+            component_ptr = ptr(get(component_entry, "component", component_entry))
+            candidate, _ = resolve_target(component_ptr, current_go_key[0], "Transform")
+            if candidate:
+                transform_key = candidate
+                break
+        if not transform_key or transform_key not in by_key:
+            break
+        transform_data = read(by_key[transform_key])
+        father_ptr = ptr(get(transform_data, "m_Father")) if transform_data is not None else None
+        father_key, _ = resolve_target(father_ptr, transform_key[0], "Transform")
+        if not father_key or father_key not in by_key:
+            break
+        father_data = read(by_key[father_key])
+        parent_go_ptr = ptr(get(father_data, "m_GameObject")) if father_data is not None else None
+        current_go_key, _ = resolve_target(parent_go_ptr, father_key[0], "GameObject")
+    return chain
+
 # Connect Animator -> controller -> clips, preserving unresolved external references.
 animator_rows = []
 animator_controller_status = Counter()
@@ -228,6 +260,7 @@ for a in animators:
     row = {**a, "game_object_target": list(game_object_key) if game_object_key else None,
            "game_object_resolution": game_object_status,
            "game_object_name": nm(game_object_data) if game_object_data is not None else None,
+           "game_object_hierarchy": game_object_hierarchy(game_object_key) if game_object_key else [],
            "controller_target": list(target) if target else None,
            "controller_resolution": status, "controller_name": c["name"] if c else None,
            "clip_names": clip_names}
