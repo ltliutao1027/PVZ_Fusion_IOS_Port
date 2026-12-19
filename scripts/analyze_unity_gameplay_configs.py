@@ -157,9 +157,11 @@ for rec in plant_data_candidates:
 fusion_asset_candidates = []
 fusion_tokens = (b"PlantFusionRecipes", b"PlantFusionRecipes.Recipe")
 for file in sorted(ROOT.rglob("*")):
-    if not file.is_file() or file.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".ogg", ".wav"):
+    if not file.is_file() or file.suffix.lower() not in (".asset", ".prefab", ".unity", ".json", ".bytes", ".yaml", ".yml", ".txt", ".cs"):
         continue
     try:
+        if file.stat().st_size > 20 * 1024 * 1024:
+            continue
         raw = file.read_bytes()
     except OSError:
         continue
