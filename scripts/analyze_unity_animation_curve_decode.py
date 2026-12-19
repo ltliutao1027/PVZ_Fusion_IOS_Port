@@ -231,6 +231,23 @@ for obj in env.objects:
             return compact
         index_positions = [{"position": i, "value": int(x)} for i, x in enumerate(index_array)
                            if isinstance(x, int) and x >= 0]
+        dof_numeric = [float(x) for x in dof_array if isinstance(x, (int, float))]
+        dof_nonzero = [{"position": i, "value": float(x)} for i, x in enumerate(dof_array)
+                       if isinstance(x, (int, float)) and math.isfinite(float(x)) and abs(float(x)) > 1e-8]
+        tdof_nonzero = []
+        tdof_components = []
+        for i, item in enumerate(tdof_array):
+            xyz = {axis: get(item, axis) for axis in ("x", "y", "z")}
+            tdof_components.append(xyz)
+            if any(isinstance(v, (int, float)) and math.isfinite(float(v)) and abs(float(v)) > 1e-8
+                   for v in xyz.values()):
+                tdof_nonzero.append({"position": i, **xyz})
+        delta_nonzero = []
+        for i, item in enumerate(value_array_delta):
+            start, stop = get(item, "m_Start"), get(item, "m_Stop")
+            if any(isinstance(v, (int, float)) and math.isfinite(float(v)) and abs(float(v)) > 1e-8
+                   for v in (start, stop)):
+                delta_nonzero.append({"position": i, "start": start, "stop": stop})
         generic_bindings = as_list(get(binding, "genericBindings"))
         pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
 
@@ -251,6 +268,14 @@ for obj in env.objects:
                 "index_array_active_count": len(active_indices),
                 "index_array_active_indices": active_indices[:200],
                 "index_array_active_positions": index_positions[:200],
+                "delta_pose_dof_nonzero_count": len(dof_nonzero),
+                "delta_pose_dof_nonzero_sample": dof_nonzero[:100],
+                "delta_pose_dof_min": min(dof_numeric) if dof_numeric else None,
+                "delta_pose_dof_max": max(dof_numeric) if dof_numeric else None,
+                "delta_pose_tdof_nonzero_count": len(tdof_nonzero),
+                "delta_pose_tdof_nonzero_sample": tdof_nonzero[:100],
+                "value_array_delta_nonzero_count": len(delta_nonzero),
+                "value_array_delta_nonzero_sample": delta_nonzero[:100],
                 "delta_pose_dof_sample": [compact_value(x) for x in dof_array[:24]],
                 "delta_pose_tdof_sample": [compact_value(x) for x in tdof_array[:24]],
                 "index_array_length": len(index_array),
@@ -285,12 +310,22 @@ for obj in env.objects:
                 "index_array_unique_active_count": len(set(active_indices)),
                 "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],
                 "index_array_active_positions": index_positions[:80],
+                "index_array_min": min(index_array) if index_array else None,
+                "index_array_max": max(index_array) if index_array else None,
                 "value_array_delta_count": len(value_array_delta),
                 "value_array_delta_sample": delta_samples,
                 "value_array_reference_pose_count": len(value_array_reference_pose),
                 "delta_pose_dof_count": len(dof_array),
                 "delta_pose_tdof_count": len(tdof_array),
                 "delta_pose_dof_sample": [compact_value(x) for x in dof_array[:12]],
+                "delta_pose_dof_nonzero_count": len(dof_nonzero),
+                "delta_pose_dof_nonzero_sample": dof_nonzero[:40],
+                "delta_pose_dof_min": min(dof_numeric) if dof_numeric else None,
+                "delta_pose_dof_max": max(dof_numeric) if dof_numeric else None,
+                "delta_pose_tdof_nonzero_count": len(tdof_nonzero),
+                "delta_pose_tdof_nonzero_sample": tdof_nonzero[:40],
+                "value_array_delta_nonzero_count": len(delta_nonzero),
+                "value_array_delta_nonzero_sample": delta_nonzero[:40],
                 "delta_pose_tdof_sample": [compact_value(x) for x in tdof_array[:12]],
                 "constant_clip_values_sample": constant_values[:SAMPLE_LIMIT]
             },
@@ -336,6 +371,7 @@ report = {
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
+    "note": "Nonzero scans cover complete DoF, TDoF, and value-delta arrays; samples are capped for report size.",
     "clips_with_active_muscle_index_arrays": active_muscle_clip_count,
     "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
