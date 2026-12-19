@@ -52,7 +52,8 @@ for item in all_types:
         if not s or s in ("{", "}") or s.startswith("//"):
             continue
         if item["kind"] == "enum":
-            value = re.match(r"^([A-Za-z_][\w]*)\s*(?:=\s*([^,]+))?,?\s*$", s)
+            value = (re.match(r"^(?:public\s+)?const\s+\w+\s+([A-Za-z_][\w]*)\s*=\s*([^;,]+)", s)
+                     or re.match(r"^([A-Za-z_][\w]*)\s*(?:=\s*([^,]+))?,?\s*$", s))
             if value:
                 enum_values.append({"name": value.group(1), "value": value.group(2), "line": n})
             continue
