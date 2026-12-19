@@ -319,6 +319,7 @@ transform_attribute_report = {
 # present in each AnimationClip. This is correlation evidence, not semantic proof.
 transform_attribute_curve_family_counts = Counter()
 transform_attribute_curve_family_samples = []
+animation_clip_serialized_field_inventory = []
 curve_family_fields = (
     "m_PositionCurves", "m_RotationCurves", "m_CompressedRotationCurves",
     "m_EulerCurves", "m_ScaleCurves", "m_FloatCurves", "m_PPtrCurves"
@@ -340,7 +341,20 @@ for o in objects:
             pass
     if not transform_attrs:
         continue
-    family_counts = {field: len(seq(get(d, field))) for field in curve_family_fields}
+    clip_fields = attrs(d)
+    family_counts = {field: len(seq(clip_fields.get(field))) for field in curve_family_fields}
+    if len(animation_clip_serialized_field_inventory) < MAX_SAMPLES:
+        animation_clip_serialized_field_inventory.append({
+            "clip": name(d),
+            "python_type": type(d).__name__,
+            "field_names": sorted(clip_fields.keys()),
+            "curve_family_field_presence": {
+                field: field in clip_fields for field in curve_family_fields
+            },
+            "curve_family_value_types": {
+                field: type(clip_fields.get(field)).__name__ for field in curve_family_fields
+            }
+        })
     active_families = [field for field, count in family_counts.items() if count > 0]
     for attribute in transform_attrs:
         for field in active_families:
@@ -478,6 +492,7 @@ report={
  "attribute_hash_candidate_samples":attribute_candidate_samples,
  "transform_animation_attribute_inventory":transform_attribute_report,
  "transform_attribute_curve_family_correlation":transform_attribute_curve_family_report,
+ "animation_clip_serialized_field_inventory":animation_clip_serialized_field_inventory,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
