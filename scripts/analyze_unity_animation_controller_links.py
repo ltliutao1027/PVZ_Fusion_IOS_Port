@@ -233,6 +233,60 @@ for a in animators:
             "controller_name": c["name"], "clip_names": clip_names
         })
 
+# Trace serialized PPtr consumers of the shared controller and focused clips.
+# This helps find prefab/asset owners even when no Animator component directly
+# resolves to the controller in the loaded bundle.
+TARGET_PATH_IDS = {7844, 5110, 5111}
+reference_consumers = []
+for owner in objects:
+    owner_data = read(owner)
+    if owner_data is None:
+        continue
+    owner_key = key(owner)
+    stack = [(owner_data, "", 0)]
+    seen_nodes = set()
+    visited = 0
+    while stack and visited < 12000:
+        value, field_path, depth = stack.pop()
+        visited += 1
+        if value is None or depth > 8:
+            continue
+        if isinstance(value, (str, bytes, int, float, bool)):
+            continue
+        oid = id(value)
+        if oid in seen_nodes:
+            continue
+        seen_nodes.add(oid)
+        if isinstance(value, dict):
+            for field, child in value.items():
+                stack.append((child, f"{field_path}.{field}" if field_path else str(field), depth + 1))
+            continue
+        if isinstance(value, (list, tuple)):
+            for index, child in enumerate(value):
+                stack.append((child, f"{field_path}[{index}]", depth + 1))
+            continue
+        value_attrs = attrs(value)
+        p = ptr(value)
+        if p and p.get("path_id") in TARGET_PATH_IDS:
+            target_candidates = by_path.get(p["path_id"], [])
+            reference_consumers.append({
+                "owner": list(owner_key), "owner_type": typ(owner),
+                "owner_name": nm(owner_data), "field_path": field_path,
+                "pointer": p, "target_type_candidates": sorted({typ(x) for x in target_candidates}),
+                "target_name_candidates": sorted({nm(read(x)) for x in target_candidates if read(x) is not None})
+            })
+            continue
+        # Traverse serialized structs only; never follow object_reader or PPtr targets.
+        for field, child in value_attrs.items():
+            if field == "object_reader":
+                continue
+            if isinstance(child, (dict, list, tuple)) or hasattr(child, "__dict__"):
+                stack.append((child, f"{field_path}.{field}" if field_path else str(field), depth + 1))
+
+reference_consumer_summary = Counter(
+    (row["pointer"]["path_id"], row["owner_type"]) for row in reference_consumers
+)
+
 # Aggregate which binding path hashes occur in clips referenced by each resolved Animator.
 binding_hash_by_animator = Counter()
 binding_clip_by_animator = Counter()
@@ -264,6 +318,11 @@ report = {
     "binding_attribute_distribution": dict(binding_attr_counts.most_common(100)),
     "binding_type_id_distribution": dict(binding_type_counts.most_common(100)),
     "controllers": controller_rows,
+    "focused_reference_consumers": reference_consumers,
+    "focused_reference_consumer_summary": [
+        {"target_path_id": key[0], "owner_type": key[1], "reference_count": count}
+        for key, count in reference_consumer_summary.most_common(100)
+    ],
     "animators": animator_rows,
     "clips": [
         {"key": list(k), "name": v["name"], "binding_count": v["binding_count"],
