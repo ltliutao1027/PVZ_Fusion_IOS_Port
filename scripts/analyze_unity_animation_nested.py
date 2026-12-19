@@ -18,10 +18,26 @@ MAX_DEPTH = 6
 MAX_ITEMS = 8
 
 def attrs(v):
+    result = {}
     try:
-        return vars(v)
+        result.update(vars(v))
     except Exception:
-        return {}
+        pass
+    # UnityPy generated structures often use __slots__ or properties, not __dict__.
+    try:
+        for name in dir(v):
+            if name.startswith("_") or name in result or name == "object_reader":
+                continue
+            try:
+                value = getattr(v, name)
+            except Exception:
+                continue
+            if callable(value):
+                continue
+            result[name] = value
+    except Exception:
+        pass
+    return result
 
 def safe(v):
     try:
@@ -134,6 +150,7 @@ report = {
     "read_errors": dict(stats.errors),
     "limitations": [
         "Nested structures are summarized with bounded depth and list samples; not every element is expanded.",
+        "UnityPy slot/property-backed fields are enumerated through public attributes; inaccessible properties are skipped.",
         "Serialized PPtr file_id values still require mapping through each serialized file's external reference table.",
         "A serialized state-machine structure does not prove which states are reached at runtime."
     ]
@@ -141,6 +158,7 @@ report = {
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps({"target_counts": dict(type_counts), "target_total": len(rows),
                   "nested_class_count": len(stats.classes),
+                  "nested_field_count": sum(stats.fields.values()),
                   "pointer_reference_count": sum(stats.ptrs.values()),
                   "read_errors": dict(stats.errors), "report": str(OUT)},
                  ensure_ascii=False, indent=2))
