@@ -100,10 +100,15 @@ for o in objects:
 
 component_owner={}
 go_transform={}
+go_component_types={}
 for gk,g in gos.items():
+    names=[]
     for p in g["components"]:
         target,_=resolve(p,gk[0])
-        if target: component_owner[target]=gk
+        if target:
+            component_owner[target]=gk
+            names.append(typ(by_key[target]))
+    go_component_types[gk]=sorted(set(names))
 for tk,tr in transforms.items():
     target,_=resolve(tr["game_object"],tk[0],"GameObject")
     if target:
@@ -198,6 +203,10 @@ unmatched_bindings=0
 unique_relative_hashes=set()
 per_animator=Counter()
 match_samples=[]
+binding_signature_counts=Counter()
+matched_target_component_counts=Counter()
+matched_target_signature_counts=Counter()
+binding_target_samples=[]
 for a in animators:
     ak=a["key"]
     go,_=resolve(a["game_object"],ak[0],"GameObject")
@@ -214,11 +223,30 @@ for a in animators:
     local_unmatched=Counter()
     for ck in clip_keys:
         for b in clips.get(ck,{}).get("bindings",[]):
+            binding_signature_counts[(str(b["class_id"]),str(b["type_id"]),str(b["attribute"]),str(bool(b["is_pptr_curve"])))] += 1
             h=b["hash"]
             if h is None: continue
             local_total+=1
             if h in hindex:
                 local_match+=1
+                target_types=set()
+                target_paths=[]
+                for candidate in hindex[h]:
+                    candidate_go=tuple(candidate["game_object"])
+                    target_types.update(go_component_types.get(candidate_go,[]))
+                    target_paths.append(candidate["path"])
+                target_types=tuple(sorted(target_types))
+                for component_type in target_types:
+                    matched_target_component_counts[component_type]+=1
+                target_signature=(str(b["class_id"]),str(b["type_id"]),str(b["attribute"]),target_types)
+                matched_target_signature_counts[target_signature]+=1
+                if len(binding_target_samples)<MAX_SAMPLES:
+                    binding_target_samples.append({
+                      "animator_path_id":ak[1],"controller_name":controllers.get(ctrl,{}).get("name") if ctrl else None,
+                      "clip":clips[ck]["name"],"binding_index":b["index"],"path_hash":h,
+                      "candidate_paths":target_paths[:5],"target_component_types":list(target_types),
+                      "class_id":b["class_id"],"type_id":b["type_id"],"attribute":b["attribute"],
+                      "is_pptr_curve":b["is_pptr_curve"]})
                 if len(match_samples)<MAX_SAMPLES:
                     match_samples.append({"animator_path_id":ak[1],"controller":list(ctrl) if ctrl else None,
                       "clip":clips[ck]["name"],"binding_index":b["index"],"path_hash":h,
@@ -253,6 +281,16 @@ report={
  "top_animators_by_matched_bindings":sorted(animator_rows,key=lambda x:x["matched_binding_count"],reverse=True)[:MAX_SAMPLES],
  "animator_samples":animator_rows[:MAX_SAMPLES],
  "binding_match_samples":match_samples,
+ "binding_class_type_attribute_counts":[
+   {"class_id":k[0],"type_id":k[1],"attribute":k[2],"is_pptr_curve":k[3],"count":v}
+   for k,v in binding_signature_counts.most_common(300)
+ ],
+ "matched_target_component_type_counts":dict(matched_target_component_counts.most_common()),
+ "matched_target_binding_signature_counts":[
+   {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
+   for k,v in matched_target_signature_counts.most_common(500)
+ ],
+ "binding_target_samples":binding_target_samples,
  "read_errors":dict(read_errors),
  "limitations":[
   "Relative paths are reconstructed from serialized Transform parent links beneath each Animator GameObject.",
