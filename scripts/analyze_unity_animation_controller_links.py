@@ -223,7 +223,12 @@ for a in animators:
                 tkey, _ = resolve_target(p, target[0], "AnimationClip")
                 if tkey in clips:
                     clip_names.append(clips[tkey]["name"])
-    row = {**a, "controller_target": list(target) if target else None,
+    game_object_key, game_object_status = resolve_target(a["game_object"], ak[0], "GameObject")
+    game_object_data = read(by_key[game_object_key]) if game_object_key in by_key else None
+    row = {**a, "game_object_target": list(game_object_key) if game_object_key else None,
+           "game_object_resolution": game_object_status,
+           "game_object_name": nm(game_object_data) if game_object_data is not None else None,
+           "controller_target": list(target) if target else None,
            "controller_resolution": status, "controller_name": c["name"] if c else None,
            "clip_names": clip_names}
     animator_rows.append(row)
@@ -235,7 +240,7 @@ for a in animators:
 
 # Trace only lightweight serialized containers. The previous generic attrs()/dir()
 # walk expanded every UnityPy wrapper for every asset and could run for hours.
-TARGET_PATH_IDS = {7844, 5110, 5111, 27315, 27316}
+TARGET_PATH_IDS = {7844, 5110, 5111, 27315, 27316, 5097, 5098, 5099, 5100, 5085, 5086, 5087, 5088, 5121, 5122, 5123, 5124}
 reference_consumers = []
 # 21k Unity objects × 350 nodes is a bounded full-environment scan.
 # The previous 250k global cap stopped after only a small fraction of objects.
