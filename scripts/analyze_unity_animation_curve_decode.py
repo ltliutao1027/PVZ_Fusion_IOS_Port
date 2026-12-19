@@ -171,6 +171,7 @@ index_array_active_count_dist = Counter()
 value_delta_length_dist = Counter()
 index_stream_overlap_dist = Counter()
 active_muscle_samples = []
+active_muscle_clip_count = 0
 error_counts = Counter()
 
 for obj in env.objects:
@@ -209,6 +210,8 @@ for obj in env.objects:
         muscle_indices = set(active_indices)
         overlap_count = len(stream_indices & muscle_indices)
         index_stream_overlap_dist[str(overlap_count)] += 1
+        if active_indices:
+            active_muscle_clip_count += 1
         if active_indices and len(active_muscle_samples) < 80:
             active_muscle_samples.append({
                 "clip": name,
@@ -298,7 +301,7 @@ report = {
     "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
     "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "muscle_stream_index_overlap_distribution": dict(index_stream_overlap_dist),
-    "clips_with_active_muscle_index_arrays": len(active_muscle_samples),
+    "clips_with_active_muscle_index_arrays": active_muscle_clip_count,
     "active_muscle_index_samples": active_muscle_samples,
     "decode_errors": dict(error_counts),
     "clips": rows,
