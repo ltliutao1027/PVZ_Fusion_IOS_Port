@@ -477,6 +477,7 @@ report={
  "attribute_hash_candidate_coverage":attribute_candidate_coverage,
  "attribute_hash_candidate_samples":attribute_candidate_samples,
  "transform_animation_attribute_inventory":transform_attribute_report,
+ "transform_attribute_curve_family_correlation":transform_attribute_curve_family_report,
  "matched_target_binding_signature_counts":[
    {"class_id":k[0],"type_id":k[1],"attribute":k[2],"target_component_types":list(k[3]),"count":v}
    for k,v in matched_target_signature_counts.most_common(500)
