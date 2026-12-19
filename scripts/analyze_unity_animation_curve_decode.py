@@ -166,6 +166,9 @@ curve_count_dist = Counter()
 binding_count_dist = Counter()
 dense_curve_dist = Counter()
 constant_value_count_dist = Counter()
+index_array_length_dist = Counter()
+index_array_active_count_dist = Counter()
+value_delta_length_dist = Counter()
 error_counts = Counter()
 
 for obj in env.objects:
@@ -189,6 +192,13 @@ for obj in env.objects:
         dense_curve_count = int(get(dense, "m_CurveCount", 0) or 0)
         dense_samples = as_list(get(dense, "m_SampleArray"))
         constant_values = as_list(get(constant, "data"))
+        index_array = as_list(get(muscle, "m_IndexArray"))
+        value_array_delta = as_list(get(muscle, "m_ValueArrayDelta"))
+        value_array_reference_pose = as_list(get(muscle, "m_ValueArrayReferencePose"))
+        active_indices = [int(x) for x in index_array if isinstance(x, int) and x >= 0]
+        delta_samples = []
+        for item in value_array_delta[:SAMPLE_LIMIT]:
+            delta_samples.append({"start": get(item, "m_Start"), "stop": get(item, "m_Stop")})
         generic_bindings = as_list(get(binding, "genericBindings"))
         pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
 
@@ -213,7 +223,7 @@ for obj in env.objects:
                 "sample_count": len(dense_samples)
             },
             "constant_value_count": len(constant_values),
-            "binding": {
+            "muscle_data": {\n                "index_array_length": len(index_array),\n                "index_array_active_count": len(active_indices),\n                "index_array_unique_active_count": len(set(active_indices)),\n                "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],\n                "value_array_delta_count": len(value_array_delta),\n                "value_array_delta_sample": delta_samples,\n                "value_array_reference_pose_count": len(value_array_reference_pose),\n                "delta_pose_dof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_DoFArray"))),\n                "delta_pose_tdof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_TDoFArray"))),\n                "constant_clip_values_sample": constant_values[:SAMPLE_LIMIT]\n            },\n            "binding": {
                 "generic_binding_count": len(generic_bindings),
                 "pptr_curve_mapping_count": len(pptr_mapping),
                 "sample": binding_rows
@@ -225,6 +235,9 @@ for obj in env.objects:
         binding_count_dist[str(len(generic_bindings))] += 1
         dense_curve_dist[str(dense_curve_count)] += 1
         constant_value_count_dist[str(len(constant_values))] += 1
+        index_array_length_dist[str(len(index_array))] += 1
+        index_array_active_count_dist[str(len(active_indices))] += 1
+        value_delta_length_dist[str(len(value_array_delta))] += 1
         if decoded.get("malformed"):
             counts["malformed_streams"] += 1
             error_counts[decoded.get("malformed_reason", "unknown")] += 1
@@ -248,13 +261,16 @@ report = {
     "generic_binding_count_distribution": dict(binding_count_dist),
     "dense_curve_count_distribution": dict(dense_curve_dist),
     "constant_value_count_distribution": dict(constant_value_count_dist),
+    "muscle_index_array_length_distribution": dict(index_array_length_dist),
+    "muscle_index_array_active_count_distribution": dict(index_array_active_count_dist),
+    "muscle_value_array_delta_length_distribution": dict(value_delta_length_dist),
     "decode_errors": dict(error_counts),
     "clips": rows,
     "format_notes": [
         "StreamedClip.data is interpreted as little-endian uint32 words and decoded as repeated frame headers (float time, int32 key count) followed by key records (int32 curve index and four float coefficients).",
         "Non-finite frame times are retained as sentinel-frame counts and are not treated as playable timeline samples.",
         "Curve-index range checks are provisional because Unity's serialized curve-index space and GenericBinding records are not necessarily one-to-one.",
-        "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms."
+        "DenseClip and ConstantClip are reported separately; this report does not yet evaluate curves into final GameObject transforms.",\n        "ClipMuscleConstant index/value arrays are inventoried separately from StreamedClip curve indices; their index spaces are not assumed equivalent."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
