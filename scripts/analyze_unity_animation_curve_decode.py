@@ -202,6 +202,35 @@ for obj in env.objects:
         delta_samples = []
         for item in value_array_delta[:SAMPLE_LIMIT]:
             delta_samples.append({"start": get(item, "m_Start"), "stop": get(item, "m_Stop")})
+        delta_pose = get(muscle, "m_DeltaPose")
+        dof_array = as_list(get(delta_pose, "m_DoFArray"))
+        tdof_array = as_list(get(delta_pose, "m_TDoFArray"))
+        def compact_value(value):
+            if value is None or isinstance(value, (str, int, float, bool)):
+                return value
+            if isinstance(value, (list, tuple)):
+                return [compact_value(x) for x in value[:16]]
+            fields = attrs(value)
+            compact = {}
+            for field_name, field_value in list(fields.items())[:24]:
+                if field_name.startswith("_") or callable(field_value):
+                    continue
+                if field_name == "object_reader":
+                    continue
+                if field_value is None or isinstance(field_value, (str, int, float, bool)):
+                    compact[field_name] = field_value
+                elif isinstance(field_value, (list, tuple)):
+                    compact[field_name] = [compact_value(x) for x in field_value[:8]]
+                elif hasattr(field_value, "m_FileID") or hasattr(field_value, "m_PathID"):
+                    compact[field_name] = {
+                        "file_id": get(field_value, "m_FileID"),
+                        "path_id": get(field_value, "m_PathID")
+                    }
+                else:
+                    compact[field_name] = type(field_value).__name__
+            return compact
+        index_positions = [{"position": i, "value": int(x)} for i, x in enumerate(index_array)
+                           if isinstance(x, int) and x >= 0]
         generic_bindings = as_list(get(binding, "genericBindings"))
         pptr_mapping = as_list(get(binding, "pptrCurveMapping"))
 
@@ -221,6 +250,9 @@ for obj in env.objects:
                 "stream_curve_indices": sorted(stream_indices)[:100],
                 "index_array_active_count": len(active_indices),
                 "index_array_active_indices": active_indices[:200],
+                "index_array_active_positions": index_positions[:200],
+                "delta_pose_dof_sample": [compact_value(x) for x in dof_array[:24]],
+                "delta_pose_tdof_sample": [compact_value(x) for x in tdof_array[:24]],
                 "index_array_length": len(index_array),
                 "value_array_delta_count": len(value_array_delta),
                 "value_array_delta": delta_samples,
@@ -252,11 +284,14 @@ for obj in env.objects:
                 "index_array_active_count": len(active_indices),
                 "index_array_unique_active_count": len(set(active_indices)),
                 "index_array_active_indices_sample": active_indices[:SAMPLE_LIMIT],
+                "index_array_active_positions": index_positions[:80],
                 "value_array_delta_count": len(value_array_delta),
                 "value_array_delta_sample": delta_samples,
                 "value_array_reference_pose_count": len(value_array_reference_pose),
-                "delta_pose_dof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_DoFArray"))),
-                "delta_pose_tdof_count": len(as_list(get(get(muscle, "m_DeltaPose"), "m_TDoFArray"))),
+                "delta_pose_dof_count": len(dof_array),
+                "delta_pose_tdof_count": len(tdof_array),
+                "delta_pose_dof_sample": [compact_value(x) for x in dof_array[:12]],
+                "delta_pose_tdof_sample": [compact_value(x) for x in tdof_array[:12]],
                 "constant_clip_values_sample": constant_values[:SAMPLE_LIMIT]
             },
             "binding": {
