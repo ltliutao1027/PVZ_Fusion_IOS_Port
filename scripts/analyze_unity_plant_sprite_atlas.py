@@ -12,7 +12,7 @@ def norm(value):
 def ref_key(collection, path_id):
     if path_id in (None, "", 0, "0"):
         return None
-    return (str(collection or "").replace("\\\\", "/").lower(), str(path_id))
+    return (str(collection or "").replace("\\", "/").lower(), str(path_id))
 
 
 objects = json.loads(Path("unity-plant-sprite-object-correlation-report.json").read_text(encoding="utf-8"))
