@@ -12,6 +12,7 @@ import re
 CATALOG = Path("il2cpp-plant-runtime-catalog-report.json")
 ANIM = Path("unity-plant-animation-state-sprite-report.json")
 PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
+CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -22,6 +23,7 @@ def load(path):
 catalog = load(CATALOG)
 anim = load(ANIM)
 plant_runtime = load(PLANT_RUNTIME)
+controller_links_report = load(CONTROLLER_LINKS)
 runtime_animators = plant_runtime.get("animators", [])
 runtime_types = catalog.get("runtime_types", [])
 controllers = anim.get("controllers", [])
@@ -150,56 +152,78 @@ for animator in runtime_animators:
 # Attach the serialized animation graph to each plant Animator. This makes
 # the plant inventory directly traceable to its controller parameters, states,
 # transitions, clips, and SpriteRenderer binding coverage.
-animation_profiles_by_name = {}
-for controller in controllers:
-    profile_states = []
-    for machine in controller.get("state_machines", []):
-        for state in machine.get("states", []):
-            motions = state.get("motions", [])
-            transitions = state.get("transitions", [])
-            profile_states.append({
-                "state": state.get("name"),
-                "is_looping": state.get("is_looping"),
-                "motions": [{
-                    "clip_key": motion.get("clip_key"),
-                    "clip_name": motion.get("clip_name"),
-                    "resolved": motion.get("resolved"),
-                    "sprite_binding_count": motion.get("sprite_binding_count"),
-                    "sprite_path_match_count": motion.get("sprite_path_match_count")
-                } for motion in motions],
-                "transitions": [{
-                    "name": transition.get("name"),
-                    "destination_state": transition.get("destination_state"),
-                    "has_exit_time": transition.get("has_exit_time"),
-                    "exit_time": transition.get("exit_time"),
-                    "conditions": transition.get("conditions", [])
-                } for transition in transitions]
-            })
-    animation_profiles_by_name.setdefault(controller.get("name", "").casefold(), []).append({
-        "controller_key": controller.get("key"),
-        "controller_name": controller.get("name"),
-        "parameters": [{
-            "name": parameter.get("name"),
-            "type": parameter.get("m_Type"),
-            "id": parameter.get("m_ID")
-        } for parameter in controller.get("parameters", [])],
-        "states": profile_states
-    })
+# Resolve each serialized Animator to its exact controller object key.
+# Names alone are ambiguous: multiple controller assets can share a name.
+controller_key_by_animator_key = {}
+for linked_animator in controller_links_report.get("animators", []):
+    animator_key = linked_animator.get("key")
+    controller_ptr = linked_animator.get("controller") or {}
+    if animator_key and controller_ptr.get("path_id") is not None:
+        controller_key_by_animator_key[json.dumps(animator_key, sort_keys=True)] = [
+            linked_animator.get("game_object_resolution"),
+            # The Animator and controller are in the same asset file for the
+            # resolved plant records; retain the controller path ID explicitly.
+            controller_ptr.get("path_id")
+        ]
 
+profiles_by_key = {
+    json.dumps(controller.get("key"), sort_keys=True): controller
+    for controller in controllers
+}
 for item in unique_animators:
-    names = item["controller_names"]
-    if not names and item.get("controller_name"):
-        names = [item["controller_name"]]
+    animator_key = json.dumps(item.get("animator_key"), sort_keys=True)
+    controller_ref = controller_key_by_animator_key.get(animator_key)
+    profile = None
+    if controller_ref:
+        # Recover the asset file from the Animator key and combine it with the
+        # exact controller path ID supplied by the serialized PPtr.
+        exact_key = json.dumps([item["animator_key"][0], controller_ref[1]], sort_keys=True)
+        profile = profiles_by_key.get(exact_key)
     profiles = []
-    seen_profile_keys = set()
-    for name in names:
-        for profile in animation_profiles_by_name.get(name.casefold(), []):
-            profile_key = json.dumps(profile.get("controller_key"), sort_keys=True)
-            if profile_key not in seen_profile_keys:
-                profiles.append(profile)
-                seen_profile_keys.add(profile_key)
+    if profile:
+        profile_states = []
+        for machine in profile.get("state_machines", []):
+            for state in machine.get("states", []):
+                profile_states.append({
+                    "state": state.get("name"),
+                    "is_looping": state.get("is_looping"),
+                    "motions": [{
+                        "clip_key": motion.get("clip_key"),
+                        "clip_name": motion.get("clip_name"),
+                        "resolved": motion.get("resolved"),
+                        "sprite_binding_count": motion.get("sprite_binding_count"),
+                        "sprite_path_match_count": motion.get("sprite_path_match_count")
+                    } for motion in state.get("motions", [])],
+                    "transitions": [{
+                        "name": transition.get("name"),
+                        "destination_state": transition.get("destination_state"),
+                        "has_exit_time": transition.get("has_exit_time"),
+                        "exit_time": transition.get("exit_time"),
+                        "duration": transition.get("duration"),
+                        "conditions": transition.get("conditions", [])
+                    } for transition in state.get("transitions", [])]
+                })
+        any_state_transitions = []
+        for machine in profile.get("state_machines", []):
+            for transition in machine.get("any_state_transitions", []):
+                any_state_transitions.append({
+                    "state_machine_index": machine.get("index"),
+                    "transition": transition
+                })
+        profiles.append({
+            "controller_key": profile.get("key"),
+            "controller_name": profile.get("name"),
+            "parameters": [{
+                "name": parameter.get("name"),
+                "type": parameter.get("m_Type"),
+                "id": parameter.get("m_ID")
+            } for parameter in profile.get("parameters", [])],
+            "states": profile_states,
+            "any_state_transitions": any_state_transitions
+        })
     item["animation_profiles"] = profiles
     item["animation_profile_count"] = len(profiles)
+    item["controller_resolution"] = "exact_serialized_pointer" if profile else "unresolved"
 
 animators_with_animation_profiles = [
     item for item in unique_animators if item["animation_profiles"]
@@ -274,6 +298,8 @@ report = {
     "unique_serialized_runtime_animator_assignment_count": len(unique_animators),
     "animators_with_animation_profiles_count": len(animators_with_animation_profiles),
     "animators_with_trigger_parameters_count": len(animators_with_trigger_parameters),
+    "animators_with_exact_controller_resolution_count": sum(item["controller_resolution"] == "exact_serialized_pointer" for item in unique_animators),
+    "animators_with_unresolved_controller_resolution_count": sum(item["controller_resolution"] != "exact_serialized_pointer" for item in unique_animators),
     "animation_state_count_across_plant_animators": animation_state_count,
     "animation_transition_count_across_plant_animators": animation_transition_count,
     "animation_motion_count_across_plant_animators": animation_motion_count,
@@ -306,6 +332,7 @@ report = {
         "The IL2CPP catalog exposes a shared Plant base class and selected runtime types, not a distinct concrete class for every PlantType enum member.",
         "IL2CPP declarations and signatures do not include method bodies or runtime call traces.",
         "Base Plant method signatures provide architectural clues only; they do not prove which methods set Animator parameters.",
+        "Controller profiles are now joined by the exact serialized Animator controller PPtr, not by potentially ambiguous controller names.",
         "Runtime calls such as Animator.SetTrigger/SetBool require method-body or call-site evidence not present in these reports."
     ]
 }
