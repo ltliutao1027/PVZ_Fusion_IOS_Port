@@ -11,6 +11,7 @@ import re
 
 CATALOG = Path("il2cpp-plant-runtime-catalog-report.json")
 ANIM = Path("unity-plant-animation-state-sprite-report.json")
+PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -20,6 +21,8 @@ def load(path):
 
 catalog = load(CATALOG)
 anim = load(ANIM)
+plant_runtime = load(PLANT_RUNTIME)
+runtime_animators = plant_runtime.get("animators", [])
 runtime_types = catalog.get("runtime_types", [])
 controllers = anim.get("controllers", [])
 pattern = re.compile(r"shoot|anim|attack|fire|bullet|projectile", re.I)
@@ -51,6 +54,17 @@ for controller in controllers:
         if t.get("name", "").casefold() == name.casefold()
     ]
     enum_match = enum_by_name.get(name.casefold())
+    # Correlate the controller with serialized Animator components and their
+    # independently reconstructed plant hierarchy / SpriteRenderer evidence.
+    assigned_animators = [
+        a for a in runtime_animators
+        if a.get("controller_name", "").casefold() == name.casefold()
+    ]
+    enum_name = enum_match.get("name") if enum_match else None
+    plant_type_confirmed_animators = [
+        a for a in assigned_animators
+        if enum_name in (a.get("matched_plant_types") or [])
+    ]
     rows.append({
         "animator_controller": name,
         "controller_key": controller.get("key"),
@@ -68,6 +82,22 @@ for controller in controllers:
             "relevant_fields": relevant_fields(t),
             "relevant_method_signatures": relevant_methods(t)
         } for t in candidates],
+        "serialized_runtime_animator_assignments": [{
+            "animator_key": a.get("animator_key"),
+            "game_object_name": a.get("game_object_name"),
+            "matched_plant_types": a.get("matched_plant_types", []),
+            "hierarchy": a.get("hierarchy", []),
+            "sprite_renderer_count": a.get("sprite_renderer_count"),
+            "resolved_sprite_link_count": a.get("resolved_sprite_link_count")
+        } for a in assigned_animators],
+        "serialized_runtime_animators_matching_enum_plant_type": [{
+            "animator_key": a.get("animator_key"),
+            "game_object_name": a.get("game_object_name"),
+            "matched_plant_types": a.get("matched_plant_types", []),
+            "hierarchy": a.get("hierarchy", []),
+            "sprite_renderer_count": a.get("sprite_renderer_count"),
+            "resolved_sprite_link_count": a.get("resolved_sprite_link_count")
+        } for a in plant_type_confirmed_animators],
         "base_plant_relevant_fields": base_fields,
         "base_plant_method_signatures": base_methods
     })
@@ -76,11 +106,16 @@ report = {
     "controller_count": len(rows),
     "controllers_matching_plant_type_enum": sum(bool(r["matching_plant_type_enum"]) for r in rows),
     "controllers_with_matching_runtime_type": sum(bool(r["matching_runtime_types"]) for r in rows),
+    "controllers_with_serialized_runtime_animator_assignment": sum(bool(r["serialized_runtime_animator_assignments"]) for r in rows),
+    "controllers_with_plant_type_confirmed_serialized_animator": sum(bool(r["serialized_runtime_animators_matching_enum_plant_type"]) for r in rows),
+    "serialized_runtime_animator_assignment_count": sum(len(r["serialized_runtime_animator_assignments"]) for r in rows),
+    "serialized_runtime_animators_matching_enum_plant_type_count": sum(len(r["serialized_runtime_animators_matching_enum_plant_type"]) for r in rows),
     "plant_type_enum_def_index": plant_enum.get("type_def_index"),
     "base_plant_type_def_index": base.get("type_def_index") if base else None,
     "controllers": rows,
     "limitations": [
-        "PlantType enum matching links a controller name to a gameplay enum label; it does not prove that the controller is assigned to that plant at runtime.",
+        "PlantType enum matching links a controller name to a gameplay enum label; it does not prove assignment by itself.",
+        "Serialized Animator assignments are corroborated against reconstructed plant hierarchies and SpriteRenderer references; they describe serialized asset evidence, not live gameplay execution.",
         "The IL2CPP catalog exposes a shared Plant base class and selected runtime types, not a distinct concrete class for every PlantType enum member.",
         "IL2CPP declarations and signatures do not include method bodies or runtime call traces.",
         "Base Plant method signatures provide architectural clues only; they do not prove which methods set Animator parameters.",
@@ -92,6 +127,10 @@ print(json.dumps({
     "controller_count": report["controller_count"],
     "controllers_matching_plant_type_enum": report["controllers_matching_plant_type_enum"],
     "controllers_with_matching_runtime_type": report["controllers_with_matching_runtime_type"],
+    "controllers_with_serialized_runtime_animator_assignment": report["controllers_with_serialized_runtime_animator_assignment"],
+    "controllers_with_plant_type_confirmed_serialized_animator": report["controllers_with_plant_type_confirmed_serialized_animator"],
+    "serialized_runtime_animator_assignment_count": report["serialized_runtime_animator_assignment_count"],
+    "serialized_runtime_animators_matching_enum_plant_type_count": report["serialized_runtime_animators_matching_enum_plant_type_count"],
     "plant_type_enum_member_count": len(enum_values),
     "base_plant_relevant_field_count": len(base_fields),
     "base_plant_method_signature_count": len(base_methods)
