@@ -188,6 +188,8 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
     stream_slot_counts = Counter()
     stream_slot_samples = []
     stream_value_samples = []
+    pptr_slot_value_counts = defaultdict(Counter)
+    pptr_slot_nonintegral_counts = Counter()
     while offset < len(raw):
         if len(raw) - offset < 8:
             malformed, reason = True, "trailing-frame-header"
@@ -204,6 +206,11 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             offset += 20
             record_count += 1
             stream_slot_counts[curve_slot] += 1
+            if curve_slot in pptr_slots:
+                raw_value = float(coeff[3])
+                pptr_slot_value_counts[curve_slot][raw_value] += 1
+                if not math.isfinite(raw_value) or abs(raw_value - round(raw_value)) > 1e-4:
+                    pptr_slot_nonintegral_counts[curve_slot] += 1
             if len(stream_slot_samples) < 160:
                 binding_index_for_sample = slot_to_binding.get(curve_slot)
                 binding_sample = attrs(generic_bindings[binding_index_for_sample]) if binding_index_for_sample is not None else {}
@@ -285,7 +292,22 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                     "pptr_binding_slot_ranges": [r for r in binding_slot_ranges if r["is_pptr_curve"]],
                     "all_binding_slot_ranges": binding_slot_ranges,
                     "stream_slot_samples": stream_slot_samples,
-                    "stream_value_samples": stream_value_samples}
+                    "stream_value_samples": stream_value_samples,
+                    "pptr_slot_value_statistics": [
+                        {
+                            "curve_slot": curve_slot,
+                            "record_count": sum(value_counts.values()),
+                            "distinct_coeff_3_values": len(value_counts),
+                            "minimum_coeff_3": min(value_counts) if value_counts else None,
+                            "maximum_coeff_3": max(value_counts) if value_counts else None,
+                            "nonintegral_or_nonfinite_count": pptr_slot_nonintegral_counts[curve_slot],
+                            "coeff_3_value_frequency": [
+                                {"value": value, "occurrences": count}
+                                for value, count in value_counts.most_common(64)
+                            ]
+                        }
+                        for curve_slot, value_counts in sorted(pptr_slot_value_counts.items())
+                    ]}
 
 def compact_keyframe(kf, owner_file, resolve):
     kd = attrs(kf)
