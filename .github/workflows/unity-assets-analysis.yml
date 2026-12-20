@@ -289,6 +289,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_animation_relative_paths.py
           python3 scripts/analyze_unity_animation_relative_paths.py
 
+      - name: Decode AnimationClip PPtr curves and Sprite references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_pptr_curves.py
+          python3 scripts/analyze_unity_animation_pptr_curves.py
+
       - name: Re-download APK for IL2CPP metadata
         if: success()
         env:
