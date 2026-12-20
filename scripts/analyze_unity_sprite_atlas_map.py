@@ -14,7 +14,7 @@ for obj in raw_index.get("target_objects", []):
         fields=obj.get("top_level_fields", {})
         name=fields.get("m_Name")
         if name:
-            atlas_object_by_name[(str(obj.get("assets_file") or "").replace("\\\\","/").lower(), str(name).casefold())] = {"m_Collection": obj.get("assets_file"), "m_PathID": obj.get("path_id")}
+            atlas_object_by_name[(str(obj.get("assets_file") or "").replace("\\","/").lower(), str(name).casefold())] = {"m_Collection": obj.get("assets_file"), "m_PathID": obj.get("path_id")}
 MAX_JSON=32*1024*1024
 
 def rel(p): return str(p.relative_to(ROOT)).replace("\\","/")
