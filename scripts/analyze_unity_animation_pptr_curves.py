@@ -168,6 +168,7 @@ if RELATIVE_REPORT.is_file():
             relative_candidates[(str(ck[0]), int(ck[1]))] = row.get("top_candidates", [])
 
 clip_rows = []
+diagnostic_rows = []
 counts = Counter()
 pptr_binding_total = 0
 mapping_total = 0
@@ -210,7 +211,28 @@ for obj in objects:
             "resolved_sprite_name": sprite_name(list(target)) if target else None,
             "resolution": status
         })
-    pptr_curves = seq(get(d, "m_PPtrCurves"))
+    clip_fields = attrs(d)
+    pptr_curves_value = clip_fields.get("m_PPtrCurves")
+    pptr_curves = seq(pptr_curves_value)
+    if (pptr_binding_rows or mapping_rows) and len(diagnostic_rows) < 12:
+        related = {}
+        for field_name, field_value in clip_fields.items():
+            if any(token in str(field_name).lower() for token in ("pptr", "curve", "binding")):
+                try:
+                    field_length = len(field_value)
+                except Exception:
+                    field_length = None
+                related[str(field_name)] = {
+                    "python_type": type(field_value).__name__,
+                    "length": field_length,
+                    "repr": repr(field_value)[:240]
+                }
+        diagnostic_rows.append({
+            "clip_key": list(ck),
+            "clip_name": str(get(d, "m_Name", "") or ""),
+            "data_python_type": type(d).__name__,
+            "related_fields": related
+        })
     curve_rows = []
     for curve_index, curve in enumerate(pptr_curves):
         cd = attrs(curve)
@@ -291,6 +313,7 @@ report = {
     "matched_pptr_curve_to_generic_binding_total": matched_binding_curve_pairs,
     "counts": dict(counts),
     "clips": clip_rows,
+    "diagnostics": diagnostic_rows,
     "read_errors": dict(read_errors),
     "interpretation_notes": [
         "pptrCurveMapping entries, GenericBinding rows, and m_PPtrCurves keyframes are preserved as separate serialized structures.",
