@@ -7,7 +7,7 @@ catalog=json.loads(Path("il2cpp-plant-runtime-catalog-report.json").read_text(en
 raw=json.loads(Path("unity-raw-object-index-report.json").read_text(encoding="utf-8"))
 correlation=json.loads(Path("unity-plant-asset-correlation-report.json").read_text(encoding="utf-8"))
 def norm(s):
- return re.sub(r"[^a-z0-9\\u4e00-\\u9fff]+","",str(s).lower())
+ return re.sub(r"[^a-z0-9\u4e00-\u9fff]+","",str(s).lower())
 plants=[]
 for p in correlation["plants"]:
  terms=[norm(p["plant_type"])] + [norm(a) for a in p.get("aliases",[]) if norm(a)]
