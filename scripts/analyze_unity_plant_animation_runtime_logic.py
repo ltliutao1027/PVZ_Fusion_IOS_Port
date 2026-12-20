@@ -55,9 +55,31 @@ def pptr_clip_evidence(clip_key):
     clip = pptr_curves_by_clip_key.get(json.dumps(clip_key, sort_keys=True), {})
     mappings = clip.get("pptr_curve_mapping", [])
     bindings = clip.get("pptr_generic_bindings", [])
+    resolved_mapping_count = sum(bool(row.get("resolved_sprite_name")) for row in mappings)
+    if not mappings:
+        sprite_mapping_status = "no_mapping_records"
+    elif resolved_mapping_count == len(mappings):
+        sprite_mapping_status = "all_resolved"
+    elif resolved_mapping_count:
+        sprite_mapping_status = "partially_unresolved"
+    else:
+        sprite_mapping_status = "all_unresolved"
+    hierarchy_candidates = clip.get("hierarchy_candidates", [])
     return {
         "pptr_generic_binding_count": len(bindings),
+        "pptr_generic_binding_details": [{
+            "generic_binding_index": row.get("generic_binding_index"),
+            "path_hash": row.get("path_hash"),
+            "attribute": row.get("attribute"),
+            "type_id": row.get("type_id"),
+            "class_id": row.get("class_id"),
+            "is_pptr_curve": row.get("is_pptr_curve")
+        } for row in bindings],
         "pptr_curve_mapping_count": len(mappings),
+        "pptr_mapping_record_count": len(mappings),
+        "sprite_mapping_status": sprite_mapping_status,
+        "hierarchy_candidate_count": len(hierarchy_candidates),
+        "hierarchy_candidates": hierarchy_candidates,
         "streamed_pptr_curve_count": len(clip.get("streamed_pptr_curves", [])),
         "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in clip.get("streamed_pptr_curves", [])),
         "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in clip.get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
@@ -91,6 +113,10 @@ def pptr_clip_evidence(clip_key):
                 binding.get("mapping_index") == row.get("mapping_index")
                 for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
             ),
+            "animation_binding_status": "matched" if any(
+                binding.get("mapping_index") == row.get("mapping_index")
+                for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
+            ) else "no_hierarchy_binding_record",
             "animation_binding": next(({
                 "generic_binding_index": binding.get("generic_binding_index"),
                 "path_hash": binding.get("path_hash"),
