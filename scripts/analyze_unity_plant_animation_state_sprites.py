@@ -23,6 +23,25 @@ for row in sprites.get("rows", []):
 controllers = []
 for controller in states.get("controllers", []):
     cname = controller.get("name")
+    parameters = controller.get("parameters", [])
+    parameter_names = {p.get("m_ID"): p.get("name") for p in parameters}
+    def summarize_transition(tr):
+        conditions = []
+        for condition in tr.get("conditions", []):
+            event_id = condition.get("m_EventID")
+            conditions.append({
+                "parameter": parameter_names.get(event_id) or condition.get("m_EventID_name"),
+                "mode": condition.get("m_ConditionMode"),
+                "threshold": condition.get("m_EventThreshold")
+            })
+        return {
+            "name": tr.get("m_ID_name") or tr.get("m_FullPathID_name"),
+            "destination_state": tr.get("destination_state_name"),
+            "has_exit_time": tr.get("m_HasExitTime"),
+            "exit_time": tr.get("m_ExitTime"),
+            "duration": tr.get("m_TransitionDuration"),
+            "conditions": conditions
+        }
     machines = []
     for machine in controller.get("state_machines", []):
         state_rows = []
@@ -44,13 +63,7 @@ for controller in states.get("controllers", []):
                         "generic_binding_index": row.get("generic_binding_index")
                     } for row in bindings]
                 })
-            transitions = [{
-                "name": tr.get("m_ID_name") or tr.get("m_FullPathID_name"),
-                "destination_state": tr.get("destination_state_name"),
-                "has_exit_time": tr.get("m_HasExitTime"),
-                "exit_time": tr.get("m_ExitTime"),
-                "duration": tr.get("m_TransitionDuration")
-            } for tr in state.get("transitions", [])]
+            transitions = [summarize_transition(tr) for tr in state.get("transitions", [])]
             state_rows.append({
                 "name": state.get("m_FullPathID_name") or state.get("m_NameID_name"),
                 "is_looping": state.get("m_Loop"),
@@ -63,7 +76,7 @@ for controller in states.get("controllers", []):
             "index": machine.get("index"),
             "default_state": machine.get("default_state_name"),
             "states": state_rows,
-            "any_state_transitions": machine.get("any_state_transitions", [])
+            "any_state_transitions": [summarize_transition(tr) for tr in machine.get("any_state_transitions", [])]
         })
     if machines:
         controllers.append({
@@ -87,7 +100,7 @@ report = {
     "limitations": [
         "State-to-motion references come from serialized AnimatorController data.",
         "Sprite bindings are included only where exact controller, clip and reconstructed hierarchy correlations exist.",
-        "This report does not infer gameplay conditions that trigger transitions."
+        "Serialized transition conditions do not establish when gameplay code sets the corresponding parameters at runtime."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
