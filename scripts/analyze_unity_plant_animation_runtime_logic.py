@@ -155,6 +155,7 @@ for animator in runtime_animators:
 # Resolve each serialized Animator to its exact controller object key.
 # Names alone are ambiguous: multiple controller assets can share a name.
 controller_key_by_animator_key = {}
+controller_resolution_debug_by_animator_key = {}
 for linked_animator in controller_links_report.get("animators", []):
     animator_key = linked_animator.get("key")
     # AnimatorOverrideController is a wrapper around a base AnimatorController.
@@ -163,6 +164,15 @@ for linked_animator in controller_links_report.get("animators", []):
     controller_target = linked_animator.get("base_controller_target")
     if not controller_target:
         controller_target = linked_animator.get("controller_target")
+    if animator_key:
+        animator_key_json = json.dumps(animator_key, sort_keys=True)
+        controller_resolution_debug_by_animator_key[animator_key_json] = {
+            "serialized_controller_target": linked_animator.get("controller_target"),
+            "serialized_controller_name": linked_animator.get("controller_name"),
+            "base_controller_target": linked_animator.get("base_controller_target"),
+            "base_controller_name": linked_animator.get("base_controller_name"),
+            "base_controller_resolution": linked_animator.get("base_controller_resolution"),
+        }
     if animator_key and controller_target and len(controller_target) == 2:
         controller_key_by_animator_key[json.dumps(animator_key, sort_keys=True)] = controller_target
 
@@ -219,6 +229,8 @@ for item in unique_animators:
             "states": profile_states,
             "any_state_transitions": any_state_transitions
         })
+    item["controller_graph_join_debug"] = controller_resolution_debug_by_animator_key.get(animator_key, {})
+    item["controller_graph_key_present_in_profile_report"] = bool(profile)
     item["animation_profiles"] = profiles
     item["animation_profile_count"] = len(profiles)
     item["controller_resolution"] = "exact_serialized_pointer" if profile else "unresolved"
