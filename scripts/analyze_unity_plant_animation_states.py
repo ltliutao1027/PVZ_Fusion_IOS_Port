@@ -154,20 +154,42 @@ def decode_transition(value, names):
     return row
 
 def decode_blend(value, names, depth=0):
+    """Decode serialized BlendTreeConstant nodes without guessing clip identity."""
     b = data(value)
     if b is None or depth > 8: return {"truncated": True}
     row = scalar_fields(b)
     for k, v in list(row.items()):
-        if k.endswith("ID") and isinstance(v, int): row[k + "_name"] = names.get(v & 0xffffffff)
-    children = []
-    for child0 in seq(get(b, "m_Childs")):
-        child = data(child0)
-        item = scalar_fields(child)
-        motion = get(child, "m_Motion")
-        if motion is not None:
-            item["motion"] = decode_blend(motion, names, depth + 1) if attrs(data(motion)) else str(motion)
-        children.append(item)
-    if children: row["children"] = children
+        if k.endswith("ID") and isinstance(v, int):
+            row[k + "_name"] = names.get(v & 0xffffffff)
+    nodes = []
+    for node_index, node0 in enumerate(seq(get(b, "m_NodeArray"))):
+        node = data(node0)
+        nd = scalar_fields(node)
+        child_indices = [int(x) for x in seq(get(node, "m_ChildIndices"))]
+        nd["node_index"] = node_index
+        nd["child_indices"] = child_indices
+        for field in ("m_Blend1dData", "m_Blend2dData", "m_BlendDirectData"):
+            payload = data(get(node, field))
+            if payload is not None:
+                nd[field] = scalar_fields(payload)
+                for array_field in ("m_ChildThresholdArray", "m_ChildPositionArray",
+                                    "m_ChildMagnitudeArray", "m_ChildPairVectorArray",
+                                    "m_ChildPairAvgMagInvArray", "m_ChildBlendEventIDArray"):
+                    values = get(payload, array_field)
+                    if values is not None:
+                        nd[field][array_field] = seq(values)
+                neighbours = get(payload, "m_ChildNeighborListArray")
+                if neighbours is not None:
+                    nd[field]["m_ChildNeighborListArray"] = [
+                        seq(get(data(x), "m_NeighborArray")) for x in seq(neighbours)]
+        nodes.append(nd)
+    if nodes:
+        for node in nodes:
+            node["child_node_indices_valid"] = [
+                i for i in node["child_indices"] if 0 <= i < len(nodes)]
+            node["invalid_child_node_indices"] = [
+                i for i in node["child_indices"] if not 0 <= i < len(nodes)]
+        row["nodes"] = nodes
     return row
 
 controllers = []
@@ -267,6 +289,38 @@ for o in objects:
         binding = layer.get("m_Binding")
         if isinstance(binding, int):
             layer["name"] = names.get(binding & 0xffffffff)
+    # BlendTreeNodeConstant.m_ClipID is a zero-based index into the
+    # AnimatorController.m_AnimationClips array. 0xFFFFFFFF is the no-clip sentinel.
+    # Keep raw IDs and only resolve indexes that are in range.
+    for machine in state_machines:
+        for state in machine["states"]:
+            resolved_refs = []
+            slot_rows = []
+            for tree_index, tree in enumerate(state["blend_tree_constants"]):
+                for node in tree.get("nodes", []):
+                    clip_id = node.get("m_ClipID")
+                    if isinstance(clip_id, int) and clip_id != 0xffffffff:
+                        node["clip_array_index"] = clip_id
+                        if 0 <= clip_id < len(clip_names):
+                            node["clip_reference"] = {"resolved": True, **clip_names[clip_id]}
+                            resolved_refs.append({"blend_tree_index": tree_index,
+                                                  "node_index": node["node_index"],
+                                                  **node["clip_reference"]})
+                        else:
+                            node["clip_reference"] = {"resolved": False, "reason": "clip_id_out_of_range",
+                                                      "clip_array_length": len(clip_names)}
+                    elif clip_id == 0xffffffff:
+                        node["clip_reference"] = {"resolved": False, "reason": "no_clip_sentinel"}
+            for slot_index, tree_index in enumerate(state["blend_tree_constant_indices"]):
+                slot = {"slot_index": slot_index, "blend_tree_index": tree_index}
+                if isinstance(tree_index, int) and 0 <= tree_index < len(state["blend_tree_constants"]):
+                    slot["valid"] = True
+                    slot["blend_tree"] = state["blend_tree_constants"][tree_index]
+                else:
+                    slot["valid"] = False
+                slot_rows.append(slot)
+            state["blend_tree_slots"] = slot_rows
+            state["resolved_motion_clip_references"] = resolved_refs
     controllers.append({"key": list(key(o)), "name": name(c), "layers": layers,
                         "state_machines": state_machines, "name_hash_entries": len(names),
                         "parameters": parameter_rows, "controller_clip_inventory": clip_names,
@@ -301,7 +355,8 @@ report = {"environment_object_count": len(objects), "plant_type_count": len(plan
           "read_errors": dict(errors),
           "method": "AnimatorController.m_Controller -> m_LayerArray/m_StateMachineArray -> StateConstant and TransitionConstant arrays",
           "limitations": ["Unity serialized controller constants are decoded; runtime parameter evaluation is not simulated.",
-                          "Motion-to-AnimationClip mapping is retained as serialized state metadata and requires a separate verified index correlation."]}
+                          "BlendTreeNodeConstant.m_ClipID is resolved against AnimatorController.m_AnimationClips by zero-based index; out-of-range IDs and 0xFFFFFFFF no-clip sentinels remain explicitly unresolved.",
+                          "Blend-tree child node indices are validated within each BlendTreeConstant.m_NodeArray; runtime parameter evaluation and actual blend weights are not simulated."]}
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps({"plant_controller_count": len(controllers), "embedded_graph_counts": dict(global_counts),
                   "read_errors": dict(errors), "report": str(OUT)}, ensure_ascii=False, indent=2))
