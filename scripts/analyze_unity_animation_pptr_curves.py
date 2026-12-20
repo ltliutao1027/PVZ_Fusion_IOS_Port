@@ -8,6 +8,8 @@ PPtrCurve to a GenericBinding when path/attribute/class identifiers agree.
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
+import math
+import struct
 import UnityPy
 
 INPUT = Path("work/unity-input/data.unity3d")
@@ -100,6 +102,98 @@ def ptr_resolver(objects):
             return obj_key(candidates[0]), "unique-external-path-id-candidate"
         return None, "external-ambiguous" if candidates else "external-unresolved"
     return by_key, resolve
+
+def unwrap_offset(value):
+    seen = set()
+    while value is not None and id(value) not in seen and "OffsetPtr" in type(value).__name__:
+        seen.add(id(value))
+        nxt = get(value, "data")
+        if nxt is None:
+            break
+        value = nxt
+    return value
+
+def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, owner_file, resolve, sprite_name):
+    """Decode discrete PPtr keys stored in StreamedClip.data.
+
+    Unity's streamed curve records carry a curve/binding index and four float
+    coefficients. For PPtr bindings, the first coefficient is the index into
+    AnimationClipBindingConstant.pptrCurveMapping (as used by uTinyRipper).
+    """
+    clip_ptr = get(muscle_clip, "m_Clip")
+    clip = unwrap_offset(clip_ptr)
+    stream = get(clip, "m_StreamedClip")
+    words = seq(get(stream, "data"))
+    result = []
+    if not words:
+        return result, {"word_count": 0, "frame_count": 0, "record_count": 0, "malformed": False}
+    raw = bytearray()
+    for word in words:
+        try:
+            raw.extend(struct.pack("<I", int(word) & 0xFFFFFFFF))
+        except Exception:
+            return result, {"word_count": len(words), "frame_count": 0, "record_count": 0, "malformed": True, "reason": "non-integer-word"}
+    pptr_indices = {i for i, b in enumerate(generic_bindings) if bool(get(b, "isPPtrCurve", False))}
+    curves = {}
+    offset = 0
+    frame_count = record_count = 0
+    malformed = False
+    reason = None
+    while offset < len(raw):
+        if len(raw) - offset < 8:
+            malformed, reason = True, "trailing-frame-header"
+            break
+        frame_time, key_count = struct.unpack_from("<fi", raw, offset)
+        offset += 8
+        if key_count < 0 or key_count > (1 << 20) or offset + key_count * 20 > len(raw):
+            malformed, reason = True, "invalid-or-truncated-frame"
+            break
+        frame_count += 1
+        for _ in range(key_count):
+            curve_index = struct.unpack_from("<i", raw, offset)[0]
+            coeff = struct.unpack_from("<4f", raw, offset + 4)
+            offset += 20
+            record_count += 1
+            if curve_index not in pptr_indices:
+                continue
+            if not math.isfinite(coeff[0]):
+                continue
+            mapping_index = int(coeff[0])
+            # Unity's serialized PPtr stream stores the mapping-table index
+            # in the first coefficient; retain only exact integral values.
+            if abs(coeff[0] - mapping_index) > 1e-4:
+                continue
+            curve = curves.setdefault(curve_index, [])
+            if not curve:
+                initial_index = mapping_index - 1
+                if 0 <= initial_index < len(mapping_rows):
+                    curve.append({"time": 0.0, "mapping_index": initial_index, "inferred_initial": True})
+            if 0 <= mapping_index < len(mapping_rows):
+                curve.append({"time": frame_time if math.isfinite(frame_time) else str(frame_time),
+                              "mapping_index": mapping_index, "inferred_initial": False})
+    for binding_index, keys in sorted(curves.items()):
+        binding = generic_bindings[binding_index]
+        bd = attrs(binding)
+        enriched = []
+        for key in keys:
+            mapping_index = key["mapping_index"]
+            mapping = mapping_rows[mapping_index]
+            enriched.append({**key,
+                "sprite_name": mapping.get("resolved_sprite_name"),
+                "sprite_key": mapping.get("resolved_object_key"),
+                "resolution": mapping.get("resolution")})
+        result.append({
+            "generic_binding_index": binding_index,
+            "path_hash": scalar(bd.get("path")),
+            "attribute": scalar(bd.get("attribute")),
+            "type_id": scalar(bd.get("typeID")),
+            "class_id": scalar(bd.get("classID")),
+            "keyframe_count": len(enriched),
+            "keyframes": enriched
+        })
+    return result, {"word_count": len(words), "frame_count": frame_count,
+                    "record_count": record_count, "malformed": malformed,
+                    "malformed_reason": reason, "remaining_byte_count": len(raw) - offset}
 
 def compact_keyframe(kf, owner_file, resolve):
     kd = attrs(kf)
@@ -211,6 +305,10 @@ for obj in objects:
             "resolved_sprite_name": sprite_name(list(target)) if target else None,
             "resolution": status
         })
+    muscle_clip = get(d, "m_MuscleClip")
+    streamed_pptr_curves, streamed_pptr_diagnostics = decode_streamed_pptr_curves(
+        muscle_clip, generic, mapping_rows, ck[0], resolve, sprite_name
+    )
     clip_fields = attrs(d)
     pptr_curves_value = clip_fields.get("m_PPtrCurves")
     pptr_curves = seq(pptr_curves_value)
@@ -298,6 +396,9 @@ for obj in objects:
             "pptr_curve_mapping": mapping_rows,
             "serialized_pptr_curve_count": len(curve_rows),
             "serialized_pptr_curves": curve_rows,
+            "streamed_pptr_curve_count": len(streamed_pptr_curves),
+            "streamed_pptr_curves": streamed_pptr_curves,
+            "streamed_pptr_diagnostics": streamed_pptr_diagnostics,
             "hierarchy_candidates": relative_candidates.get(ck, [])[:10]
         })
 
@@ -311,6 +412,8 @@ report = {
     "serialized_pptr_keyframe_total": keyframe_total,
     "resolved_sprite_keyframe_total": resolved_sprite_keyframes,
     "matched_pptr_curve_to_generic_binding_total": matched_binding_curve_pairs,
+    "streamed_pptr_curve_total": sum(len(row.get("streamed_pptr_curves", [])) for row in clip_rows),
+    "streamed_pptr_keyframe_total": sum(curve["keyframe_count"] for row in clip_rows for curve in row.get("streamed_pptr_curves", [])),
     "counts": dict(counts),
     "clips": clip_rows,
     "diagnostics": diagnostic_rows,
@@ -320,7 +423,8 @@ report = {
         "A PPtrCurve is joined to a GenericBinding only when path hash, attribute, and class identifier agree; no positional zip is assumed.",
         "A resolved Sprite PPtr proves the serialized object reference, not that the Sprite is visible in every runtime state.",
         "External PPtrs resolved by a unique PathID are candidates because Unity file identity may be ambiguous across serialized files.",
-        "A path hash match is a hierarchy candidate and may collide; it is not treated as semantic proof."
+        "A path hash match is a hierarchy candidate and may collide; it is not treated as semantic proof.",
+        "Unity streamed discrete PPtr curves are decoded from StreamedClip.data; each record curve index selects a GenericBinding and its first float coefficient indexes pptrCurveMapping. The initial mapping index (current index minus one) is inferred per Unity serialized-curve convention."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
