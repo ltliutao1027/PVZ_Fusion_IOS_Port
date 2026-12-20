@@ -125,7 +125,9 @@ report={"source_enum_type_def_index":catalog["plant_type_enum"]["type_def_index"
 Path("unity-plant-asset-correlation-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"plant_count":len(results),"asset_index_count":len(unique),
  "matched_plants":sum(bool(x["asset_candidates"]) for x in results),
- "plants_with_preferred_candidates":sum(bool(x["preferred_asset_candidates"]) for x in results),\n "plants_with_exact_previews":sum(bool(x["exact_preview_candidates"]) for x in results),\n "exact_preview_total":sum(x["exact_preview_count"] for x in results),
+ "plants_with_preferred_candidates":sum(bool(x["preferred_asset_candidates"]) for x in results),
+ "plants_with_exact_previews":sum(bool(x["exact_preview_candidates"]) for x in results),
+ "exact_preview_total":sum(x["exact_preview_count"] for x in results),
  "aggregate_candidate_kinds":dict(sorted(__import__("collections").Counter(k for x in results for k in x["candidate_kind_counts"]).items())),
  "top_candidates":[{"plant":x["plant_type"],"id":x["id"],"matches":x["candidate_count"],"best":x["asset_candidates"][:3]} for x in results[:12]],
  "report":"unity-plant-asset-correlation-report.json"},ensure_ascii=False,indent=2))
