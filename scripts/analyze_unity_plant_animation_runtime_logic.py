@@ -24,6 +24,32 @@ catalog = load(CATALOG)
 anim = load(ANIM)
 plant_runtime = load(PLANT_RUNTIME)
 controller_links_report = load(CONTROLLER_LINKS)
+# Per-AnimatorOverrideController substitutions; one base graph may be shared
+# by multiple prefabs with different effective animation clips.
+override_clips_by_controller_key = {}
+for controller_row in controller_links_report.get("controllers", []):
+    if controller_row.get("type") != "AnimatorOverrideController":
+        continue
+    controller_key = controller_row.get("key")
+    if not isinstance(controller_key, list) or len(controller_key) != 2:
+        continue
+    substitutions = {}
+    for link in controller_row.get("resolved_clip_links", []):
+        original = link.get("m_OriginalClip", {})
+        override = link.get("m_OverrideClip", {})
+        original_target = original.get("target")
+        override_target = override.get("target")
+        if (isinstance(original_target, list) and len(original_target) == 2
+                and isinstance(override_target, list) and len(override_target) == 2):
+            substitutions[json.dumps(original_target, sort_keys=True)] = {
+                "base_clip_key": original_target,
+                "base_clip_name": original.get("clip_name"),
+                "override_clip_key": override_target,
+                "override_clip_name": override.get("clip_name"),
+                "resolution": override.get("resolution")
+            }
+    override_clips_by_controller_key[json.dumps(controller_key, sort_keys=True)] = substitutions
+
 runtime_animators = plant_runtime.get("animators", [])
 runtime_types = catalog.get("runtime_types", [])
 controllers = anim.get("controllers", [])
@@ -156,6 +182,7 @@ for animator in runtime_animators:
 # Names alone are ambiguous: multiple controller assets can share a name.
 controller_key_by_animator_key = {}
 controller_resolution_debug_by_animator_key = {}
+override_clips_by_animator_key = {}
 for linked_animator in controller_links_report.get("animators", []):
     animator_key = linked_animator.get("key")
     # AnimatorOverrideController is a wrapper around a base AnimatorController.
@@ -166,6 +193,12 @@ for linked_animator in controller_links_report.get("animators", []):
         controller_target = linked_animator.get("controller_target")
     if animator_key:
         animator_key_json = json.dumps(animator_key, sort_keys=True)
+        serialized_controller_target = linked_animator.get("controller_target")
+        if isinstance(serialized_controller_target, list) and len(serialized_controller_target) == 2:
+            override_map = override_clips_by_controller_key.get(
+                json.dumps(serialized_controller_target, sort_keys=True), {})
+            if override_map:
+                override_clips_by_animator_key[animator_key_json] = override_map
         controller_resolution_debug_by_animator_key[animator_key_json] = {
             "serialized_controller_target": linked_animator.get("controller_target"),
             "serialized_controller_name": linked_animator.get("controller_name"),
@@ -218,9 +251,30 @@ for item in unique_animators:
                     "state_machine_index": machine.get("index"),
                     "transition": transition
                 })
+        # Apply this Animator's overrides to the copied base-controller graph.
+        # Keep both identities auditable. Sprite-binding counts belong to the
+        # base clip, so clear them when a different override clip takes effect.
+        animator_overrides = override_clips_by_animator_key.get(animator_key, {})
+        applied_overrides = []
+        for state in profile_states:
+            for motion in state["motions"]:
+                substitution = animator_overrides.get(
+                    json.dumps(motion.get("clip_key"), sort_keys=True))
+                if not substitution:
+                    continue
+                motion["base_clip_key"] = substitution["base_clip_key"]
+                motion["base_clip_name"] = substitution["base_clip_name"]
+                motion["clip_key"] = substitution["override_clip_key"]
+                motion["clip_name"] = substitution["override_clip_name"]
+                motion["override_applied"] = True
+                motion["sprite_binding_count"] = None
+                motion["sprite_path_match_count"] = None
+                applied_overrides.append({"state": state.get("state"), **substitution})
         profiles.append({
             "controller_key": profile.get("key"),
             "controller_name": profile.get("name"),
+            "animator_override_clip_count": len(applied_overrides),
+            "animator_override_clips": applied_overrides,
             "parameters": [{
                 "name": parameter.get("name"),
                 "type": parameter.get("m_Type"),
