@@ -57,40 +57,47 @@ def scalar_fields(v):
             out[k] = x
     return out
 
-def describe_serialized(value, depth=0, seen=None):
-    """Bounded structural dump for opaque UnityPy serialized structs/pointers."""
+def describe_serialized(value, depth=0, seen=None, max_depth=16, max_items=64):
+    """Bounded structural dump; expand BlendTree nodes without guessing their meaning."""
     if seen is None: seen = set()
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
-    if depth >= 10:
+    if depth >= max_depth:
         return {"type": type(value).__name__, "truncated": True}
     ident = id(value)
     if ident in seen:
-        return {"type": type(value).__name__, "cycle": True}
+        return {"type": type(value).__name__, "shared_reference": True}
     seen.add(ident)
-    if isinstance(value, (list, tuple)):
-        return {"type": type(value).__name__, "length": len(value),
-                "items": [describe_serialized(x, depth + 1, seen) for x in list(value)[:24]]}
-    fields = attrs(value)
-    result = {"type": type(value).__name__}
-    scalar = {}
-    nested = {}
-    for field, item in fields.items():
-        if field.startswith("_") or field in ("object_reader", "assets_file"):
-            continue
-        if item is None or isinstance(item, (str, int, float, bool)):
-            scalar[field] = item
-        elif isinstance(item, (list, tuple)):
-            nested[field] = describe_serialized(item, depth + 1, seen)
-        elif field in ("data", "m_LeafInfoArray", "m_BlendTreeConstantArray",
-                       "m_BlendTreeConstantIndexArray", "m_BlendEventArrayConstant",
-                       "m_Childs", "m_Motion", "m_Values", "m_ValueArray"):
-            nested[field] = describe_serialized(item, depth + 1, seen)
-        else:
-            nested[field] = {"type": type(item).__name__}
-    if scalar: result["scalars"] = scalar
-    if nested: result["nested"] = nested
-    return result
+    try:
+        if isinstance(value, (list, tuple)):
+            items = list(value)
+            return {"type": type(value).__name__, "length": len(items),
+                    "items": [describe_serialized(x, depth + 1, seen, max_depth, max_items)
+                              for x in items[:max_items]],
+                    "truncated": len(items) > max_items}
+        fields = attrs(value)
+        result = {"type": type(value).__name__}
+        scalar = {}
+        nested = {}
+        for field, item in fields.items():
+            if field.startswith("_") or field in ("object_reader", "assets_file"):
+                continue
+            if item is None or isinstance(item, (str, int, float, bool)):
+                scalar[field] = item
+            elif isinstance(item, (list, tuple)):
+                nested[field] = describe_serialized(item, depth + 1, seen, max_depth, max_items)
+            elif field in ("data", "m_LeafInfoArray", "m_BlendTreeConstantArray",
+                           "m_BlendTreeConstantIndexArray", "m_BlendEventArrayConstant",
+                           "m_NodeArray", "m_Childs", "m_Motion", "m_Values",
+                           "m_ValueArray", "m_ChildIndices", "m_BlendEventIDArray"):
+                nested[field] = describe_serialized(item, depth + 1, seen, max_depth, max_items)
+            else:
+                nested[field] = {"type": type(item).__name__}
+        if scalar: result["scalars"] = scalar
+        if nested: result["nested"] = nested
+        return result
+    finally:
+        seen.discard(ident)
 
 def typ(o):
     return str(get(get(o, "type"), "name", get(o, "type", "unknown")))
