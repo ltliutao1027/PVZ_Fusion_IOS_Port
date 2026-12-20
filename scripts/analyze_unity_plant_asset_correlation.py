@@ -84,13 +84,36 @@ for item in catalog["plant_type_enum"]["values"]:
    # explicit Chinese alias matches are more discriminative than enum fragments
    if any(any("\u4e00" <= ch <= "\u9fff" for ch in t) for t in hits): score+=100
    candidates.append({**a,"score":score,"matched_terms":hits})
+ # Label candidate evidence by path context, and raise dedicated plant preview entries above incidental name hits.
+ for candidate in candidates:
+  path_norm=norm(candidate["path"])
+  name_norm=norm(candidate["name"])
+  enum_norm=norm(name)
+  if "/gameentity/plant/_previews/" in candidate["path"].lower() and name_norm == enum_norm:
+   candidate["evidence_class"]="exact_plant_preview"
+   candidate["score"]+=1000
+  elif "/gameentity/plant/" in candidate["path"].lower() and name_norm == enum_norm:
+   candidate["evidence_class"]="exact_plant_asset"
+   candidate["score"]+=300
+  elif name_norm == enum_norm:
+   candidate["evidence_class"]="exact_name"
+   candidate["score"]+=100
+  elif "/gameentity/plant/" in candidate["path"].lower():
+   candidate["evidence_class"]="plant_directory_match"
+   candidate["score"]+=30
+  else:
+   candidate["evidence_class"]="incidental_match"
+  # Penalize common unrelated asset locations (sound, bullets, UI and generic textures).
+  if any(part in candidate["path"].lower() for part in ("/audio/","/bullet/","/ui/","/effects/")):
+   candidate["score"]-=150
  candidates.sort(key=lambda x:(-x["score"],x["kind"],x["path"]))
  kind_counts=dict(sorted(__import__("collections").Counter(x["kind"] for x in candidates).items()))
- # Separate likely visual/runtime assets from sprite fragments and indirect links for easier review.
  visual_kinds={"glb_model","GameObject","Mesh","AnimationClip","AnimatorController","exported_named_object"}
- preferred=[x for x in candidates if x["kind"] in visual_kinds]
+ preferred=[x for x in candidates if x["kind"] in visual_kinds and x["evidence_class"]!="incidental_match"]
+ preview=[x for x in candidates if x["evidence_class"]=="exact_plant_preview"]
  results.append({"plant_type":name,"id":item["value"],"aliases":aliases.get(name,[]),
                  "candidate_count":len(candidates),"candidate_kind_counts":kind_counts,
+                 "exact_preview_count":len(preview),"exact_preview_candidates":preview[:10],
                  "preferred_candidate_count":len(preferred),
                  "preferred_asset_candidates":preferred[:20],
                  "asset_candidates":candidates[:30]})
@@ -102,7 +125,7 @@ report={"source_enum_type_def_index":catalog["plant_type_enum"]["type_def_index"
 Path("unity-plant-asset-correlation-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"plant_count":len(results),"asset_index_count":len(unique),
  "matched_plants":sum(bool(x["asset_candidates"]) for x in results),
- "plants_with_preferred_candidates":sum(bool(x["preferred_asset_candidates"]) for x in results),
+ "plants_with_preferred_candidates":sum(bool(x["preferred_asset_candidates"]) for x in results),\n "plants_with_exact_previews":sum(bool(x["exact_preview_candidates"]) for x in results),\n "exact_preview_total":sum(x["exact_preview_count"] for x in results),
  "aggregate_candidate_kinds":dict(sorted(__import__("collections").Counter(k for x in results for k in x["candidate_kind_counts"]).items())),
  "top_candidates":[{"plant":x["plant_type"],"id":x["id"],"matches":x["candidate_count"],"best":x["asset_candidates"][:3]} for x in results[:12]],
  "report":"unity-plant-asset-correlation-report.json"},ensure_ascii=False,indent=2))
