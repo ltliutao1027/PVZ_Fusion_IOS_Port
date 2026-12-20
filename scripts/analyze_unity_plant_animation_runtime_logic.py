@@ -63,6 +63,22 @@ def pptr_clip_evidence(clip_key):
         "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in clip.get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
         "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in mappings),
         "unresolved_sprite_mapping_count": sum(not bool(row.get("resolved_sprite_name")) for row in mappings),
+        "sprite_mapping_status": (
+            "no_mapping_records" if not mappings
+            else "all_resolved" if all(bool(row.get("resolved_sprite_name")) for row in mappings)
+            else "all_unresolved" if not any(bool(row.get("resolved_sprite_name")) for row in mappings)
+            else "partially_unresolved"
+        ),
+        "animation_binding_count": sum(
+            any(binding.get("mapping_index") == row.get("mapping_index")
+                for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), []))
+            for row in mappings
+        ),
+        "unmatched_animation_binding_count": sum(
+            not any(binding.get("mapping_index") == row.get("mapping_index")
+                    for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), []))
+            for row in mappings
+        ),
         "resolved_sprite_names": sorted({row.get("resolved_sprite_name") for row in mappings if row.get("resolved_sprite_name")}),
         "sprite_mapping_details": [{
             "mapping_index": row.get("mapping_index"),
@@ -71,6 +87,10 @@ def pptr_clip_evidence(clip_key):
             "resolved_sprite_name": row.get("resolved_sprite_name"),
             "resolution": row.get("resolution"),
             "has_resolved_sprite": bool(row.get("resolved_sprite_name")),
+            "has_animation_binding": any(
+                binding.get("mapping_index") == row.get("mapping_index")
+                for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
+            ),
             "animation_binding": next(({
                 "generic_binding_index": binding.get("generic_binding_index"),
                 "path_hash": binding.get("path_hash"),
@@ -472,6 +492,21 @@ override_sprite_evidence_summary = {
     ),
     "total_override_resolved_sprite_mapping_count": sum(
         (row.get("override_clip_pptr_curve_evidence") or {}).get("resolved_sprite_mapping_count", 0)
+        for row in override_evidence_rows
+    ),
+    "override_sprite_mapping_status_counts": {
+        status: sum(
+            (row.get("override_clip_pptr_curve_evidence") or {}).get("sprite_mapping_status") == status
+            for row in override_evidence_rows
+        )
+        for status in ("no_mapping_records", "all_resolved", "partially_unresolved", "all_unresolved")
+    },
+    "total_override_mappings_with_animation_binding": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("animation_binding_count", 0)
+        for row in override_evidence_rows
+    ),
+    "total_override_mappings_without_animation_binding": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("unmatched_animation_binding_count", 0)
         for row in override_evidence_rows
     ),
     "total_override_sprite_path_match_count": sum(
