@@ -7,6 +7,7 @@ import UnityPy
 
 INPUT = Path("work/unity-input/data.unity3d")
 PLANT_REPORT = Path("unity-plant-animation-runtime-report.json")
+CONTROLLER_LINKS_REPORT = Path("unity-animation-controller-links-report.json")
 OUT = Path("unity-plant-animation-state-graph-report.json")
 
 def get(v, n, default=None):
@@ -110,6 +111,18 @@ def name(v):
 
 plant = json.loads(PLANT_REPORT.read_text(encoding="utf-8"))
 plant_names = {a.get("controller_name") for a in plant.get("animators", []) if a.get("controller_name")}
+# Controller-link analysis can infer an AnimatorOverrideController base controller
+# from exact original-clip-set evidence even when UnityPy cannot expose m_Controller.
+# Include those base names so their serialized state graphs are decoded as well.
+if CONTROLLER_LINKS_REPORT.is_file():
+    controller_links = json.loads(CONTROLLER_LINKS_REPORT.read_text(encoding="utf-8"))
+    plant_names.update(
+        row.get("base_controller_name")
+        for row in controller_links.get("controllers", [])
+        if row.get("type") == "AnimatorOverrideController"
+        and row.get("base_controller_resolution") in ("same-file", "exact-original-clip-set-match")
+        and row.get("base_controller_name")
+    )
 plant_types = {t for a in plant.get("animators", []) for t in a.get("matched_plant_types", [])}
 env = UnityPy.load(str(INPUT))
 objects = list(env.objects)
