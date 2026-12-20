@@ -17,8 +17,28 @@ def get(v, n, default=None):
 
 def attrs(v):
     if isinstance(v, dict): return v
-    try: return vars(v)
-    except Exception: return {}
+    # UnityPy generated typetree structs may expose serialized fields through
+    # descriptors/slots rather than __dict__. Merge vars() with safe dir/getattr
+    # inspection so scalar_fields can see the actual m_* values.
+    result = {}
+    try:
+        result.update(vars(v))
+    except Exception:
+        pass
+    try:
+        names = dir(v)
+    except Exception:
+        names = ()
+    for field in names:
+        if field.startswith("_") or field in result:
+            continue
+        try:
+            value = getattr(v, field)
+        except Exception:
+            continue
+        if not callable(value):
+            result[field] = value
+    return result
 
 def seq(v):
     if v is None: return []
