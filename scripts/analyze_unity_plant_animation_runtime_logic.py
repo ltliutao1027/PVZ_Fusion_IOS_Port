@@ -62,6 +62,7 @@ def pptr_clip_evidence(clip_key):
         "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in clip.get("streamed_pptr_curves", [])),
         "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in clip.get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
         "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in mappings),
+        "unresolved_sprite_mapping_count": sum(not bool(row.get("resolved_sprite_name")) for row in mappings),
         "resolved_sprite_names": sorted({row.get("resolved_sprite_name") for row in mappings if row.get("resolved_sprite_name")}),
         "sprite_mapping_details": [{
             "mapping_index": row.get("mapping_index"),
@@ -69,6 +70,7 @@ def pptr_clip_evidence(clip_key):
             "resolved_object_key": row.get("resolved_object_key"),
             "resolved_sprite_name": row.get("resolved_sprite_name"),
             "resolution": row.get("resolution"),
+            "has_resolved_sprite": bool(row.get("resolved_sprite_name")),
             "animation_binding": next(({
                 "generic_binding_index": binding.get("generic_binding_index"),
                 "path_hash": binding.get("path_hash"),
@@ -78,7 +80,7 @@ def pptr_clip_evidence(clip_key):
                 "animator_game_object_name": binding.get("animator_game_object_name")
             } for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
               if binding.get("mapping_index") == row.get("mapping_index")), None)
-        } for row in mappings if row.get("resolved_sprite_name")],
+        } for row in mappings],
         "pptr_generic_binding_indices": [row.get("generic_binding_index") for row in bindings]
     }
 
