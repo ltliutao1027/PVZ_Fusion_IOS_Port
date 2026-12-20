@@ -72,6 +72,24 @@ def pptr_clip_evidence(clip_key):
         sprite_mapping_status = "all_unresolved"
     hierarchy_candidates = clip.get("hierarchy_candidates", [])
     serialized_bindings = animation_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
+    # A PPtr path hash that does not match a Transform binding in its own clip
+    # may still occur in another serialized clip. Keep this cross-clip evidence
+    # separate so it cannot be mistaken for a valid same-clip hierarchy match.
+    global_non_pptr_bindings_by_hash = {}
+    for candidate_clip in animation_hierarchy_report.get("clips", []):
+        candidate_clip_key = [candidate_clip.get("assets_file"), candidate_clip.get("path_id")]
+        for candidate_binding in candidate_clip.get("bindings", []):
+            candidate_hash = candidate_binding.get("path_hash")
+            if candidate_hash is None or candidate_binding.get("is_pptr_curve"):
+                continue
+            global_non_pptr_bindings_by_hash.setdefault(candidate_hash, []).append({
+                "clip_key": candidate_clip_key,
+                "clip_name": candidate_clip.get("name"),
+                "binding_index": candidate_binding.get("binding_index"),
+                "attribute": candidate_binding.get("attribute"),
+                "type_id": candidate_binding.get("type_id"),
+                "class_id": candidate_binding.get("class_id")
+            })
     pptr_binding_path_checks = []
     for binding in bindings:
         path_hash = binding.get("path_hash")
@@ -96,6 +114,9 @@ def pptr_clip_evidence(clip_key):
                 if not row.get("is_pptr_curve") and row.get("path_hash") is not None
             }),
             "has_same_clip_transform_binding": bool(same_hash_rows),
+            "global_non_pptr_binding_match_count": len(global_non_pptr_bindings_by_hash.get(path_hash, [])),
+            "global_non_pptr_binding_matches": global_non_pptr_bindings_by_hash.get(path_hash, [])[:50],
+            "global_non_pptr_binding_matches_truncated": len(global_non_pptr_bindings_by_hash.get(path_hash, [])) > 50,
             "path_hash_match_status": "matched_same_clip_binding" if same_hash_rows else "no_same_clip_binding_hash"
         })
     return {
