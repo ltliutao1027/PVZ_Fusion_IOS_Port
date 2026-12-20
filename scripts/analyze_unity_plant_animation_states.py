@@ -103,7 +103,11 @@ def decode_transition(value, names):
     conditions = []
     for c0 in seq(get(t, "m_ConditionConstantArray")):
         c = data(c0)
-        conditions.append(scalar_fields(c))
+        condition = scalar_fields(c)
+        event_id = condition.get("m_EventID")
+        if isinstance(event_id, int):
+            condition["m_EventID_name"] = names.get(event_id & 0xffffffff)
+        conditions.append(condition)
     if conditions: row["conditions"] = conditions
     return row
 
@@ -166,21 +170,64 @@ for o in objects:
             selector = data(selector0)
             selectors.append({**scalar_fields(selector),
                 "transitions": [decode_transition(t, names) for t in seq(get(selector, "m_TransitionConstantArray"))]})
-        state_machines.append({"index": mi, **md, "states": states,
-                               "any_state_transitions": any_transitions,
-                               "selector_states": selectors})
+        # DestinationState is an index into this machine's StateConstantArray.
+        # Resolve only valid indexes and preserve the original numeric value.
+        def resolve_destinations(transitions):
+            for transition in transitions:
+                destination = transition.get("m_DestinationState")
+                if isinstance(destination, int):
+                    transition["destination_state_index"] = destination
+                    if 0 <= destination < len(states):
+                        target = states[destination]
+                        transition["destination_state_name"] = target.get("m_FullPathID_name") or target.get("m_NameID_name")
+                    else:
+                        transition["destination_state_name"] = None
+        for state in states:
+            resolve_destinations(state["transitions"])
+        resolve_destinations(any_transitions)
+        for selector in selectors:
+            resolve_destinations(selector["transitions"])
+            selector["full_path_name"] = names.get(int(selector.get("m_FullPathID", 0)) & 0xffffffff)
+        default_index = md.get("m_DefaultState")
+        default_name = (states[default_index].get("m_FullPathID_name") or states[default_index].get("m_NameID_name")
+                        if isinstance(default_index, int) and 0 <= default_index < len(states) else None)
+        state_machines.append({"index": mi, **md, "default_state_index": default_index,
+                               "default_state_name": default_name, "states": states,
+                               "any_state_transitions": any_transitions, "selector_states": selectors})
         global_counts["state_machines"] += 1
         global_counts["states"] += len(states)
         global_counts["transitions"] += sum(s["transition_count"] for s in states) + len(any_transitions) + sum(len(x["transitions"]) for x in selectors)
         global_counts["blend_tree_constants"] += sum(s["blend_tree_constant_count"] for s in states)
     clip_names = []
     for p in seq(get(c, "m_AnimationClips")):
-        # Clip PPtr resolution is handled by the existing controller-link report;
-        # keep the serialized pointer fields here for correlation.
-        pd = attrs(p)
-        clip_names.append({"file_id": pd.get("m_FileID"), "path_id": pd.get("m_PathID")})
+        # Resolve controller-level clip pointers within the same serialized file.
+        pd = scalar_fields(p)
+        path_id = pd.get("m_PathID")
+        file_id = pd.get("m_FileID")
+        clip_row = {"file_id": file_id, "path_id": path_id}
+        if isinstance(path_id, int) and file_id in (None, 0):
+            target = by_key.get((key(o)[0], path_id))
+            if target is not None and typ(target) == "AnimationClip":
+                clip = read(target)
+                clip_row["clip_name"] = name(clip)
+                clip_row["clip_key"] = list(key(target))
+        clip_names.append(clip_row)
+    # Controller parameter metadata is stored in ControllerConstant.m_Values.
+    parameter_rows = []
+    values_ptr = get(get(cc, "m_Values"), "data")
+    for value0 in seq(get(values_ptr, "m_ValueArray")):
+        value = scalar_fields(data(value0))
+        parameter_id = value.get("m_ID")
+        if isinstance(parameter_id, int):
+            value["name"] = names.get(parameter_id & 0xffffffff)
+        parameter_rows.append(value)
+    for layer in layers:
+        binding = layer.get("m_Binding")
+        if isinstance(binding, int):
+            layer["name"] = names.get(binding & 0xffffffff)
     controllers.append({"key": list(key(o)), "name": name(c), "layers": layers,
                         "state_machines": state_machines, "name_hash_entries": len(names),
+                        "parameters": parameter_rows, "controller_clip_inventory": clip_names,
                         "animation_clip_pointers": clip_names})
 
 report = {"environment_object_count": len(objects), "plant_type_count": len(plant_types),
