@@ -76,6 +76,15 @@ for controller_row in controller_links_report.get("controllers", []):
             substitutions[json.dumps(original_target, sort_keys=True)] = {
                 "base_clip_key": original_target,
                 "base_clip_name": original.get("clip_name"),
+                "base_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(original_target, sort_keys=True)),
+                "base_clip_pptr_curve_evidence": {
+                    "pptr_generic_binding_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_generic_bindings", [])),
+                    "pptr_curve_mapping_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_curve_mapping", [])),
+                    "streamed_pptr_curve_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
+                    "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
+                    "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
+                    "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_curve_mapping", []))
+                },
                 "override_clip_key": override_target,
                 "override_clip_name": override.get("clip_name"),
                 "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
