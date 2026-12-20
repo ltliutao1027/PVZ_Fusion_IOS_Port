@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Correlate serialized plant Animator parameters with IL2CPP plant method signatures.
+"""Correlate serialized plant Animator parameters with IL2CPP plant declarations.
 
-This is a structural/signature correlation only; method bodies are not available
-from the Il2CppDumper declaration output and no runtime call is inferred.
+The catalog contains a PlantType enum rather than one concrete IL2CPP class per
+plant. Match controller names to enum members and attach the shared Plant base
+class declarations. This remains structural/signature evidence only.
 """
 from pathlib import Path
 import json
@@ -30,40 +31,58 @@ def relevant_methods(t):
         if pattern.search(m.get("signature", ""))
     ]
 
+def relevant_fields(t):
+    return [
+        f for f in t.get("fields", [])
+        if pattern.search(f.get("name", "") + " " + f.get("type", ""))
+    ]
+
 base = next((t for t in runtime_types if t.get("name") == "Plant"), None)
 base_methods = relevant_methods(base) if base else []
+base_fields = relevant_fields(base) if base else []
+plant_enum = catalog.get("plant_type_enum") or {}
+enum_values = plant_enum.get("values", [])
+enum_by_name = {v.get("name", "").casefold(): v for v in enum_values}
 rows = []
 for controller in controllers:
     name = controller.get("name", "")
     candidates = [
         t for t in runtime_types
-        if t.get("name", "").lower() == name.lower()
+        if t.get("name", "").casefold() == name.casefold()
     ]
+    enum_match = enum_by_name.get(name.casefold())
     rows.append({
         "animator_controller": name,
         "controller_key": controller.get("key"),
         "parameters": controller.get("parameters", []),
+        "matching_plant_type_enum": ({
+            "name": enum_match.get("name"),
+            "value": enum_match.get("value"),
+            "line": enum_match.get("line"),
+            "type_def_index": plant_enum.get("type_def_index")
+        } if enum_match else None),
         "matching_runtime_types": [{
             "name": t.get("name"),
             "type_def_index": t.get("type_def_index"),
             "declaration": t.get("declaration"),
-            "relevant_fields": [
-                f for f in t.get("fields", [])
-                if pattern.search(f.get("name", "") + " " + f.get("type", ""))
-            ],
+            "relevant_fields": relevant_fields(t),
             "relevant_method_signatures": relevant_methods(t)
         } for t in candidates],
+        "base_plant_relevant_fields": base_fields,
         "base_plant_method_signatures": base_methods
     })
 
 report = {
     "controller_count": len(rows),
+    "controllers_matching_plant_type_enum": sum(bool(r["matching_plant_type_enum"]) for r in rows),
     "controllers_with_matching_runtime_type": sum(bool(r["matching_runtime_types"]) for r in rows),
+    "plant_type_enum_def_index": plant_enum.get("type_def_index"),
     "base_plant_type_def_index": base.get("type_def_index") if base else None,
     "controllers": rows,
     "limitations": [
-        "IL2CPP catalog entries contain declarations and signatures, not method bodies.",
-        "Matching a controller name to a runtime type is a name-based candidate correlation, not proof of assignment.",
+        "PlantType enum matching links a controller name to a gameplay enum label; it does not prove that the controller is assigned to that plant at runtime.",
+        "The IL2CPP catalog exposes a shared Plant base class and selected runtime types, not a distinct concrete class for every PlantType enum member.",
+        "IL2CPP declarations and signatures do not include method bodies or runtime call traces.",
         "Base Plant method signatures provide architectural clues only; they do not prove which methods set Animator parameters.",
         "Runtime calls such as Animator.SetTrigger/SetBool require method-body or call-site evidence not present in these reports."
     ]
@@ -71,6 +90,9 @@ report = {
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps({
     "controller_count": report["controller_count"],
+    "controllers_matching_plant_type_enum": report["controllers_matching_plant_type_enum"],
     "controllers_with_matching_runtime_type": report["controllers_with_matching_runtime_type"],
+    "plant_type_enum_member_count": len(enum_values),
+    "base_plant_relevant_field_count": len(base_fields),
     "base_plant_method_signature_count": len(base_methods)
 }, ensure_ascii=False, indent=2))
