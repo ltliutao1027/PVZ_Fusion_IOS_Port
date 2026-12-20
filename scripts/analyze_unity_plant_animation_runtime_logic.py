@@ -12,7 +12,7 @@ import re
 CATALOG = Path("il2cpp-plant-runtime-catalog-report.json")
 ANIM = Path("unity-plant-animation-state-sprite-report.json")
 PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
-CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
+CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")\nSPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -23,7 +23,7 @@ def load(path):
 catalog = load(CATALOG)
 anim = load(ANIM)
 plant_runtime = load(PLANT_RUNTIME)
-controller_links_report = load(CONTROLLER_LINKS)
+controller_links_report = load(CONTROLLER_LINKS)\nsprite_binding_report = load(SPRITE_BINDINGS)\nsprite_bindings_by_clip_key = {}\nfor binding in sprite_binding_report.get("rows", []):\n    clip_key = binding.get("clip_key")\n    if isinstance(clip_key, list) and len(clip_key) == 2:\n        sprite_bindings_by_clip_key.setdefault(json.dumps(clip_key, sort_keys=True), []).append(binding)
 # Per-AnimatorOverrideController substitutions; one base graph may be shared
 # by multiple prefabs with different effective animation clips.
 override_clips_by_controller_key = {}
