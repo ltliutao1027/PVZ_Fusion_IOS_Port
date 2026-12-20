@@ -32,7 +32,17 @@ for report in atlas.get("atlas_reports", []):
         "packed_sprite_count": report.get("packed_sprite_count", 0),
     }
     if atlas_object_key:
-        atlas_by_object_ref.setdefault(atlas_object_key, []).append(atlas_summary)
+        # AssetRipper may export one serialized SpriteAtlas under several paths.
+        # Merge those export aliases so a single Unity object is never counted repeatedly.
+        group = atlas_by_object_ref.setdefault(atlas_object_key, {
+            "atlas_name": report.get("name"),
+            "atlas_object_ref": atlas_object,
+            "atlas_files": [],
+            "sprite_name_count": report.get("sprite_name_count", 0),
+            "packed_sprite_count": report.get("packed_sprite_count", 0),
+        })
+        if report.get("file") not in group["atlas_files"]:
+            group["atlas_files"].append(report.get("file"))
     for entry in report.get("sprite_entries", []):
         packed = entry.get("packed_sprite_entry") or {}
         key = ref_key(packed.get("m_Collection"), packed.get("m_PathID"))
@@ -85,7 +95,8 @@ for plant in objects.get("plants", []):
             atlas_key = ref_key(atlas_ref.get("assets_file") or obj.get("assets_file"), atlas_ref.get("path_id"))
             if not atlas_key:
                 continue
-            for match in atlas_by_object_ref.get(atlas_key, []):
+            match = atlas_by_object_ref.get(atlas_key)
+            if match:
                 atlas_object_links.append({
                     "sprite_object_name": obj.get("sprite_name"),
                     "sprite_path_id": obj.get("path_id"),
@@ -95,10 +106,17 @@ for plant in objects.get("plants", []):
                     "link_basis": "exact Sprite.m_SpriteAtlas PPtr collection + PathID",
                     "confidence": "medium",
                 })
-                totals["sprite_atlas_pointer_links"] += 1
 
     # Name fallback is only retained when neither exact packed identity nor an atlas-object
     # PPtr can establish a relationship for this Sprite object.
+    # One Sprite may reference several Atlas objects; count unique Sprite→Atlas pairs.
+    unique_atlas_links = {}
+    for link in atlas_object_links:
+        key = (str(link.get("sprite_assets_file")), str(link.get("sprite_path_id")),
+               str((link.get("sprite_atlas_ref") or {}).get("path_id")))
+        unique_atlas_links[key] = link
+    atlas_object_links = list(unique_atlas_links.values())
+    totals["sprite_atlas_pointer_links"] += len(atlas_object_links)
     linked_path_ids = {str(x.get("sprite_path_id")) for x in entry_links}
     atlas_linked_path_ids = {str(x.get("sprite_path_id")) for x in atlas_object_links}
     for obj in unmatched:
@@ -144,6 +162,8 @@ report = {
     "plants_with_sprite_atlas_pointer_links": sum(bool(p["sprite_atlas_object_links"]) for p in plants),
     "total_atlas_entry_links": sum(p["atlas_entry_link_count"] for p in plants),
     "total_sprite_atlas_pointer_links": sum(p["sprite_atlas_pointer_link_count"] for p in plants),
+    "unique_sprite_atlas_objects_referenced": len(atlas_by_object_ref),
+    "sprite_atlas_objects": list(atlas_by_object_ref.values()),
     "link_method_counts": totals,
     "plants": plants,
     "limitations": [
