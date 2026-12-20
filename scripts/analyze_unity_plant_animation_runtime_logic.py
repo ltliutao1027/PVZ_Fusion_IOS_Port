@@ -15,6 +15,7 @@ PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
 CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 RAW_ANIM = Path("unity-raw-animation-index-report.json")
+PPTR_CURVES = Path("unity-animation-pptr-curve-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -28,6 +29,12 @@ plant_runtime = load(PLANT_RUNTIME)
 controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
 raw_animation_report = load(RAW_ANIM)
+pptr_curve_report = load(PPTR_CURVES)
+pptr_curves_by_clip_key = {
+    json.dumps(clip.get("clip_key"), sort_keys=True): clip
+    for clip in pptr_curve_report.get("clips", [])
+    if isinstance(clip.get("clip_key"), list) and len(clip.get("clip_key")) == 2
+}
 raw_animation_by_clip_key = {}
 for clip in raw_animation_report.get("animation_objects", []):
     if clip.get("type") != "AnimationClip":
@@ -72,6 +79,14 @@ for controller_row in controller_links_report.get("controllers", []):
                 "override_clip_key": override_target,
                 "override_clip_name": override.get("clip_name"),
                 "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
+                "override_clip_pptr_curve_evidence": {
+                    "pptr_generic_binding_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_generic_bindings", [])),
+                    "pptr_curve_mapping_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_curve_mapping", [])),
+                    "streamed_pptr_curve_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
+                    "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
+                    "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
+                    "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_curve_mapping", []))
+                },
                 "resolution": override.get("resolution"),
                 "override_sprite_binding_count": len(sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
                 "override_sprite_path_match_count": sum(bool(row.get("candidate_relative_paths")) for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
