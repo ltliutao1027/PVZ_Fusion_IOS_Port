@@ -51,6 +51,28 @@ for clip in raw_animation_report.get("animation_objects", []):
         "compressed_rotation_curve_count": (fields.get("m_CompressedRotationCurves") or {}).get("length"),
         "muscle_clip_size": fields.get("m_MuscleClipSize")
     }
+def pptr_clip_evidence(clip_key):
+    clip = pptr_curves_by_clip_key.get(json.dumps(clip_key, sort_keys=True), {})
+    mappings = clip.get("pptr_curve_mapping", [])
+    bindings = clip.get("pptr_generic_bindings", [])
+    return {
+        "pptr_generic_binding_count": len(bindings),
+        "pptr_curve_mapping_count": len(mappings),
+        "streamed_pptr_curve_count": len(clip.get("streamed_pptr_curves", [])),
+        "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in clip.get("streamed_pptr_curves", [])),
+        "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in clip.get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
+        "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in mappings),
+        "resolved_sprite_names": sorted({row.get("resolved_sprite_name") for row in mappings if row.get("resolved_sprite_name")}),
+        "sprite_mapping_details": [{
+            "mapping_index": row.get("mapping_index"),
+            "pointer": row.get("pointer"),
+            "resolved_object_key": row.get("resolved_object_key"),
+            "resolved_sprite_name": row.get("resolved_sprite_name"),
+            "resolution": row.get("resolution")
+        } for row in mappings if row.get("resolved_sprite_name")],
+        "pptr_generic_binding_indices": [row.get("generic_binding_index") for row in bindings]
+    }
+
 sprite_bindings_by_clip_key = {}
 for binding in sprite_binding_report.get("rows", []):
     clip_key = binding.get("clip_key")
@@ -77,25 +99,11 @@ for controller_row in controller_links_report.get("controllers", []):
                 "base_clip_key": original_target,
                 "base_clip_name": original.get("clip_name"),
                 "base_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(original_target, sort_keys=True)),
-                "base_clip_pptr_curve_evidence": {
-                    "pptr_generic_binding_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_generic_bindings", [])),
-                    "pptr_curve_mapping_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_curve_mapping", [])),
-                    "streamed_pptr_curve_count": len(pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
-                    "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
-                    "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
-                    "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in pptr_curves_by_clip_key.get(json.dumps(original_target, sort_keys=True), {}).get("pptr_curve_mapping", []))
-                },
+                "base_clip_pptr_curve_evidence": pptr_clip_evidence(original_target),
                 "override_clip_key": override_target,
                 "override_clip_name": override.get("clip_name"),
                 "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
-                "override_clip_pptr_curve_evidence": {
-                    "pptr_generic_binding_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_generic_bindings", [])),
-                    "pptr_curve_mapping_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_curve_mapping", [])),
-                    "streamed_pptr_curve_count": len(pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
-                    "streamed_pptr_keyframe_count": sum(curve.get("keyframe_count", 0) for curve in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", [])),
-                    "streamed_pptr_sprite_names": sorted({key.get("sprite_name") for curve in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("streamed_pptr_curves", []) for key in curve.get("keyframes", []) if key.get("sprite_name")}),
-                    "resolved_sprite_mapping_count": sum(bool(row.get("resolved_sprite_name")) for row in pptr_curves_by_clip_key.get(json.dumps(override_target, sort_keys=True), {}).get("pptr_curve_mapping", []))
-                },
+                "override_clip_pptr_curve_evidence": pptr_clip_evidence(override_target),
                 "resolution": override.get("resolution"),
                 "override_sprite_binding_count": len(sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
                 "override_sprite_path_match_count": sum(bool(row.get("candidate_relative_paths")) for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
