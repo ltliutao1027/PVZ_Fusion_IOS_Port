@@ -6,6 +6,15 @@ import json, struct
 
 ROOT=Path("work/primary-export")
 OUT=Path("unity-sprite-atlas-map-report.json")
+RAW_INDEX=Path("unity-raw-object-index-report.json")
+raw_index=json.loads(RAW_INDEX.read_text(encoding="utf-8")) if RAW_INDEX.exists() else {"target_objects": []}
+atlas_object_by_name={}
+for obj in raw_index.get("target_objects", []):
+    if obj.get("type") == "SpriteAtlas":
+        fields=obj.get("top_level_fields", {})
+        name=fields.get("m_Name")
+        if name:
+            atlas_object_by_name[(str(obj.get("assets_file") or "").replace("\\\\","/").lower(), str(name).casefold())] = {"m_Collection": obj.get("assets_file"), "m_PathID": obj.get("path_id")}
 MAX_JSON=32*1024*1024
 
 def rel(p): return str(p.relative_to(ROOT)).replace("\\","/")
@@ -77,7 +86,9 @@ for p,d in atlas:
             "png_candidates":png_candidates[:10],"same_stem_json_candidates":json_candidates[:10],
             "mapping_basis":"parallel array index; serialized key semantics require verification"
         })
-    atlas_reports.append({"file":rel(p),"name":d.get("m_Name"),"sprite_name_count":len(names),
+    atlas_name=d.get("m_Name")
+    atlas_object_ref=atlas_object_by_name.get(("resources.assets", str(atlas_name or "").casefold()))
+    atlas_reports.append({"file":rel(p),"name":atlas_name,"atlas_object_ref":atlas_object_ref,"sprite_name_count":len(names),
       "packed_sprite_count":len(packed),"render_data_count":len(rdm),
       "array_lengths_equal":len(names)==len(packed)==len(rdm),
       "master_atlas_ref":ref(d.get("m_MasterAtlas")),"sprite_entries":rows})
@@ -111,6 +122,7 @@ report={"export_file_count":len(files),"json_file_count":len(jsons),"json_parsed
  "reanim_png_dimension_samples":png_dims,
  "limitations":["Atlas arrays are reported by positional index; serialized key/value semantics must be verified before treating that position as definitive.",
  "m_Collection and m_PathID are preserved as exported; zero or unresolved IDs are not resolved object links.",
+ "Atlas object references are joined by exact SpriteAtlas m_Name plus serialized object type and collection; they enable Sprite.m_SpriteAtlas PPtr correlation.",
  "Same-stem PNG/JSON matches are filename candidates, not proof of runtime references.",
  "TextureRect coordinates are atlas regions, not animation timing data."]}
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
