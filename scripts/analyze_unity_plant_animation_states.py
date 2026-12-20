@@ -57,6 +57,41 @@ def scalar_fields(v):
             out[k] = x
     return out
 
+def describe_serialized(value, depth=0, seen=None):
+    """Bounded structural dump for opaque UnityPy serialized structs/pointers."""
+    if seen is None: seen = set()
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if depth >= 5:
+        return {"type": type(value).__name__, "truncated": True}
+    ident = id(value)
+    if ident in seen:
+        return {"type": type(value).__name__, "cycle": True}
+    seen.add(ident)
+    if isinstance(value, (list, tuple)):
+        return {"type": type(value).__name__, "length": len(value),
+                "items": [describe_serialized(x, depth + 1, seen) for x in list(value)[:24]]}
+    fields = attrs(value)
+    result = {"type": type(value).__name__}
+    scalar = {}
+    nested = {}
+    for field, item in fields.items():
+        if field.startswith("_") or field in ("object_reader", "assets_file"):
+            continue
+        if item is None or isinstance(item, (str, int, float, bool)):
+            scalar[field] = item
+        elif isinstance(item, (list, tuple)):
+            nested[field] = describe_serialized(item, depth + 1, seen)
+        elif field in ("data", "m_LeafInfoArray", "m_BlendTreeConstantArray",
+                       "m_BlendTreeConstantIndexArray", "m_BlendEventArrayConstant",
+                       "m_Childs", "m_Motion", "m_Values", "m_ValueArray"):
+            nested[field] = describe_serialized(item, depth + 1, seen)
+        else:
+            nested[field] = {"type": type(item).__name__}
+    if scalar: result["scalars"] = scalar
+    if nested: result["nested"] = nested
+    return result
+
 def typ(o):
     return str(get(get(o, "type"), "name", get(o, "type", "unknown")))
 
@@ -230,8 +265,31 @@ for o in objects:
                         "parameters": parameter_rows, "controller_clip_inventory": clip_names,
                         "animation_clip_pointers": clip_names})
 
+# Capture a small, bounded sample of the raw UnityPy structures behind state
+# motion data. This is diagnostic evidence, not an inferred clip association.
+serialization_debug_samples = []
+for controller_obj in controllers:
+    if controller_obj["name"] not in ("Peashooter", "BigGatlingPea"):
+        continue
+    source = by_key.get((controller_obj["key"][0], controller_obj["key"][1]))
+    source_data = read(source) if source is not None else None
+    cc_data = get(source_data, "m_Controller")
+    sample = {"controller": controller_obj["name"], "controller_constant": describe_serialized(cc_data)}
+    for machine_index, machine0 in enumerate(seq(get(cc_data, "m_StateMachineArray"))[:2]):
+        machine = data(machine0)
+        state_samples = []
+        for state_index, state0 in enumerate(seq(get(machine, "m_StateConstantArray"))[:4]):
+            state = data(state0)
+            state_samples.append({"state_index": state_index,
+                "state_name_hash": scalar_fields(state).get("m_NameID"),
+                "state_fields": describe_serialized(state)})
+        sample.setdefault("state_machines", []).append({"index": machine_index,
+                                                          "states": state_samples})
+    serialization_debug_samples.append(sample)
+
 report = {"environment_object_count": len(objects), "plant_type_count": len(plant_types),
           "plant_controller_names": sorted(plant_names), "plant_controller_count": len(controllers),
+          "serialization_debug_samples": serialization_debug_samples,
           "embedded_graph_counts": dict(global_counts), "controllers": controllers,
           "read_errors": dict(errors),
           "method": "AnimatorController.m_Controller -> m_LayerArray/m_StateMachineArray -> StateConstant and TransitionConstant arrays",
