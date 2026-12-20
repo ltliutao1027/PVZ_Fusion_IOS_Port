@@ -265,12 +265,6 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_animation_controller_links.py
           python3 scripts/analyze_unity_animation_controller_links.py
 
-      - name: Match animation bindings against Animator-relative Transform paths
-        if: success()
-        run: |
-          python3 -m py_compile scripts/analyze_unity_animation_relative_paths.py
-          python3 scripts/analyze_unity_animation_relative_paths.py
-
       - name: Inspect serialized scripts and runtime Animator assignment candidates
         if: success()
         run: |
@@ -288,6 +282,12 @@ jobs:
         run: |
           python3 -m py_compile scripts/analyze_unity_plant_animation_states.py
           python3 scripts/analyze_unity_plant_animation_states.py
+
+      - name: Match animation bindings against Animator-relative Transform paths
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_relative_paths.py
+          python3 scripts/analyze_unity_animation_relative_paths.py
 
       - name: Re-download APK for IL2CPP metadata
         if: success()
