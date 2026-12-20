@@ -458,6 +458,7 @@ jobs:
             unity-animation-pptr-curve-report.json
             unity-animation-sprite-binding-report.json
             unity-plant-animation-state-sprite-report.json
+            unity-plant-animation-runtime-logic-report.json
             unity-runtime-summary.txt
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
