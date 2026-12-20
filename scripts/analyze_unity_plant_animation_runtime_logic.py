@@ -84,7 +84,19 @@ def pptr_clip_evidence(clip_key):
             "path_hash": path_hash,
             "matching_non_pptr_binding_count": len(same_hash_rows),
             "matching_non_pptr_binding_indices": [row.get("binding_index") for row in same_hash_rows],
-            "has_same_clip_transform_binding": bool(same_hash_rows)
+            "matching_non_pptr_bindings": [{
+                "binding_index": row.get("binding_index"),
+                "path_hash": row.get("path_hash"),
+                "attribute": row.get("attribute"),
+                "type_id": row.get("type_id"),
+                "class_id": row.get("class_id")
+            } for row in same_hash_rows],
+            "same_clip_non_pptr_path_hashes": sorted({
+                row.get("path_hash") for row in serialized_bindings
+                if not row.get("is_pptr_curve") and row.get("path_hash") is not None
+            }),
+            "has_same_clip_transform_binding": bool(same_hash_rows),
+            "path_hash_match_status": "matched_same_clip_binding" if same_hash_rows else "no_same_clip_binding_hash"
         })
     return {
         "pptr_generic_binding_count": len(bindings),
