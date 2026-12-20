@@ -85,8 +85,15 @@ for item in catalog["plant_type_enum"]["values"]:
    if any(any("\u4e00" <= ch <= "\u9fff" for ch in t) for t in hits): score+=100
    candidates.append({**a,"score":score,"matched_terms":hits})
  candidates.sort(key=lambda x:(-x["score"],x["kind"],x["path"]))
+ kind_counts=dict(sorted(__import__("collections").Counter(x["kind"] for x in candidates).items()))
+ # Separate likely visual/runtime assets from sprite fragments and indirect links for easier review.
+ visual_kinds={"glb_model","GameObject","Mesh","AnimationClip","AnimatorController","exported_named_object"}
+ preferred=[x for x in candidates if x["kind"] in visual_kinds]
  results.append({"plant_type":name,"id":item["value"],"aliases":aliases.get(name,[]),
-                 "candidate_count":len(candidates),"asset_candidates":candidates[:30]})
+                 "candidate_count":len(candidates),"candidate_kind_counts":kind_counts,
+                 "preferred_candidate_count":len(preferred),
+                 "preferred_asset_candidates":preferred[:20],
+                 "asset_candidates":candidates[:30]})
 report={"source_enum_type_def_index":catalog["plant_type_enum"]["type_def_index"],
  "plant_count":len(results),"asset_index_count":len(unique),"plants":results,
  "limitations":["Candidates are lexical path/name correlations, not proof of runtime binding.",
@@ -95,5 +102,7 @@ report={"source_enum_type_def_index":catalog["plant_type_enum"]["type_def_index"
 Path("unity-plant-asset-correlation-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"plant_count":len(results),"asset_index_count":len(unique),
  "matched_plants":sum(bool(x["asset_candidates"]) for x in results),
+ "plants_with_preferred_candidates":sum(bool(x["preferred_asset_candidates"]) for x in results),
+ "aggregate_candidate_kinds":dict(sorted(__import__("collections").Counter(k for x in results for k in x["candidate_kind_counts"]).items())),
  "top_candidates":[{"plant":x["plant_type"],"id":x["id"],"matches":x["candidate_count"],"best":x["asset_candidates"][:3]} for x in results[:12]],
  "report":"unity-plant-asset-correlation-report.json"},ensure_ascii=False,indent=2))
