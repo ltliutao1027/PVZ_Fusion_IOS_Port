@@ -12,7 +12,8 @@ import re
 CATALOG = Path("il2cpp-plant-runtime-catalog-report.json")
 ANIM = Path("unity-plant-animation-state-sprite-report.json")
 PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
-CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")\nSPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
+CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
+SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -23,7 +24,13 @@ def load(path):
 catalog = load(CATALOG)
 anim = load(ANIM)
 plant_runtime = load(PLANT_RUNTIME)
-controller_links_report = load(CONTROLLER_LINKS)\nsprite_binding_report = load(SPRITE_BINDINGS)\nsprite_bindings_by_clip_key = {}\nfor binding in sprite_binding_report.get("rows", []):\n    clip_key = binding.get("clip_key")\n    if isinstance(clip_key, list) and len(clip_key) == 2:\n        sprite_bindings_by_clip_key.setdefault(json.dumps(clip_key, sort_keys=True), []).append(binding)
+controller_links_report = load(CONTROLLER_LINKS)
+sprite_binding_report = load(SPRITE_BINDINGS)
+sprite_bindings_by_clip_key = {}
+for binding in sprite_binding_report.get("rows", []):
+    clip_key = binding.get("clip_key")
+    if isinstance(clip_key, list) and len(clip_key) == 2:
+        sprite_bindings_by_clip_key.setdefault(json.dumps(clip_key, sort_keys=True), []).append(binding)
 # Per-AnimatorOverrideController substitutions; one base graph may be shared
 # by multiple prefabs with different effective animation clips.
 override_clips_by_controller_key = {}
@@ -46,7 +53,10 @@ for controller_row in controller_links_report.get("controllers", []):
                 "base_clip_name": original.get("clip_name"),
                 "override_clip_key": override_target,
                 "override_clip_name": override.get("clip_name"),
-                "resolution": override.get("resolution")
+                "resolution": override.get("resolution"),
+                "override_sprite_binding_count": len(sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
+                "override_sprite_path_match_count": sum(bool(row.get("candidate_relative_paths")) for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
+                "override_initial_sprite_names": sorted({row.get("initial_sprite_name") for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), []) if row.get("initial_sprite_name")})
             }
     override_clips_by_controller_key[json.dumps(controller_key, sort_keys=True)] = substitutions
 
