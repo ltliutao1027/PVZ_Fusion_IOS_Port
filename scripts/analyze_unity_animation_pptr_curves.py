@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Decode AnimationClip PPtr curve metadata and Sprite object references.
+
+This report deliberately keeps generic-binding rows, pptrCurveMapping entries,
+and serialized m_PPtrCurves keyframes as separate evidence sets. It only joins a
+PPtrCurve to a GenericBinding when path/attribute/class identifiers agree.
+"""
+from collections import Counter, defaultdict
+from pathlib import Path
+import json
+import UnityPy
+
+INPUT = Path("work/unity-input/data.unity3d")
+STATE_REPORT = Path("unity-plant-animation-state-graph-report.json")
+RELATIVE_REPORT = Path("unity-animation-relative-path-report.json")
+OUT = Path("unity-animation-pptr-curve-report.json")
+SAMPLE_LIMIT = 80
+
+def get(v, n, default=None):
+    if isinstance(v, dict):
+        return v.get(n, default)
+    try:
+        return getattr(v, n)
+    except Exception:
+        return default
+
+def attrs(v):
+    if v is None:
+        return {}
+    if isinstance(v, dict):
+        return v
+    out = {}
+    try:
+        out.update(vars(v))
+    except Exception:
+        pass
+    try:
+        for n in dir(v):
+            if n.startswith("_") or n in out or n == "object_reader":
+                continue
+            try:
+                x = getattr(v, n)
+                if not callable(x):
+                    out[n] = x
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return out
+
+def seq(v):
+    try:
+        return list(v) if v is not None else []
+    except Exception:
+        return []
+
+def obj_type(o):
+    return str(get(get(o, "type"), "name", get(o, "type", "unknown")))
+
+def obj_key(o):
+    return (str(get(get(o, "assets_file"), "name", "<unknown>")), int(get(o, "path_id", 0)))
+
+def ptr(v):
+    if v is None:
+        return None
+    d = attrs(v)
+    pid = d.get("m_PathID", d.get("path_id", get(v, "m_PathID")))
+    fid = d.get("m_FileID", d.get("file_id", get(v, "m_FileID", 0)))
+    if pid is None:
+        return None
+    try:
+        return {"file_id": int(fid or 0), "path_id": int(pid)}
+    except Exception:
+        return None
+
+def scalar(v):
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    try:
+        return int(v)
+    except Exception:
+        return str(v)[:160]
+
+def ptr_resolver(objects):
+    by_key = {obj_key(o): o for o in objects}
+    by_path = defaultdict(list)
+    for o in objects:
+        by_path[int(get(o, "path_id", 0))].append(o)
+    def resolve(p, owner_file, expected=None):
+        if not p or p["path_id"] == 0:
+            return None, "null"
+        if p["file_id"] == 0:
+            candidate = by_key.get((owner_file, p["path_id"]))
+            if candidate is not None and (expected is None or obj_type(candidate) == expected):
+                return obj_key(candidate), "same-file"
+            return None, "same-file-unresolved"
+        candidates = [o for o in by_path.get(p["path_id"], [])
+                      if expected is None or obj_type(o) == expected]
+        if len(candidates) == 1:
+            return obj_key(candidates[0]), "unique-external-path-id-candidate"
+        return None, "external-ambiguous" if candidates else "external-unresolved"
+    return by_key, resolve
+
+def compact_keyframe(kf, owner_file, resolve):
+    kd = attrs(kf)
+    value = kd.get("value", kd.get("m_Value"))
+    p = ptr(value)
+    target, status = resolve(p, owner_file, "Sprite") if p else (None, "not-a-pointer")
+    return {
+        "time": scalar(kd.get("time", kd.get("m_Time"))),
+        "value_pointer": p,
+        "resolved_sprite_key": list(target) if target else None,
+        "resolved_sprite_name": None,
+        "resolution": status
+    }
+
+if not INPUT.is_file():
+    raise SystemExit(f"Missing Unity input: {INPUT}")
+env = UnityPy.load(str(INPUT))
+objects = list(env.objects)
+by_key, resolve = ptr_resolver(objects)
+read_cache = {}
+read_errors = Counter()
+def read(o):
+    k = obj_key(o)
+    if k not in read_cache:
+        try:
+            read_cache[k] = o.read()
+        except Exception as exc:
+            read_cache[k] = None
+            read_errors[type(exc).__name__] += 1
+    return read_cache[k]
+
+sprite_name_cache = {}
+def sprite_name(k):
+    if not k:
+        return None
+    if k not in sprite_name_cache:
+        o = by_key.get(tuple(k))
+        d = read(o) if o is not None and obj_type(o) == "Sprite" else None
+        sprite_name_cache[k] = str(get(d, "m_Name", "") or "") if d else None
+    return sprite_name_cache[k]
+
+state_refs = defaultdict(list)
+if STATE_REPORT.is_file():
+    state_doc = json.loads(STATE_REPORT.read_text(encoding="utf-8"))
+    for controller in state_doc.get("controllers", []):
+        for machine in controller.get("state_machines", []):
+            for state in machine.get("states", []):
+                for clip in state.get("resolved_motion_clip_references", []):
+                    ck = clip.get("clip_key")
+                    if isinstance(ck, list) and len(ck) == 2:
+                        state_refs[(str(ck[0]), int(ck[1]))].append({
+                            "controller_key": controller.get("key"),
+                            "controller_name": controller.get("name"),
+                            "state_name": state.get("m_FullPathID_name") or state.get("m_NameID_name"),
+                            "blend_tree_index": clip.get("blend_tree_index"),
+                            "node_index": clip.get("node_index")
+                        })
+
+relative_candidates = defaultdict(list)
+if RELATIVE_REPORT.is_file():
+    relative_doc = json.loads(RELATIVE_REPORT.read_text(encoding="utf-8"))
+    for row in relative_doc.get("plant_state_clip_binding_candidates", []):
+        ck = row.get("clip_key")
+        if isinstance(ck, list) and len(ck) == 2:
+            relative_candidates[(str(ck[0]), int(ck[1]))] = row.get("top_candidates", [])
+
+clip_rows = []
+counts = Counter()
+pptr_binding_total = 0
+mapping_total = 0
+keyframe_total = 0
+resolved_sprite_keyframes = 0
+matched_binding_curve_pairs = 0
+for obj in objects:
+    if obj_type(obj) != "AnimationClip":
+        continue
+    d = read(obj)
+    if d is None:
+        continue
+    ck = obj_key(obj)
+    binding_root = get(d, "m_ClipBindingConstant")
+    generic = seq(get(binding_root, "genericBindings"))
+    mapping = seq(get(binding_root, "pptrCurveMapping"))
+    pptr_binding_rows = []
+    for index, binding in enumerate(generic):
+        bd = attrs(binding)
+        is_pptr = bool(bd.get("isPPtrCurve", False))
+        if not is_pptr:
+            continue
+        pptr_binding_rows.append({
+            "generic_binding_index": index,
+            "path_hash": scalar(bd.get("path")),
+            "attribute": scalar(bd.get("attribute")),
+            "type_id": scalar(bd.get("typeID")),
+            "class_id": scalar(bd.get("classID")),
+            "is_pptr_curve": is_pptr
+        })
+    mapping_rows = []
+    for index, item in enumerate(mapping):
+        p = ptr(item)
+        target, status = resolve(p, ck[0], "Sprite") if p else (None, "not-a-pointer")
+        mapping_rows.append({
+            "mapping_index": index,
+            "pointer": p,
+            "resolved_object_key": list(target) if target else None,
+            "resolved_object_type": obj_type(by_key[target]) if target else None,
+            "resolved_sprite_name": sprite_name(list(target)) if target else None,
+            "resolution": status
+        })
+    pptr_curves = seq(get(d, "m_PPtrCurves"))
+    curve_rows = []
+    for curve_index, curve in enumerate(pptr_curves):
+        cd = attrs(curve)
+        curve_path = scalar(cd.get("path"))
+        curve_attribute = scalar(cd.get("attribute"))
+        curve_class = scalar(cd.get("classID", cd.get("classId")))
+        keyframes = seq(cd.get("curve", cd.get("m_Curve")))
+        frame_rows = []
+        for frame_index, keyframe in enumerate(keyframes):
+            frame = compact_keyframe(keyframe, ck[0], resolve)
+            frame["keyframe_index"] = frame_index
+            if frame["resolved_sprite_key"]:
+                frame["resolved_sprite_name"] = sprite_name(frame["resolved_sprite_key"])
+                resolved_sprite_keyframes += 1
+            frame_rows.append(frame)
+        possible_bindings = [
+            b for b in pptr_binding_rows
+            if b["path_hash"] == curve_path
+            and (curve_attribute is None or b["attribute"] == curve_attribute)
+            and (curve_class is None or b["class_id"] == curve_class)
+        ]
+        if possible_bindings:
+            matched_binding_curve_pairs += 1
+        curve_rows.append({
+            "pptr_curve_index": curve_index,
+            "path_hash": curve_path,
+            "attribute": curve_attribute,
+            "class_id": curve_class,
+            "script": ptr(cd.get("script")),
+            "keyframe_count": len(frame_rows),
+            "keyframes": frame_rows,
+            "matching_generic_bindings": possible_bindings,
+            "binding_match_status": "matched-by-path-attribute-class" if possible_bindings else "unmatched"
+        })
+        keyframe_total += len(frame_rows)
+    pptr_binding_total += len(pptr_binding_rows)
+    mapping_total += len(mapping_rows)
+    counts["clips_with_pptr_bindings"] += bool(pptr_binding_rows)
+    counts["clips_with_pptr_mapping"] += bool(mapping_rows)
+    counts["clips_with_pptr_curve_payload"] += bool(pptr_curves)
+    counts["pptr_curve_payload_without_binding"] += bool(pptr_curves and not pptr_binding_rows)
+    counts["mapping_entries_resolved_as_sprite"] += sum(
+        row["resolved_object_type"] == "Sprite" for row in mapping_rows
+    )
+    counts["mapping_entries_unresolved_or_other"] += sum(
+        row["resolved_object_type"] != "Sprite" for row in mapping_rows
+    )
+    counts["pptr_keyframes_with_sprite_reference"] += sum(
+        bool(frame["resolved_sprite_key"])
+        for curve in curve_rows for frame in curve["keyframes"]
+    )
+    counts["pptr_curve_rows_matched_to_generic_binding"] += sum(
+        row["binding_match_status"] == "matched-by-path-attribute-class" for row in curve_rows
+    )
+    if pptr_binding_rows or mapping_rows or curve_rows or ck in state_refs:
+        clip_rows.append({
+            "clip_key": list(ck),
+            "clip_name": str(get(d, "m_Name", "") or ""),
+            "state_references": state_refs.get(ck, []),
+            "generic_binding_count": len(generic),
+            "pptr_generic_bindings": pptr_binding_rows,
+            "pptr_curve_mapping_count": len(mapping_rows),
+            "pptr_curve_mapping": mapping_rows,
+            "serialized_pptr_curve_count": len(curve_rows),
+            "serialized_pptr_curves": curve_rows,
+            "hierarchy_candidates": relative_candidates.get(ck, [])[:10]
+        })
+
+report = {
+    "environment_object_count": len(objects),
+    "animation_clip_count": sum(1 for o in objects if obj_type(o) == "AnimationClip"),
+    "clips_with_state_references": len(state_refs),
+    "clips_with_pptr_evidence": len(clip_rows),
+    "pptr_generic_binding_total": pptr_binding_total,
+    "pptr_curve_mapping_entry_total": mapping_total,
+    "serialized_pptr_keyframe_total": keyframe_total,
+    "resolved_sprite_keyframe_total": resolved_sprite_keyframes,
+    "matched_pptr_curve_to_generic_binding_total": matched_binding_curve_pairs,
+    "counts": dict(counts),
+    "clips": clip_rows,
+    "read_errors": dict(read_errors),
+    "interpretation_notes": [
+        "pptrCurveMapping entries, GenericBinding rows, and m_PPtrCurves keyframes are preserved as separate serialized structures.",
+        "A PPtrCurve is joined to a GenericBinding only when path hash, attribute, and class identifier agree; no positional zip is assumed.",
+        "A resolved Sprite PPtr proves the serialized object reference, not that the Sprite is visible in every runtime state.",
+        "External PPtrs resolved by a unique PathID are candidates because Unity file identity may be ambiguous across serialized files.",
+        "A path hash match is a hierarchy candidate and may collide; it is not treated as semantic proof."
+    ]
+}
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: report[k] for k in (
+    "animation_clip_count", "clips_with_state_references", "clips_with_pptr_evidence",
+    "pptr_generic_binding_total", "pptr_curve_mapping_entry_total",
+    "serialized_pptr_keyframe_total", "resolved_sprite_keyframe_total",
+    "matched_pptr_curve_to_generic_binding_total", "counts", "read_errors"
+)}, ensure_ascii=False, indent=2))
