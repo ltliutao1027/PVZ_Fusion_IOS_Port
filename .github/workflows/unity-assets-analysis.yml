@@ -351,6 +351,8 @@ jobs:
           python3 scripts/analyze_il2cpp_gameplay_system_map.py
           python3 -m py_compile scripts/analyze_il2cpp_plant_catalog.py
           python3 scripts/analyze_il2cpp_plant_catalog.py
+          python3 -m py_compile scripts/analyze_unity_plant_asset_correlation.py
+          python3 scripts/analyze_unity_plant_asset_correlation.py
 
       - name: Decode PlantFusionRecipes serialized instances
         if: success()
@@ -416,6 +418,7 @@ jobs:
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
             il2cpp-plant-runtime-catalog-report.json
+            unity-plant-asset-correlation-report.json
           if-no-files-found: warn
           retention-days: 7
           compression-level: 6
