@@ -157,14 +157,14 @@ for animator in runtime_animators:
 controller_key_by_animator_key = {}
 for linked_animator in controller_links_report.get("animators", []):
     animator_key = linked_animator.get("key")
-    controller_ptr = linked_animator.get("controller") or {}
-    if animator_key and controller_ptr.get("path_id") is not None:
-        controller_key_by_animator_key[json.dumps(animator_key, sort_keys=True)] = [
-            linked_animator.get("game_object_resolution"),
-            # The Animator and controller are in the same asset file for the
-            # resolved plant records; retain the controller path ID explicitly.
-            controller_ptr.get("path_id")
-        ]
+    # AnimatorOverrideController is a wrapper around a base AnimatorController.
+    # Prefer the resolved underlying controller PPtr; direct controllers use
+    # their own target. This avoids joining the override wrapper as a graph.
+    controller_target = linked_animator.get("base_controller_target")
+    if not controller_target:
+        controller_target = linked_animator.get("controller_target")
+    if animator_key and controller_target and len(controller_target) == 2:
+        controller_key_by_animator_key[json.dumps(animator_key, sort_keys=True)] = controller_target
 
 profiles_by_key = {
     json.dumps(controller.get("key"), sort_keys=True): controller
@@ -175,10 +175,8 @@ for item in unique_animators:
     controller_ref = controller_key_by_animator_key.get(animator_key)
     profile = None
     if controller_ref:
-        # Recover the asset file from the Animator key and combine it with the
-        # exact controller path ID supplied by the serialized PPtr.
-        exact_key = json.dumps([item["animator_key"][0], controller_ref[1]], sort_keys=True)
-        profile = profiles_by_key.get(exact_key)
+        # Use the exact resolved controller key, including its asset-file name.
+        profile = profiles_by_key.get(json.dumps(controller_ref, sort_keys=True))
     profiles = []
     if profile:
         profile_states = []
@@ -332,7 +330,7 @@ report = {
         "The IL2CPP catalog exposes a shared Plant base class and selected runtime types, not a distinct concrete class for every PlantType enum member.",
         "IL2CPP declarations and signatures do not include method bodies or runtime call traces.",
         "Base Plant method signatures provide architectural clues only; they do not prove which methods set Animator parameters.",
-        "Controller profiles are now joined by the exact serialized Animator controller PPtr, not by potentially ambiguous controller names.",
+        "Controller profiles are joined by exact serialized references. AnimatorOverrideController wrappers are resolved through their underlying m_Controller PPtr before matching the base AnimatorController graph.",
         "Runtime calls such as Animator.SetTrigger/SetBool require method-body or call-site evidence not present in these reports."
     ]
 }
