@@ -135,11 +135,12 @@ sprite_name_cache = {}
 def sprite_name(k):
     if not k:
         return None
-    if k not in sprite_name_cache:
-        o = by_key.get(tuple(k))
+    cache_key = tuple(k)
+    if cache_key not in sprite_name_cache:
+        o = by_key.get(cache_key)
         d = read(o) if o is not None and obj_type(o) == "Sprite" else None
-        sprite_name_cache[k] = str(get(d, "m_Name", "") or "") if d else None
-    return sprite_name_cache[k]
+        sprite_name_cache[cache_key] = str(get(d, "m_Name", "") or "") if d else None
+    return sprite_name_cache[cache_key]
 
 state_refs = defaultdict(list)
 if STATE_REPORT.is_file():
