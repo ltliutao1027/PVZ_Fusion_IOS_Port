@@ -62,7 +62,7 @@ def describe_serialized(value, depth=0, seen=None):
     if seen is None: seen = set()
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
-    if depth >= 5:
+    if depth >= 10:
         return {"type": type(value).__name__, "truncated": True}
     ident = id(value)
     if ident in seen:
