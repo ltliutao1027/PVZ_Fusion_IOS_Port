@@ -295,6 +295,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_animation_pptr_curves.py
           python3 scripts/analyze_unity_animation_pptr_curves.py
 
+      - name: Join PPtr Sprite assignments to Animator hierarchy paths
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_sprite_binding_paths.py
+          python3 scripts/analyze_unity_sprite_binding_paths.py
+
       - name: Re-download APK for IL2CPP metadata
         if: success()
         env:
@@ -438,6 +444,7 @@ jobs:
             unity-plant-animation-state-graph-report.json
             unity-animation-relative-path-report.json
             unity-animation-pptr-curve-report.json
+            unity-animation-sprite-binding-report.json
             unity-runtime-summary.txt
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
