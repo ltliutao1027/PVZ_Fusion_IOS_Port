@@ -287,6 +287,29 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             "keyframe_count": len(enriched),
             "keyframes": enriched
         })
+    # Keep per-slot frame locations and resolve the leading-frame value against
+    # pptrCurveMapping. This distinguishes initial Sprite assignment from
+    # actual animated changes in subsequent frames.
+    slot_frame_counts = defaultdict(Counter)
+    for slot_id, samples in pptr_slot_frame_samples.items():
+        for sample in samples:
+            slot_frame_counts[slot_id][sample["frame_index"]] += 1
+    pptr_slot_initial_values = []
+    for slot_id, value_counts in sorted(pptr_slot_value_counts.items()):
+        binding_index = slot_to_binding.get(slot_id)
+        for value, occurrences in value_counts.most_common():
+            mapping_index = int(value) if math.isfinite(value) and abs(value - round(value)) <= 1e-4 else None
+            mapping_row = mapping_rows[mapping_index] if mapping_index is not None and 0 <= mapping_index < len(mapping_rows) else None
+            pptr_slot_initial_values.append({
+                "curve_slot": slot_id,
+                "generic_binding_index": binding_index,
+                "mapping_index": mapping_index,
+                "occurrences": occurrences,
+                "frame_indices": dict(sorted(slot_frame_counts[slot_id].items())),
+                "resolved_sprite_name": mapping_row.get("resolved_sprite_name") if mapping_row else None,
+                "resolved_object_key": mapping_row.get("resolved_object_key") if mapping_row else None,
+                "resolution": mapping_row.get("resolution") if mapping_row else "mapping-index-out-of-range-or-noninteger"
+            })
     return result, {"word_count": len(words), "frame_count": len(frames),
                     "record_count": record_count, "malformed": malformed,
                     "malformed_reason": reason, "remaining_byte_count": len(raw) - offset,
@@ -299,6 +322,7 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                         for k, v in sorted(stream_slot_counts.items())
                     ],
                     "pptr_binding_slot_ranges": [r for r in binding_slot_ranges if r["is_pptr_curve"]],
+                    "pptr_slot_initial_values": pptr_slot_initial_values,
                     "all_binding_slot_ranges": binding_slot_ranges,
                     "stream_slot_samples": stream_slot_samples,
                     "stream_value_samples": stream_value_samples,
