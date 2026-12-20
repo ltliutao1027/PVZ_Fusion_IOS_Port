@@ -114,6 +114,27 @@ plant_types = {t for a in plant.get("animators", []) for t in a.get("matched_pla
 env = UnityPy.load(str(INPUT))
 objects = list(env.objects)
 by_key = {key(o): o for o in objects}
+# Include base AnimatorControllers referenced by plant AnimatorOverrideControllers,
+# even when the base graph's own name is not listed as a plant controller.
+for animator in plant.get("animators", []):
+    controller_ptr = animator.get("controller_ptr") or animator.get("controller_target")
+    if not isinstance(controller_ptr, (list, tuple)) or len(controller_ptr) != 2:
+        continue
+    override = by_key.get((str(controller_ptr[0]), int(controller_ptr[1])))
+    if override is None or typ(override) != "AnimatorOverrideController":
+        continue
+    try:
+        override_data = override.read()
+        base_ptr = get(override_data, "m_Controller")
+        base_file = int(get(base_ptr, "m_FileID", 0) or 0)
+        base_path = int(get(base_ptr, "m_PathID", 0) or 0)
+        base_key = (str(get(get(override, "assets_file"), "name", "<unknown>")), base_path) if base_file == 0 else None
+        base_obj = by_key.get(base_key) if base_key else None
+        if base_obj is not None and typ(base_obj) == "AnimatorController":
+            base_data = base_obj.read()
+            if name(base_data): plant_names.add(name(base_data))
+    except Exception:
+        pass
 cache = {}
 errors = Counter()
 
