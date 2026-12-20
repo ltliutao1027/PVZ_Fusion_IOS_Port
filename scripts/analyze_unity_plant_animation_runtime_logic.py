@@ -147,6 +147,101 @@ for animator in runtime_animators:
     )
     unique_animators.append(item)
 
+# Attach the serialized animation graph to each plant Animator. This makes
+# the plant inventory directly traceable to its controller parameters, states,
+# transitions, clips, and SpriteRenderer binding coverage.
+animation_profiles_by_name = {}
+for controller in controllers:
+    profile_states = []
+    for machine in controller.get("state_machines", []):
+        for state in machine.get("states", []):
+            motions = state.get("motions", [])
+            transitions = state.get("transitions", [])
+            profile_states.append({
+                "state": state.get("name"),
+                "is_looping": state.get("is_looping"),
+                "motions": [{
+                    "clip_key": motion.get("clip_key"),
+                    "clip_name": motion.get("clip_name"),
+                    "resolved": motion.get("resolved"),
+                    "sprite_binding_count": motion.get("sprite_binding_count"),
+                    "sprite_path_match_count": motion.get("sprite_path_match_count")
+                } for motion in motions],
+                "transitions": [{
+                    "name": transition.get("name"),
+                    "destination_state": transition.get("destination_state"),
+                    "has_exit_time": transition.get("has_exit_time"),
+                    "exit_time": transition.get("exit_time"),
+                    "conditions": transition.get("conditions", [])
+                } for transition in transitions]
+            })
+    animation_profiles_by_name.setdefault(controller.get("name", "").casefold(), []).append({
+        "controller_key": controller.get("key"),
+        "controller_name": controller.get("name"),
+        "parameters": [{
+            "name": parameter.get("name"),
+            "type": parameter.get("m_Type"),
+            "id": parameter.get("m_ID")
+        } for parameter in controller.get("parameters", [])],
+        "states": profile_states
+    })
+
+for item in unique_animators:
+    names = item["controller_names"]
+    if not names and item.get("controller_name"):
+        names = [item["controller_name"]]
+    profiles = []
+    seen_profile_keys = set()
+    for name in names:
+        for profile in animation_profiles_by_name.get(name.casefold(), []):
+            profile_key = json.dumps(profile.get("controller_key"), sort_keys=True)
+            if profile_key not in seen_profile_keys:
+                profiles.append(profile)
+                seen_profile_keys.add(profile_key)
+    item["animation_profiles"] = profiles
+    item["animation_profile_count"] = len(profiles)
+
+animators_with_animation_profiles = [
+    item for item in unique_animators if item["animation_profiles"]
+]
+animators_with_trigger_parameters = [
+    item for item in animators_with_animation_profiles
+    if any(parameter.get("type") == 9
+           for profile in item["animation_profiles"]
+           for parameter in profile["parameters"])
+]
+animation_state_count = sum(
+    len(profile["states"])
+    for item in unique_animators
+    for profile in item["animation_profiles"]
+)
+animation_transition_count = sum(
+    len(state["transitions"])
+    for item in unique_animators
+    for profile in item["animation_profiles"]
+    for state in profile["states"]
+)
+animation_motion_count = sum(
+    len(state["motions"])
+    for item in unique_animators
+    for profile in item["animation_profiles"]
+    for state in profile["states"]
+)
+animation_sprite_binding_count = sum(
+    motion.get("sprite_binding_count") or 0
+    for item in unique_animators
+    for profile in item["animation_profiles"]
+    for state in profile["states"]
+    for motion in state["motions"]
+)
+animation_sprite_path_match_count = sum(
+    motion.get("sprite_path_match_count") or 0
+    for item in unique_animators
+    for profile in item["animation_profiles"]
+    for state in profile["states"]
+    for motion in state["motions"]
+)
+
 unique_confirmed_assignments = [
     item for item in unique_animators if item["enum_hierarchy_match"]
 ]
@@ -177,6 +272,18 @@ report = {
     "serialized_runtime_animator_assignment_count_including_repeated_controller_names": sum(len(r["serialized_runtime_animator_assignments"]) for r in rows),
     "serialized_runtime_animators_matching_enum_plant_type_count_including_repeated_controller_names": sum(len(r["serialized_runtime_animators_matching_enum_plant_type"]) for r in rows),
     "unique_serialized_runtime_animator_assignment_count": len(unique_animators),
+    "animators_with_animation_profiles_count": len(animators_with_animation_profiles),
+    "animators_with_trigger_parameters_count": len(animators_with_trigger_parameters),
+    "animation_state_count_across_plant_animators": animation_state_count,
+    "animation_transition_count_across_plant_animators": animation_transition_count,
+    "animation_motion_count_across_plant_animators": animation_motion_count,
+    "animation_sprite_binding_count_across_plant_animators": animation_sprite_binding_count,
+    "animation_sprite_path_match_count_across_plant_animators": animation_sprite_path_match_count,
+    "animators_without_animation_profiles": [
+        {"animator_key": item["animator_key"], "game_object_name": item["game_object_name"],
+         "controller_name": item["controller_name"], "controller_names": item["controller_names"]}
+        for item in unique_animators if not item["animation_profiles"]
+    ],
     "unique_serialized_runtime_animators_matching_enum_plant_type_count": len(unique_confirmed_assignments),
     "unique_serialized_runtime_animators_without_enum_hierarchy_match_count": len(unique_unconfirmed_assignments),
     "runtime_animators_without_controller_name_link_count": len(runtime_animators_without_controller_name_link),
