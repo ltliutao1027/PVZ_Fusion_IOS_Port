@@ -16,6 +16,7 @@ CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 RAW_ANIM = Path("unity-raw-animation-index-report.json")
 PPTR_CURVES = Path("unity-animation-pptr-curve-report.json")
+ANIMATION_HIERARCHY = Path("unity-animation-hierarchy-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -30,6 +31,11 @@ controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
 raw_animation_report = load(RAW_ANIM)
 pptr_curve_report = load(PPTR_CURVES)
+animation_hierarchy_report = load(ANIMATION_HIERARCHY)
+animation_bindings_by_clip_key = {}
+for clip in animation_hierarchy_report.get("clips", []):
+    key = [clip.get("assets_file"), clip.get("path_id")]
+    animation_bindings_by_clip_key[json.dumps(key, sort_keys=True)] = clip.get("bindings", [])
 pptr_curves_by_clip_key = {
     json.dumps(clip.get("clip_key"), sort_keys=True): clip
     for clip in pptr_curve_report.get("clips", [])
@@ -65,6 +71,21 @@ def pptr_clip_evidence(clip_key):
     else:
         sprite_mapping_status = "all_unresolved"
     hierarchy_candidates = clip.get("hierarchy_candidates", [])
+    serialized_bindings = animation_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
+    pptr_binding_path_checks = []
+    for binding in bindings:
+        path_hash = binding.get("path_hash")
+        same_hash_rows = [
+            row for row in serialized_bindings
+            if row.get("path_hash") == path_hash and not row.get("is_pptr_curve")
+        ]
+        pptr_binding_path_checks.append({
+            "generic_binding_index": binding.get("generic_binding_index"),
+            "path_hash": path_hash,
+            "matching_non_pptr_binding_count": len(same_hash_rows),
+            "matching_non_pptr_binding_indices": [row.get("binding_index") for row in same_hash_rows],
+            "has_same_clip_transform_binding": bool(same_hash_rows)
+        })
     return {
         "pptr_generic_binding_count": len(bindings),
         "pptr_generic_binding_details": [{
@@ -78,6 +99,9 @@ def pptr_clip_evidence(clip_key):
         "pptr_curve_mapping_count": len(mappings),
         "pptr_mapping_record_count": len(mappings),
         "sprite_mapping_status": sprite_mapping_status,
+        "serialized_binding_count": len(serialized_bindings),
+        "pptr_binding_path_checks": pptr_binding_path_checks,
+        "pptr_bindings_without_same_clip_transform_binding_count": sum(not row["has_same_clip_transform_binding"] for row in pptr_binding_path_checks),
         "hierarchy_candidate_count": len(hierarchy_candidates),
         "hierarchy_candidates": hierarchy_candidates,
         "streamed_pptr_curve_count": len(clip.get("streamed_pptr_curves", [])),
