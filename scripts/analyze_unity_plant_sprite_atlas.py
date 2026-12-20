@@ -6,17 +6,17 @@ from pathlib import Path
 
 
 def norm(value):
-    return re.sub(r"[^a-z0-9\\u4e00-\\u9fff]+", "", str(value).lower())
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value).lower())
 
 
 def ref_key(collection, path_id):
     if path_id in (None, "", 0, "0"):
         return None
-    return (str(collection or "").replace("\\\\", "/").lower(), str(path_id))
+    return (str(collection or "").replace("\\", "/").lower(), str(path_id))
 
 
 def sprite_key(obj):
-    return (str(obj.get("assets_file") or "").replace("\\\\", "/").lower(),
+    return (str(obj.get("assets_file") or "").replace("\\", "/").lower(),
             str(obj.get("path_id")))
 
 
@@ -25,7 +25,7 @@ def atlas_entry_key(record):
     atlas_object = record.get("atlas_object_ref") or {}
     identity = ref_key(atlas_object.get("m_Collection"), atlas_object.get("m_PathID"))
     if identity is None:
-        identity = (str(record.get("atlas_file") or "").replace("\\\\", "/").lower(),
+        identity = (str(record.get("atlas_file") or "").replace("\\", "/").lower(),
                     str(record.get("atlas_name") or ""))
     return (identity, str(record.get("atlas_index")),
             str(packed.get("m_Collection") or "").lower(), str(packed.get("m_PathID") or ""))
