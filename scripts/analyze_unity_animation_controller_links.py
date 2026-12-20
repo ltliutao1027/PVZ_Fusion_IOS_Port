@@ -156,6 +156,7 @@ for o in objects:
                 tos_items.append(str(item))
         controllers[k] = {
             "type": t, "name": nm(d), "clip_ptrs": clip_ptrs,
+            "base_controller_ptr": ptr(get(d, "m_Controller")) if t == "AnimatorOverrideController" else None,
             "tos_count": len(tos_items), "tos_samples": tos_items[:80],
             "field_names": sorted(attrs(d).keys())
         }
@@ -195,8 +196,14 @@ for ck, c in controllers.items():
                 controller_clip_links += 1
             else:
                 controller_clip_unresolved[status] += 1
+    base_target, base_status = resolve_target(c.get("base_controller_ptr"), ck[0], "AnimatorController") if c.get("base_controller_ptr") else (None, "not-override")
+    base_controller = controllers.get(base_target) if base_target else None
     controller_rows.append({
-        "key": list(ck), **c, "resolved_clip_links": links,
+        "key": list(ck), **c,
+        "base_controller_target": list(base_target) if base_target else None,
+        "base_controller_resolution": base_status,
+        "base_controller_name": base_controller.get("name") if base_controller else None,
+        "resolved_clip_links": links,
         "resolved_clip_count": sum(1 for x in links if x.get("clip_name") or
                                    any(v.get("clip_name") for v in x.values() if isinstance(v, dict)))
     })
@@ -296,6 +303,17 @@ for a in animators:
                     clip_names.append(clips[tkey]["name"])
     game_object_key, game_object_status = resolve_target(a["game_object"], ak[0], "GameObject")
     game_object_data = read(by_key[game_object_key]) if game_object_key in by_key else None
+    base_controller_target = None
+    base_controller_name = None
+    base_controller_resolution = "not-resolved"
+    if c and c.get("type") == "AnimatorOverrideController":
+        base_controller_target, base_controller_resolution = resolve_target(c.get("base_controller_ptr"), target[0], "AnimatorController") if c.get("base_controller_ptr") else (None, "missing-base-controller-pointer")
+        base_controller = controllers.get(base_controller_target) if base_controller_target else None
+        base_controller_name = base_controller.get("name") if base_controller else None
+    elif c and c.get("type") == "AnimatorController":
+        base_controller_target = target
+        base_controller_name = c.get("name")
+        base_controller_resolution = "direct-controller"
     row = {**a, "game_object_target": list(game_object_key) if game_object_key else None,
            "game_object_resolution": game_object_status,
            "game_object_name": nm(game_object_data) if game_object_data is not None else None,
@@ -303,6 +321,9 @@ for a in animators:
            "game_object_subtree": game_object_subtree(game_object_key) if game_object_key else [],
            "controller_target": list(target) if target else None,
            "controller_resolution": status, "controller_name": c["name"] if c else None,
+           "base_controller_target": list(base_controller_target) if base_controller_target else None,
+           "base_controller_name": base_controller_name,
+           "base_controller_resolution": base_controller_resolution,
            "clip_names": clip_names}
     animator_rows.append(row)
     if c:
