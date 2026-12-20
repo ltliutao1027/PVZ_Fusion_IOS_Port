@@ -361,6 +361,47 @@ unclassified_animators = [
 runtime_animators_without_controller_name_link = [
     item for item in unique_animators if not item["has_controller_name_link"]
 ]
+# Summarize effective override clip sprite evidence separately from base clips.
+override_evidence_rows = [
+    substitution
+    for item in unique_animators
+    for profile in item.get("animation_profiles", [])
+    for substitution in profile.get("animator_override_clips", [])
+]
+override_sprite_evidence_summary = {
+    "applied_override_clip_count": len(override_evidence_rows),
+    "overrides_with_sprite_bindings_count": sum(
+        (row.get("override_sprite_binding_count") or 0) > 0
+        for row in override_evidence_rows
+    ),
+    "overrides_with_sprite_path_matches_count": sum(
+        (row.get("override_sprite_path_match_count") or 0) > 0
+        for row in override_evidence_rows
+    ),
+    "overrides_without_sprite_bindings_count": sum(
+        (row.get("override_sprite_binding_count") or 0) == 0
+        for row in override_evidence_rows
+    ),
+    "total_override_sprite_binding_count": sum(
+        row.get("override_sprite_binding_count") or 0
+        for row in override_evidence_rows
+    ),
+    "total_override_sprite_path_match_count": sum(
+        row.get("override_sprite_path_match_count") or 0
+        for row in override_evidence_rows
+    ),
+    "overrides_without_sprite_evidence": [
+        {
+            "state": row.get("state"),
+            "base_clip_name": row.get("base_clip_name"),
+            "override_clip_name": row.get("override_clip_name"),
+            "override_clip_key": row.get("override_clip_key"),
+            "resolution": row.get("resolution")
+        }
+        for row in override_evidence_rows
+        if not (row.get("override_sprite_binding_count") or 0)
+    ]
+}
 report = {
     "controller_count": len(rows),
     "controllers_matching_plant_type_enum": sum(bool(r["matching_plant_type_enum"]) for r in rows),
@@ -379,6 +420,7 @@ report = {
     "animation_motion_count_across_plant_animators": animation_motion_count,
     "animation_sprite_binding_count_across_plant_animators": animation_sprite_binding_count,
     "animation_sprite_path_match_count_across_plant_animators": animation_sprite_path_match_count,
+    "override_sprite_evidence_summary": override_sprite_evidence_summary,
     "animators_without_animation_profiles": [
         {"animator_key": item["animator_key"], "game_object_name": item["game_object_name"],
          "controller_name": item["controller_name"], "controller_names": item["controller_names"]}
