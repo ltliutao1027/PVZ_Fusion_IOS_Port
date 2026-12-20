@@ -314,7 +314,14 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                                 {"value": value, "occurrences": count}
                                 for value, count in value_counts.most_common(64)
                             ],
-                            "frame_samples": pptr_slot_frame_samples[curve_slot][:128]
+                            "frame_index_frequency": [
+                                {"frame_index": frame, "occurrences": count}
+                                for frame, count in Counter(
+                                    sample["frame_index"] for sample in pptr_slot_frame_samples[curve_slot]
+                                ).most_common(64)
+                            ],
+                            "first_frame_samples": pptr_slot_frame_samples[curve_slot][:8],
+                            "last_frame_samples": pptr_slot_frame_samples[curve_slot][-8:]
                         }
                         for curve_slot, value_counts in sorted(pptr_slot_value_counts.items())
                     ]}
