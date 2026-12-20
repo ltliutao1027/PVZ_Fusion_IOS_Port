@@ -125,6 +125,24 @@ def pptr_clip_evidence(clip_key):
             "global_pptr_binding_match_count": len(global_pptr_bindings_by_hash.get(path_hash, [])),
             "global_pptr_binding_matches": global_pptr_bindings_by_hash.get(path_hash, [])[:50],
             "global_pptr_binding_matches_truncated": len(global_pptr_bindings_by_hash.get(path_hash, [])) > 50,
+            "external_clip_pptr_binding_match_count": sum(
+                row.get("clip_key") != clip_key
+                for row in global_pptr_bindings_by_hash.get(path_hash, [])
+            ),
+            "external_clip_pptr_binding_matches": [
+                row for row in global_pptr_bindings_by_hash.get(path_hash, [])
+                if row.get("clip_key") != clip_key
+            ][:50],
+            "external_clip_pptr_binding_matches_truncated": sum(
+                row.get("clip_key") != clip_key
+                for row in global_pptr_bindings_by_hash.get(path_hash, [])
+            ) > 50,
+            "pptr_hash_reuse_status": (
+                "reused_by_other_clips" if any(
+                    row.get("clip_key") != clip_key
+                    for row in global_pptr_bindings_by_hash.get(path_hash, [])
+                ) else "only_present_in_this_clip"
+            ),
             "path_hash_match_status": "matched_same_clip_binding" if same_hash_rows else "no_same_clip_binding_hash"
         })
     return {
