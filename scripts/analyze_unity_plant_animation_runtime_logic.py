@@ -402,22 +402,48 @@ override_evidence_rows = [
     for profile in item.get("animation_profiles", [])
     for substitution in profile.get("animator_override_clips", [])
 ]
+def override_has_sprite_evidence(row):
+    pptr = row.get("override_clip_pptr_curve_evidence") or {}
+    return bool(
+        (row.get("override_sprite_binding_count") or 0)
+        or (pptr.get("streamed_pptr_curve_count") or 0)
+        or (pptr.get("resolved_sprite_mapping_count") or 0)
+    )
+
 override_sprite_evidence_summary = {
     "applied_override_clip_count": len(override_evidence_rows),
     "overrides_with_sprite_bindings_count": sum(
         (row.get("override_sprite_binding_count") or 0) > 0
         for row in override_evidence_rows
     ),
+    "overrides_with_streamed_pptr_sprite_evidence_count": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("streamed_pptr_curve_count", 0) > 0
+        for row in override_evidence_rows
+    ),
+    "overrides_with_any_sprite_evidence_count": sum(
+        override_has_sprite_evidence(row) for row in override_evidence_rows
+    ),
     "overrides_with_sprite_path_matches_count": sum(
         (row.get("override_sprite_path_match_count") or 0) > 0
         for row in override_evidence_rows
     ),
-    "overrides_without_sprite_bindings_count": sum(
-        (row.get("override_sprite_binding_count") or 0) == 0
-        for row in override_evidence_rows
+    "overrides_without_sprite_evidence_count": sum(
+        not override_has_sprite_evidence(row) for row in override_evidence_rows
     ),
     "total_override_sprite_binding_count": sum(
         row.get("override_sprite_binding_count") or 0
+        for row in override_evidence_rows
+    ),
+    "total_override_streamed_pptr_curve_count": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("streamed_pptr_curve_count", 0)
+        for row in override_evidence_rows
+    ),
+    "total_override_streamed_pptr_keyframe_count": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("streamed_pptr_keyframe_count", 0)
+        for row in override_evidence_rows
+    ),
+    "total_override_resolved_sprite_mapping_count": sum(
+        (row.get("override_clip_pptr_curve_evidence") or {}).get("resolved_sprite_mapping_count", 0)
         for row in override_evidence_rows
     ),
     "total_override_sprite_path_match_count": sum(
@@ -430,10 +456,11 @@ override_sprite_evidence_summary = {
             "base_clip_name": row.get("base_clip_name"),
             "override_clip_name": row.get("override_clip_name"),
             "override_clip_key": row.get("override_clip_key"),
-            "resolution": row.get("resolution")
+            "resolution": row.get("resolution"),
+            "pptr_evidence": row.get("override_clip_pptr_curve_evidence")
         }
         for row in override_evidence_rows
-        if not (row.get("override_sprite_binding_count") or 0)
+        if not override_has_sprite_evidence(row)
     ]
 }
 report = {
