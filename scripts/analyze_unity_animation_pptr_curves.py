@@ -173,7 +173,7 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             binding = generic_bindings[binding_index]
             if not bool(get(binding, "isPPtrCurve", False)):
                 continue
-            records.append((binding_index, coeff[0]))
+            records.append((binding_index, coeff[3]))
         frames.append((frame_time, records))
 
     # Unity streamed data has a leading slope frame and a trailing +Infinity
@@ -451,7 +451,7 @@ report = {
         "A resolved Sprite PPtr proves the serialized object reference, not that the Sprite is visible in every runtime state.",
         "External PPtrs resolved by a unique PathID are candidates because Unity file identity may be ambiguous across serialized files.",
         "A path hash match is a hierarchy candidate and may collide; it is not treated as semantic proof.",
-        "Unity streamed discrete PPtr curves are decoded from StreamedClip.data. Stream curve indices address flattened binding slots (Transform bindings occupy 3 or 4 slots); the first coefficient is the PPtr mapping index. Leading slope and trailing infinity sentinel frames are excluded, and initial mapping index (current index minus one) is inferred per uTinyRipper convention."
+        "Unity streamed discrete PPtr curves are decoded from StreamedClip.data. Stream curve indices address flattened binding slots (Transform bindings occupy 3 or 4 slots); the fourth coefficient (StreamedCurveKey.Value) is the PPtr mapping index. Leading slope and trailing infinity sentinel frames are excluded, and initial mapping index (current index minus one) is inferred per uTinyRipper convention."
     ]
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
