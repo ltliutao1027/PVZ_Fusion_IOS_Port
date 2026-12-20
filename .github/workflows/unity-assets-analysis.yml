@@ -429,6 +429,7 @@ jobs:
             unity-animation-controller-links-report.json
             unity-animation-runtime-assignment-report.json
             unity-plant-animation-runtime-report.json
+            unity-plant-animation-state-graph-report.json
             unity-animation-relative-path-report.json
             unity-runtime-summary.txt
             il2cpp-runtime-index-report.json
