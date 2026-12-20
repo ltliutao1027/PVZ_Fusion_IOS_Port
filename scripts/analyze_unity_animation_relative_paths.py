@@ -510,7 +510,7 @@ for a in animators:
                 })
         if candidate_rows:
             total_rows = len(focused_info.get("bindings", []))
-            focused_clip_global_candidate_scores[focused_key[1]].append({
+            focused_clip_global_candidate_scores[focused_key].append({
                 "clip_path_id": focused_key[1],
                 "clip_name": focused_info.get("name"),
                 "animator_path_id": ak[1],
@@ -669,7 +669,7 @@ report={
      "clip_key":list(clip_key),
      "clip_name":clips.get(clip_key,{}).get("name"),
      "state_references":state_refs,
-     "candidate_animator_hierarchy_count":len(focused_clip_global_candidate_scores.get(clip_key[1],[])),
+     "candidate_animator_hierarchy_count":len(focused_clip_global_candidate_scores.get(clip_key,[])),
      "top_candidates":[
        {
          **candidate,
