@@ -68,7 +68,16 @@ def pptr_clip_evidence(clip_key):
             "pointer": row.get("pointer"),
             "resolved_object_key": row.get("resolved_object_key"),
             "resolved_sprite_name": row.get("resolved_sprite_name"),
-            "resolution": row.get("resolution")
+            "resolution": row.get("resolution"),
+            "animation_binding": next(({
+                "generic_binding_index": binding.get("generic_binding_index"),
+                "path_hash": binding.get("path_hash"),
+                "candidate_relative_paths": binding.get("candidate_relative_paths", []),
+                "candidate_component_types": binding.get("candidate_component_types", []),
+                "controller_name": binding.get("controller_name"),
+                "animator_game_object_name": binding.get("animator_game_object_name")
+            } for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
+              if binding.get("mapping_index") == row.get("mapping_index")), None)
         } for row in mappings if row.get("resolved_sprite_name")],
         "pptr_generic_binding_indices": [row.get("generic_binding_index") for row in bindings]
     }
