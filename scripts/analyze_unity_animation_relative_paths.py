@@ -437,6 +437,35 @@ matched_target_signature_counts=Counter()
 binding_target_samples=[]
 active_muscle_clip_animator_binding_matches=[]
 focused_clip_global_candidate_scores=defaultdict(list)
+
+# Pull the exact plant state -> AnimationClip references recovered by the
+# serialized AnimatorController analysis. This lets the hierarchy pass focus
+# on real plant clips rather than a small hard-coded sample of clip PathIDs.
+plant_state_clip_refs = defaultdict(list)
+plant_state_report_path = Path("unity-plant-animation-state-graph-report.json")
+if plant_state_report_path.is_file():
+    try:
+        plant_state_report = json.loads(plant_state_report_path.read_text(encoding="utf-8"))
+        for controller in plant_state_report.get("controllers", []):
+            controller_key = tuple(controller.get("key", []))
+            controller_name = controller.get("name")
+            for machine in controller.get("state_machines", []):
+                for state in machine.get("states", []):
+                    state_name = state.get("m_FullPathID_name") or state.get("name") or str(state.get("index"))
+                    for clip_ref in state.get("resolved_motion_clip_references", []):
+                        clip_key = tuple(clip_ref.get("clip_key", []))
+                        if len(clip_key) == 2:
+                            plant_state_clip_refs[clip_key].append({
+                                "controller_key": list(controller_key),
+                                "controller_name": controller_name,
+                                "state_name": state_name,
+                                "blend_tree_index": clip_ref.get("blend_tree_index"),
+                                "node_index": clip_ref.get("node_index"),
+                                "clip_name": clip_ref.get("clip_name")
+                            })
+    except Exception as exc:
+        read_errors[type(exc).__name__] += 1
+plant_state_clip_keys = set(plant_state_clip_refs)
 FOCUSED_ACTIVE_CLIP_PATH_IDS = {5095, 5096, 5104, 5105, 5110, 5111, 5119, 5120}
 binding_type_component_validation=Counter()
 binding_type_component_samples=[]
@@ -457,7 +486,7 @@ for a in animators:
     # This is particularly useful for clips present in a controller with no
     # directly resolved Animator component.
     for focused_key, focused_info in clips.items():
-        if focused_key[1] not in FOCUSED_ACTIVE_CLIP_PATH_IDS:
+        if focused_key[1] not in FOCUSED_ACTIVE_CLIP_PATH_IDS and focused_key not in plant_state_clip_keys:
             continue
         candidate_rows = []
         for binding in focused_info.get("bindings", []):
@@ -486,6 +515,7 @@ for a in animators:
                 "clip_name": focused_info.get("name"),
                 "animator_path_id": ak[1],
                 "animator_game_object_name": gos.get(go, {}).get("name") if go else None,
+                "animator_controller_key": list(ctrl) if ctrl else None,
                 "controller_name": controllers.get(ctrl, {}).get("name") if ctrl else None,
                 "generic_binding_count": total_rows,
                 "matched_generic_binding_count": len(candidate_rows),
@@ -634,6 +664,31 @@ report={
    }
    for clip_id,candidates in sorted(focused_clip_global_candidate_scores.items())
  },
+ "plant_state_clip_binding_candidates":[
+   {
+     "clip_key":list(clip_key),
+     "clip_name":clips.get(clip_key,{}).get("name"),
+     "state_references":state_refs,
+     "candidate_animator_hierarchy_count":len(focused_clip_global_candidate_scores.get(clip_key[1],[])),
+     "top_candidates":[
+       {
+         **candidate,
+         "controller_matches_state_reference":any(
+           candidate.get("animator_controller_key")==state_ref.get("controller_key")
+           for state_ref in state_refs
+         )
+       }
+       for candidate in sorted(
+         focused_clip_global_candidate_scores.get(clip_key[1],[]),
+         key=lambda x:(
+           any(x.get("animator_controller_key")==r.get("controller_key") for r in state_refs),
+           x["matched_generic_binding_count"],x["coverage_ratio"]
+         ),reverse=True
+       )[:10]
+     ]
+   }
+   for clip_key,state_refs in sorted(plant_state_clip_refs.items())
+ ],
  "active_muscle_clip_animator_binding_match_summary":{
    "focused_clip_path_ids":sorted(FOCUSED_ACTIVE_CLIP_PATH_IDS),
    "animator_clip_context_count":len(active_muscle_clip_animator_binding_matches),
