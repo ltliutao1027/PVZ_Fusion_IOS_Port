@@ -190,6 +190,8 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
     stream_value_samples = []
     pptr_slot_value_counts = defaultdict(Counter)
     pptr_slot_nonintegral_counts = Counter()
+    pptr_slot_frame_samples = defaultdict(list)
+    frame_index = 0
     while offset < len(raw):
         if len(raw) - offset < 8:
             malformed, reason = True, "trailing-frame-header"
@@ -209,6 +211,12 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             if curve_slot in pptr_slots:
                 raw_value = float(coeff[3])
                 pptr_slot_value_counts[curve_slot][raw_value] += 1
+                pptr_slot_frame_samples[curve_slot].append({
+                    "frame_index": frame_index,
+                    "frame_time": scalar(frame_time),
+                    "key_count_in_frame": key_count,
+                    "coefficients": [scalar(x) for x in coeff]
+                })
                 if not math.isfinite(raw_value) or abs(raw_value - round(raw_value)) > 1e-4:
                     pptr_slot_nonintegral_counts[curve_slot] += 1
             if len(stream_slot_samples) < 160:
@@ -236,6 +244,7 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                 continue
             records.append((binding_index, coeff[3]))
         frames.append((frame_time, records))
+        frame_index += 1
 
     # Unity streamed data has a leading slope frame and a trailing +Infinity
     # sentinel. Only middle frames contain playable PPtr keyframes.
@@ -304,7 +313,8 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                             "coeff_3_value_frequency": [
                                 {"value": value, "occurrences": count}
                                 for value, count in value_counts.most_common(64)
-                            ]
+                            ],
+                            "frame_samples": pptr_slot_frame_samples[curve_slot][:128]
                         }
                         for curve_slot, value_counts in sorted(pptr_slot_value_counts.items())
                     ]}
