@@ -118,6 +118,39 @@ for obj in objects:
             if k.startswith("_") or k == "object_reader":
                 continue
             row["top_level_fields"][k] = compact(v)
+        if typ == "AnimationClip":
+            events = getattr(data, "m_Events", []) or []
+            row["animation_event_details"] = []
+            for index, event in enumerate(events):
+                event_row = {"index": index}
+                for field, value in list(attrs(event).items())[:40]:
+                    if field.startswith("_") or field == "object_reader":
+                        continue
+                    event_row[field] = compact(value)
+                row["animation_event_details"].append(event_row)
+            binding_constant = getattr(data, "m_ClipBindingConstant", None)
+            if binding_constant is not None:
+                binding_row = {}
+                for field, value in list(attrs(binding_constant).items())[:80]:
+                    if field.startswith("_") or field == "object_reader":
+                        continue
+                    if isinstance(value, (list, tuple)):
+                        binding_row[field] = {
+                            "kind": type(value).__name__,
+                            "length": len(value),
+                            "sample": [compact(item) for item in value[:5]]
+                        }
+                    else:
+                        binding_row[field] = compact(value)
+                row["clip_binding_constant_details"] = binding_row
+            muscle_clip = getattr(data, "m_MuscleClip", None)
+            if muscle_clip is not None:
+                muscle_row = {}
+                for field, value in list(attrs(muscle_clip).items())[:80]:
+                    if field.startswith("_") or field == "object_reader":
+                        continue
+                    muscle_row[field] = compact(value)
+                row["muscle_clip_structure"] = muscle_row
         row["pointer_refs"] = walk(data)
     except Exception as exc:
         read_errors[typ] += 1
