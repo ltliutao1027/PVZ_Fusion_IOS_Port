@@ -315,6 +315,12 @@ def game_object_subtree(start_key, max_nodes=250, max_depth=10):
     return result
 
 # Connect Animator -> controller -> clips, preserving unresolved external references.
+# Propagate inferred override-controller base graph links into Animator assignments.
+resolved_override_bases = {
+    tuple(row.get("key", [])): row
+    for row in controller_rows
+    if row.get("type") == "AnimatorOverrideController"
+}
 animator_rows = []
 animator_controller_status = Counter()
 animator_clip_associations = []
@@ -342,7 +348,9 @@ for a in animators:
     base_controller_name = None
     base_controller_resolution = "not-resolved"
     if c and c.get("type") == "AnimatorOverrideController":
-        base_controller_target, base_controller_resolution = resolve_target(c.get("base_controller_ptr"), target[0], "AnimatorController") if c.get("base_controller_ptr") else (None, "missing-base-controller-pointer")
+        override_link = resolved_override_bases.get(tuple(target or []), {})
+        base_controller_target = tuple(override_link.get("base_controller_target") or []) or None
+        base_controller_resolution = override_link.get("base_controller_resolution", "missing-base-controller-pointer")
         base_controller = controllers.get(base_controller_target) if base_controller_target else None
         base_controller_name = base_controller.get("name") if base_controller else None
     elif c and c.get("type") == "AnimatorController":
