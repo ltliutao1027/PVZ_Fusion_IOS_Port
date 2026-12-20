@@ -326,6 +326,34 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
                         for curve_slot, value_counts in sorted(pptr_slot_value_counts.items())
                     ]}
 
+def inspect_muscle_clip_payload(muscle_clip):
+    """Expose DenseClip/ConstantClip payload shapes beside StreamedClip."""
+    clip = unwrap_offset(get(muscle_clip, "m_Clip"))
+    if clip is None:
+        return {"available": False}
+    result = {"available": True, "clip_type": type(clip).__name__}
+    for field_name in ("m_StreamedClip", "m_DenseClip", "m_ConstantClip"):
+        value = get(clip, field_name)
+        if value is None:
+            result[field_name] = {"present": False}
+            continue
+        fields = attrs(value)
+        summary = {"present": True, "python_type": type(value).__name__}
+        for key, item in fields.items():
+            if key.startswith("m_") or key in ("data", "curve", "time", "beginTime", "sampleRate", "frameCount"):
+                try:
+                    length = len(item)
+                except Exception:
+                    length = None
+                entry = {"python_type": type(item).__name__, "length": length}
+                if isinstance(item, (list, tuple)):
+                    entry["samples"] = [repr(x)[:180] for x in item[:4]]
+                elif length is None:
+                    entry["sample"] = repr(item)[:240]
+                summary[key] = entry
+        result[field_name] = summary
+    return result
+
 def compact_keyframe(kf, owner_file, resolve):
     kd = attrs(kf)
     value = kd.get("value", kd.get("m_Value"))
@@ -440,6 +468,7 @@ for obj in objects:
     streamed_pptr_curves, streamed_pptr_diagnostics = decode_streamed_pptr_curves(
         muscle_clip, generic, mapping_rows, ck[0], resolve, sprite_name
     )
+    muscle_clip_payload_diagnostics = inspect_muscle_clip_payload(muscle_clip)
     clip_fields = attrs(d)
     pptr_curves_value = clip_fields.get("m_PPtrCurves")
     pptr_curves = seq(pptr_curves_value)
@@ -530,6 +559,7 @@ for obj in objects:
             "streamed_pptr_curve_count": len(streamed_pptr_curves),
             "streamed_pptr_curves": streamed_pptr_curves,
             "streamed_pptr_diagnostics": streamed_pptr_diagnostics,
+            "muscle_clip_payload_diagnostics": muscle_clip_payload_diagnostics,
             "hierarchy_candidates": relative_candidates.get(ck, [])[:10]
         })
 
