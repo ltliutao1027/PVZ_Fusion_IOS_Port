@@ -14,6 +14,7 @@ ANIM = Path("unity-plant-animation-state-sprite-report.json")
 PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
 CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
+RAW_ANIM = Path("unity-raw-animation-index-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
 
 def load(path):
@@ -26,6 +27,23 @@ anim = load(ANIM)
 plant_runtime = load(PLANT_RUNTIME)
 controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
+raw_animation_report = load(RAW_ANIM)
+raw_animation_by_clip_key = {}
+for clip in raw_animation_report.get("animation_objects", []):
+    if clip.get("type") != "AnimationClip":
+        continue
+    key = [clip.get("assets_file"), int(clip["path_id"])]
+    fields = clip.get("top_level_fields", {})
+    raw_animation_by_clip_key[json.dumps(key, sort_keys=True)] = {
+        "byte_size": clip.get("byte_size"),
+        "pptr_curve_count": (fields.get("m_PPtrCurves") or {}).get("length"),
+        "float_curve_count": (fields.get("m_FloatCurves") or {}).get("length"),
+        "position_curve_count": (fields.get("m_PositionCurves") or {}).get("length"),
+        "rotation_curve_count": (fields.get("m_RotationCurves") or {}).get("length"),
+        "scale_curve_count": (fields.get("m_ScaleCurves") or {}).get("length"),
+        "compressed_rotation_curve_count": (fields.get("m_CompressedRotationCurves") or {}).get("length"),
+        "muscle_clip_size": fields.get("m_MuscleClipSize")
+    }
 sprite_bindings_by_clip_key = {}
 for binding in sprite_binding_report.get("rows", []):
     clip_key = binding.get("clip_key")
@@ -53,6 +71,7 @@ for controller_row in controller_links_report.get("controllers", []):
                 "base_clip_name": original.get("clip_name"),
                 "override_clip_key": override_target,
                 "override_clip_name": override.get("clip_name"),
+                "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
                 "resolution": override.get("resolution"),
                 "override_sprite_binding_count": len(sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
                 "override_sprite_path_match_count": sum(bool(row.get("candidate_relative_paths")) for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
