@@ -147,11 +147,47 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             slot_to_binding[slot] = binding_index
             slot += 1
 
+    # Preserve the exact flattened-slot layout so clips with PPtr mappings
+    # but no decoded curves can be diagnosed without guessing dimensions.
+    binding_slot_ranges = []
+    slot_cursor = 0
+    pptr_slots = set()
+    for binding_index, binding in enumerate(generic_bindings):
+        bd = attrs(binding)
+        type_id = bd.get("typeID")
+        attribute = bd.get("attribute")
+        dimensions = 1
+        if type_id == 4:
+            if attribute in (1, 3, 4):
+                dimensions = 3
+            elif attribute == 2:
+                dimensions = 4
+        start_slot = slot_cursor
+        end_slot = slot_cursor + dimensions - 1
+        is_pptr = bool(get(binding, "isPPtrCurve", False))
+        binding_slot_ranges.append({
+            "generic_binding_index": binding_index,
+            "slot_start": start_slot,
+            "slot_end": end_slot,
+            "slot_count": dimensions,
+            "is_pptr_curve": is_pptr,
+            "path_hash": scalar(bd.get("path")),
+            "attribute": scalar(attribute),
+            "type_id": scalar(type_id),
+            "class_id": scalar(bd.get("classID"))
+        })
+        if is_pptr:
+            pptr_slots.update(range(start_slot, end_slot + 1))
+        slot_cursor += dimensions
+
     frames = []
     offset = 0
     record_count = 0
     malformed = False
     reason = None
+    stream_slot_counts = Counter()
+    stream_slot_samples = []
+    stream_value_samples = []
     while offset < len(raw):
         if len(raw) - offset < 8:
             malformed, reason = True, "trailing-frame-header"
@@ -167,6 +203,24 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
             coeff = struct.unpack_from("<4f", raw, offset + 4)
             offset += 20
             record_count += 1
+            stream_slot_counts[curve_slot] += 1
+            if len(stream_slot_samples) < 160:
+                binding_index_for_sample = slot_to_binding.get(curve_slot)
+                binding_sample = attrs(generic_bindings[binding_index_for_sample]) if binding_index_for_sample is not None else {}
+                stream_slot_samples.append({
+                    "curve_slot": curve_slot,
+                    "occurrences_so_far": stream_slot_counts[curve_slot],
+                    "mapped_binding_index": binding_index_for_sample,
+                    "mapped_is_pptr": bool(get(generic_bindings[binding_index_for_sample], "isPPtrCurve", False)) if binding_index_for_sample is not None else None,
+                    "mapped_path_hash": scalar(binding_sample.get("path")) if binding_sample else None,
+                    "coefficients": [scalar(x) for x in coeff]
+                })
+            if len(stream_value_samples) < 160:
+                stream_value_samples.append({
+                    "curve_slot": curve_slot,
+                    "coefficients": [scalar(x) for x in coeff],
+                    "value_coeff_3": scalar(coeff[3])
+                })
             binding_index = slot_to_binding.get(curve_slot)
             if binding_index is None:
                 continue
@@ -220,7 +274,18 @@ def decode_streamed_pptr_curves(muscle_clip, generic_bindings, mapping_rows, own
     return result, {"word_count": len(words), "frame_count": len(frames),
                     "record_count": record_count, "malformed": malformed,
                     "malformed_reason": reason, "remaining_byte_count": len(raw) - offset,
-                    "flattened_curve_slot_count": slot}
+                    "flattened_curve_slot_count": slot,
+                    "stream_curve_slot_unique_count": len(stream_slot_counts),
+                    "stream_curve_slot_frequency": [
+                        {"curve_slot": k, "occurrences": v,
+                         "mapped_binding_index": slot_to_binding.get(k),
+                         "mapped_is_pptr": bool(get(generic_bindings[slot_to_binding[k]], "isPPtrCurve", False)) if k in slot_to_binding else None}
+                        for k, v in sorted(stream_slot_counts.items())
+                    ],
+                    "pptr_binding_slot_ranges": [r for r in binding_slot_ranges if r["is_pptr_curve"]],
+                    "all_binding_slot_ranges": binding_slot_ranges,
+                    "stream_slot_samples": stream_slot_samples,
+                    "stream_value_samples": stream_value_samples}
 
 def compact_keyframe(kf, owner_file, resolve):
     kd = attrs(kf)
