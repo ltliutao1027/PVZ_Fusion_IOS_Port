@@ -157,6 +157,7 @@ for o in objects:
         controllers[k] = {
             "type": t, "name": nm(d), "clip_ptrs": clip_ptrs,
             "base_controller_ptr": ptr(get(d, "m_Controller")) if t == "AnimatorOverrideController" else None,
+        "base_controller_ptr_debug": (str(get(d, "m_Controller"))[:240] if t == "AnimatorOverrideController" else None),
             "tos_count": len(tos_items), "tos_samples": tos_items[:80],
             "field_names": sorted(attrs(d).keys())
         }
@@ -174,6 +175,22 @@ def resolve_target(p, owner_file, expected_type=None):
     if len(candidates) == 1:
         return key(candidates[0]), "unique-path-id-candidate"
     return None, "external-unresolved" if not candidates else "external-ambiguous"
+
+# Build exact clip-set fingerprints for base AnimatorControllers. Override
+# controllers retain their original clip PPtrs; matching the complete resolved
+# original-clip set provides a second deterministic route to the base graph
+# when UnityPy does not expose m_Controller as a readable PPtr.
+base_controller_clip_sets = {}
+for base_key, base_data in controllers.items():
+    if base_data.get("type") != "AnimatorController":
+        continue
+    resolved = set()
+    for clip_ptr in base_data.get("clip_ptrs", []):
+        target, status = resolve_target(clip_ptr, base_key[0], "AnimationClip")
+        if target:
+            resolved.add(tuple(target))
+    if resolved:
+        base_controller_clip_sets[base_key] = resolved
 
 controller_rows = []
 controller_clip_links = 0
@@ -196,7 +213,25 @@ for ck, c in controllers.items():
                 controller_clip_links += 1
             else:
                 controller_clip_unresolved[status] += 1
-    base_target, base_status = resolve_target(c.get("base_controller_ptr"), ck[0], "AnimatorController") if c.get("base_controller_ptr") else (None, "not-override")
+    base_target, base_status = resolve_target(c.get("base_controller_ptr"), ck[0], "AnimatorController") if c.get("base_controller_ptr") else (None, "base-pointer-unavailable")
+    if c.get("type") == "AnimatorOverrideController" and not base_target:
+        original_targets = set()
+        for pair in c.get("clip_ptrs", []):
+            original_ptr = pair.get("m_OriginalClip") if isinstance(pair, dict) else None
+            original_target, _ = resolve_target(original_ptr, ck[0], "AnimationClip")
+            if original_target:
+                original_targets.add(tuple(original_target))
+        candidates = [
+            candidate_key for candidate_key, clip_set in base_controller_clip_sets.items()
+            if original_targets and clip_set == original_targets
+        ]
+        if len(candidates) == 1:
+            base_target = candidates[0]
+            base_status = "exact-original-clip-set-match"
+        elif len(candidates) > 1:
+            base_status = "ambiguous-original-clip-set-match"
+        else:
+            base_status = "no-exact-original-clip-set-match"
     base_controller = controllers.get(base_target) if base_target else None
     controller_rows.append({
         "key": list(ck), **c,
