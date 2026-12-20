@@ -102,33 +102,52 @@ for controller in controllers:
         "base_plant_method_signatures": base_methods
     })
 
-unique_assignments = {}
+# Use the reconstructed plant runtime report as the authoritative inventory.
+# Controller-name matching is supplemental and must not drop special prefabs.
+controller_links_by_key = {}
 for row in rows:
-    enum_name = (row.get("matching_plant_type_enum") or {}).get("name")
     for assignment in row["serialized_runtime_animator_assignments"]:
         key = json.dumps(assignment.get("animator_key"), sort_keys=True)
-        item = unique_assignments.setdefault(key, {
-            **assignment,
+        link = controller_links_by_key.setdefault(key, {
             "controller_names": [],
             "controller_enum_plant_types": []
         })
-        if row["animator_controller"] not in item["controller_names"]:
-            item["controller_names"].append(row["animator_controller"])
-        if enum_name and enum_name not in item["controller_enum_plant_types"]:
-            item["controller_enum_plant_types"].append(enum_name)
+        enum_name = (row.get("matching_plant_type_enum") or {}).get("name")
+        if row["animator_controller"] not in link["controller_names"]:
+            link["controller_names"].append(row["animator_controller"])
+        if enum_name and enum_name not in link["controller_enum_plant_types"]:
+            link["controller_enum_plant_types"].append(enum_name)
 
-unique_animators = list(unique_assignments.values())
-for item in unique_animators:
-    actual = set(item.get("matched_plant_types") or [])
-    expected = set(item.get("controller_enum_plant_types") or [])
+unique_animators = []
+for animator in runtime_animators:
+    key = json.dumps(animator.get("animator_key"), sort_keys=True)
+    link = controller_links_by_key.get(key, {})
+    item = {
+        "animator_key": animator.get("animator_key"),
+        "game_object_name": animator.get("game_object_name"),
+        "controller_name": animator.get("controller_name"),
+        "matched_plant_types": animator.get("matched_plant_types", []),
+        "hierarchy": animator.get("hierarchy", []),
+        "sprite_renderer_count": animator.get("sprite_renderer_count"),
+        "resolved_sprite_link_count": animator.get("resolved_sprite_link_count"),
+        "controller_names": link.get("controller_names", []),
+        "controller_enum_plant_types": link.get("controller_enum_plant_types", [])
+    }
+    actual = set(item["matched_plant_types"])
+    expected = set(item["controller_enum_plant_types"])
     item["enum_hierarchy_match"] = sorted(actual & expected)
     item["enum_hierarchy_mismatch"] = sorted(expected - actual)
+    item["has_controller_name_link"] = bool(item["controller_names"])
+    unique_animators.append(item)
 
 unique_confirmed_assignments = [
     item for item in unique_animators if item["enum_hierarchy_match"]
 ]
 unique_unconfirmed_assignments = [
     item for item in unique_animators if not item["enum_hierarchy_match"]
+]
+runtime_animators_without_controller_name_link = [
+    item for item in unique_animators if not item["has_controller_name_link"]
 ]
 report = {
     "controller_count": len(rows),
@@ -138,9 +157,11 @@ report = {
     "controllers_with_plant_type_confirmed_serialized_animator": sum(bool(r["serialized_runtime_animators_matching_enum_plant_type"]) for r in rows),
     "serialized_runtime_animator_assignment_count_including_repeated_controller_names": sum(len(r["serialized_runtime_animator_assignments"]) for r in rows),
     "serialized_runtime_animators_matching_enum_plant_type_count_including_repeated_controller_names": sum(len(r["serialized_runtime_animators_matching_enum_plant_type"]) for r in rows),
-    "unique_serialized_runtime_animator_assignment_count": len(unique_assignments),
+    "unique_serialized_runtime_animator_assignment_count": len(unique_animators),
     "unique_serialized_runtime_animators_matching_enum_plant_type_count": len(unique_confirmed_assignments),
     "unique_serialized_runtime_animators_without_enum_hierarchy_match_count": len(unique_unconfirmed_assignments),
+    "runtime_animators_without_controller_name_link_count": len(runtime_animators_without_controller_name_link),
+    "runtime_animators_without_controller_name_link": runtime_animators_without_controller_name_link,
     "unique_serialized_runtime_animators": unique_animators,
     "unique_serialized_runtime_animators_without_enum_hierarchy_match": unique_unconfirmed_assignments,
     "unique_serialized_runtime_animators_matching_enum_plant_type": unique_confirmed_assignments,
@@ -165,6 +186,7 @@ print(json.dumps({
     "controllers_with_plant_type_confirmed_serialized_animator": report["controllers_with_plant_type_confirmed_serialized_animator"],
     "unique_serialized_runtime_animator_assignment_count": report["unique_serialized_runtime_animator_assignment_count"],
     "unique_serialized_runtime_animators_matching_enum_plant_type_count": report["unique_serialized_runtime_animators_matching_enum_plant_type_count"],
+    "runtime_animators_without_controller_name_link_count": report["runtime_animators_without_controller_name_link_count"],
     "unique_serialized_runtime_animators_without_enum_hierarchy_match_count": report["unique_serialized_runtime_animators_without_enum_hierarchy_match_count"],
     "plant_type_enum_member_count": len(enum_values),
     "base_plant_relevant_field_count": len(base_fields),
