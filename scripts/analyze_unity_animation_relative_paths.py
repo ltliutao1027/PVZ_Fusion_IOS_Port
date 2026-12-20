@@ -657,13 +657,14 @@ report={
  ],
  "binding_target_samples":binding_target_samples,
  "active_muscle_clip_animator_binding_matches":active_muscle_clip_animator_binding_matches,
- "active_muscle_clip_global_hierarchy_candidates":{
-   str(clip_id):{
+ "active_muscle_clip_global_hierarchy_candidates":[
+   {
+     "clip_key":list(clip_id),
      "candidate_animator_hierarchy_count":len(candidates),
      "top_candidates":sorted(candidates,key=lambda x:(x["matched_generic_binding_count"],x["coverage_ratio"]),reverse=True)[:10]
    }
    for clip_id,candidates in sorted(focused_clip_global_candidate_scores.items())
- },
+ ],
  "plant_state_clip_binding_candidates":[
    {
      "clip_key":list(clip_key),
@@ -679,7 +680,7 @@ report={
          )
        }
        for candidate in sorted(
-         focused_clip_global_candidate_scores.get(clip_key[1],[]),
+         focused_clip_global_candidate_scores.get(clip_key,[]),
          key=lambda x:(
            any(x.get("animator_controller_key")==r.get("controller_key") for r in state_refs),
            x["matched_generic_binding_count"],x["coverage_ratio"]
