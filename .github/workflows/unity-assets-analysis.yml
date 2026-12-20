@@ -217,6 +217,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_reanim_resources.py
           python3 scripts/analyze_unity_reanim_resources.py
 
+      - name: Index raw Unity SpriteAtlas Sprite and Texture2D objects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_raw_object_index.py
+          python3 scripts/analyze_unity_raw_object_index.py
+
       - name: Map SpriteAtlas entries to textures and exported PNG candidates
         if: success()
         run: |
@@ -228,12 +234,6 @@ jobs:
         run: |
           python3 -m py_compile scripts/analyze_unity_sprite_texture_candidates.py
           python3 scripts/analyze_unity_sprite_texture_candidates.py
-
-      - name: Index raw Unity SpriteAtlas Sprite and Texture2D objects
-        if: success()
-        run: |
-          python3 -m py_compile scripts/analyze_unity_raw_object_index.py
-          python3 scripts/analyze_unity_raw_object_index.py
 
       - name: Index raw Unity animation clips and controllers
         if: success()
