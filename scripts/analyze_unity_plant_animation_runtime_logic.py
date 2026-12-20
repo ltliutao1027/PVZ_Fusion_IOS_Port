@@ -161,6 +161,24 @@ for controller_row in controller_links_report.get("controllers", []):
                 "override_clip_name": override.get("clip_name"),
                 "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
                 "override_clip_pptr_curve_evidence": pptr_clip_evidence(override_target),
+                "base_override_pptr_binding_comparison": {
+                    "base_bindings": pptr_clip_evidence(original_target).get("pptr_generic_binding_details", []),
+                    "override_bindings": pptr_clip_evidence(override_target).get("pptr_generic_binding_details", []),
+                    "binding_index_pairs": [{
+                        "generic_binding_index": base_binding.get("generic_binding_index"),
+                        "base_path_hash": base_binding.get("path_hash"),
+                        "override_path_hash": next((
+                            override_binding.get("path_hash")
+                            for override_binding in pptr_clip_evidence(override_target).get("pptr_generic_binding_details", [])
+                            if override_binding.get("generic_binding_index") == base_binding.get("generic_binding_index")
+                        ), None),
+                        "path_hash_changed": base_binding.get("path_hash") != next((
+                            override_binding.get("path_hash")
+                            for override_binding in pptr_clip_evidence(override_target).get("pptr_generic_binding_details", [])
+                            if override_binding.get("generic_binding_index") == base_binding.get("generic_binding_index")
+                        ), None)
+                    } for base_binding in pptr_clip_evidence(original_target).get("pptr_generic_binding_details", [])]
+                },
                 "resolution": override.get("resolution"),
                 "override_sprite_binding_count": len(sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
                 "override_sprite_path_match_count": sum(bool(row.get("candidate_relative_paths")) for row in sprite_bindings_by_clip_key.get(json.dumps(override_target, sort_keys=True), [])),
