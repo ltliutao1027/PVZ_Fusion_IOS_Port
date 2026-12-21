@@ -35,7 +35,16 @@ stats=Counter()
 rows=[]
 for atlas in report.get("atlas_reports",[]):
     for sprite in atlas.get("sprite_entries",[]):
-        rect=sprite.get("texture_rect") or {}\n        texture_ref=sprite.get("texture_ref") or {}\n        texture_collection=texture_ref.get("m_Collection")\n        texture_path_id=str(texture_ref.get("m_PathID","0"))\n        texture_object=texture_object_index.get((texture_collection,texture_path_id))\n        if texture_path_id=="0": texture_object_status="null_reference"\n        elif texture_object: texture_object_status="resolved_texture2d_object"\n        elif not OBJECT_INDEX_REPORT.exists(): texture_object_status="object_index_unavailable"\n        else: texture_object_status="unresolved_texture2d_object"\n        texture_ref_status_counts[texture_object_status]+=1
+        rect=sprite.get("texture_rect") or {}
+        texture_ref=sprite.get("texture_ref") or {}
+        texture_collection=texture_ref.get("m_Collection")
+        texture_path_id=str(texture_ref.get("m_PathID","0"))
+        texture_object=texture_object_index.get((texture_collection,texture_path_id))
+        if texture_path_id=="0": texture_object_status="null_reference"
+        elif texture_object: texture_object_status="resolved_texture2d_object"
+        elif not OBJECT_INDEX_REPORT.exists(): texture_object_status="object_index_unavailable"
+        else: texture_object_status="unresolved_texture2d_object"
+        texture_ref_status_counts[texture_object_status]+=1
         rw=rect.get("m_Width"); rh=rect.get("m_Height")
         try: rwf=float(rw); rhf=float(rh)
         except (TypeError,ValueError): rwf=rhf=None
