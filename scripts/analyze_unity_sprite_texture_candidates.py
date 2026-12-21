@@ -49,6 +49,21 @@ for atlas in report.get("atlas_reports",[]):
         rw=rect.get("m_Width"); rh=rect.get("m_Height")
         try: rwf=float(rw); rhf=float(rh)
         except (TypeError,ValueError): rwf=rhf=None
+        texture_fields=(texture_object or {}).get("top_level_fields",{})
+        texture_width=texture_fields.get("m_Width")
+        texture_height=texture_fields.get("m_Height")
+        texture_rect_fits=None
+        if rwf is not None and rhf is not None and texture_width is not None and texture_height is not None:
+            x=float(rect.get("m_X",0)); y=float(rect.get("m_Y",0))
+            texture_rect_fits=(x>=0 and y>=0 and x+rwf<=float(texture_width)+1 and y+rhf<=float(texture_height)+1)
+        texture_object_summary=None
+        if texture_object:
+            texture_object_summary={"type":texture_object.get("type"),
+              "assets_file":texture_object.get("assets_file"),"path_id":texture_object.get("path_id"),
+              "name":texture_fields.get("m_Name"),"width":texture_width,"height":texture_height,
+              "texture_format":texture_fields.get("m_TextureFormat"),
+              "complete_image_size":texture_fields.get("m_CompleteImageSize"),
+              "stream_data":texture_fields.get("m_StreamData")}
         candidates=[]
         for rel in sprite.get("png_candidates",[]):
             p=ROOT/rel
@@ -77,7 +92,8 @@ for atlas in report.get("atlas_reports",[]):
             candidates.append({"file":rel,**info,"classification":classification,
                                "rect_bounds_valid":fits,"edge_margins_px":margins})
         rows.append({"atlas":atlas.get("file"),"sprite_name":sprite.get("sprite_name"),
-          "texture_ref":sprite.get("texture_ref"),"texture_rect":rect,
+          "texture_ref":sprite.get("texture_ref"),"texture_object":texture_object_summary,
+          "texture_rect":rect,"texture_rect_fits_referenced_texture":texture_rect_fits,
           "candidate_count":len(candidates),"png_candidates":candidates})
 # Also summarize PNG dimensions grouped by exported folder to expose likely atlas sheets.
 folder_dims=Counter()
@@ -115,8 +131,10 @@ for row in rows:
     else:
         group="candidate_without_geometry_match"
     resolution_groups[group]+=1
+texture_rect_fit_counts=Counter(str(row.get("texture_rect_fits_referenced_texture")) for row in rows)
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
      "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
+     "referenced_texture_rect_fit_counts":dict(texture_rect_fit_counts),
      "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
