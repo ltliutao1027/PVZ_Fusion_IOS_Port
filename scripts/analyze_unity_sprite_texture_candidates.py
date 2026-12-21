@@ -114,7 +114,8 @@ for row in rows:
     else:
         group="candidate_without_geometry_match"
     resolution_groups[group]+=1
-out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),\n     "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
+out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+     "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
      "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
