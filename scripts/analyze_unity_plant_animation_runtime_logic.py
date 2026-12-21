@@ -46,6 +46,8 @@ for atlas in atlas_map_report.get("atlas_reports", []):
             "atlas_name": atlas.get("name"),
             "atlas_object_ref": atlas.get("atlas_object_ref"),
             "packed_sprite_entry": entry.get("packed_sprite_entry"),
+            "packed_sprite_render_data_key": entry.get("packed_sprite_render_data_key"),
+            "packed_sprite_render_data_key_exact_match": entry.get("packed_sprite_render_data_key_exact_match"),
             "texture_ref": entry.get("texture_ref"),
             "texture_rect": entry.get("texture_rect"),
             "texture_rect_offset": entry.get("texture_rect_offset"),
@@ -85,6 +87,21 @@ for candidates in atlas_sprite_candidates_by_name.values():
             )
         except (TypeError, ValueError):
             candidate["texture_object_evidence"] = None
+def sprite_render_data_key_matches(sprite_identity, atlas_key):
+    render_key = (sprite_identity or {}).get("m_RenderDataKey")
+    if not isinstance(render_key, list) or len(render_key) != 2 or not isinstance(render_key[0], dict):
+        return None
+    if not isinstance(atlas_key, dict):
+        return None
+    guid = render_key[0]
+    pairs = (
+        ("data_0_", "m_Data_0_"),
+        ("data_1_", "m_Data_1_"),
+        ("data_2_", "m_Data_2_"),
+        ("data_3_", "m_Data_3_")
+    )
+    return all(guid.get(left) == atlas_key.get(right) for left, right in pairs) and render_key[1] == atlas_key.get("Value")
+
 raw_sprite_objects_by_key = {}
 for obj in raw_object_report.get("target_objects", []):
     if obj.get("type") != "Sprite":
@@ -114,6 +131,19 @@ for obj in raw_object_report.get("target_objects", []):
             )
         except (TypeError, ValueError):
             pass
+    sprite_identity = obj.get("sprite_serialized_identity") or {}
+    sprite_atlas_candidates = []
+    for atlas_candidate in atlas_sprite_candidates_by_name.get(fields.get("m_Name"), []):
+        candidate = dict(atlas_candidate)
+        candidate["animation_sprite_render_data_key_match"] = sprite_render_data_key_matches(
+            sprite_identity, candidate.get("packed_sprite_render_data_key")
+        )
+        packed_ref = candidate.get("packed_sprite_entry") or {}
+        candidate["animation_sprite_is_packed_entry_object"] = (
+            packed_ref.get("m_Collection") == obj.get("assets_file")
+            and str(packed_ref.get("m_PathID")) == str(obj.get("path_id"))
+        )
+        sprite_atlas_candidates.append(candidate)
     raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
         "object_key": object_key,
         "name": fields.get("m_Name"),
@@ -122,8 +152,9 @@ for obj in raw_object_report.get("target_objects", []):
         "atlas_tag_count": (fields.get("m_AtlasTags") or {}).get("length"),
         "sprite_atlas_refs": atlas_refs,
         "sprite_render_data": render_data,
+        "sprite_serialized_identity": sprite_identity,
         "texture_object_evidence": texture_evidence,
-        "same_name_sprite_atlas_candidates": atlas_sprite_candidates_by_name.get(fields.get("m_Name"), [])
+        "same_name_sprite_atlas_candidates": sprite_atlas_candidates
     }
 pptr_curve_report = load(PPTR_CURVES)
 animation_hierarchy_report = load(ANIMATION_HIERARCHY)
