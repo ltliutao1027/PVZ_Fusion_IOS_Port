@@ -143,6 +143,17 @@ for obj in raw_object_report.get("target_objects", []):
             packed_ref.get("m_Collection") == obj.get("assets_file")
             and str(packed_ref.get("m_PathID")) == str(obj.get("path_id"))
         )
+        candidate["atlas_packed_entry_identity_verified"] = (
+            candidate.get("packed_sprite_render_data_key_exact_match") is True
+        )
+        if candidate["animation_sprite_is_packed_entry_object"]:
+            candidate["animation_sprite_atlas_relation"] = "exact_packed_sprite_object"
+        elif candidate["animation_sprite_render_data_key_match"] is True:
+            candidate["animation_sprite_atlas_relation"] = "render_data_key_match"
+        elif candidate["animation_sprite_render_data_key_match"] is False:
+            candidate["animation_sprite_atlas_relation"] = "same_name_only_identity_mismatch"
+        else:
+            candidate["animation_sprite_atlas_relation"] = "identity_unavailable"
         sprite_atlas_candidates.append(candidate)
     raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
         "object_key": object_key,
