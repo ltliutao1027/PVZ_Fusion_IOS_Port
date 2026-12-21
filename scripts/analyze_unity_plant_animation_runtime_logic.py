@@ -102,8 +102,25 @@ def pptr_clip_evidence(clip_key):
             row for row in serialized_bindings
             if row.get("path_hash") == path_hash and not row.get("is_pptr_curve")
         ]
+        same_index_rows = [
+            row for row in serialized_bindings
+            if row.get("binding_index") == binding.get("generic_binding_index")
+        ]
         pptr_binding_path_checks.append({
             "generic_binding_index": binding.get("generic_binding_index"),
+            "serialized_binding_index_match_count": len(same_index_rows),
+            "serialized_binding_index_matches": [{
+                "binding_index": row.get("binding_index"),
+                "path_hash": row.get("path_hash"),
+                "attribute": row.get("attribute"),
+                "type_id": row.get("type_id"),
+                "class_id": row.get("class_id"),
+                "is_pptr_curve": row.get("is_pptr_curve")
+            } for row in same_index_rows],
+            "serialized_binding_index_match_status": (
+                "matched_exact_index" if same_index_rows
+                else "no_serialized_row_at_index"
+            ),
             "path_hash": path_hash,
             "matching_non_pptr_binding_count": len(same_hash_rows),
             "matching_non_pptr_binding_indices": [row.get("binding_index") for row in same_hash_rows],
