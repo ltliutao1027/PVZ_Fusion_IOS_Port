@@ -245,8 +245,14 @@ jobs:
       - name: Validate SpriteAtlas PNG candidates against texture rectangles
         if: success()
         run: |
-          python3 -m py_compile scripts/analyze_unity_sprite_texture_candidates.py
+          python3 -m py_compile scripts/analyze_unity_sprite_texture_candidates.py scripts/extract_unity_referenced_texture2d_raw.py
           python3 scripts/analyze_unity_sprite_texture_candidates.py
+
+      - name: Extract raw bytes for referenced Texture2D objects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_referenced_texture2d_raw.py
+          python3 scripts/extract_unity_referenced_texture2d_raw.py
 
       - name: Index raw Unity animation clips and controllers
         if: success()
@@ -470,6 +476,8 @@ jobs:
             unity-reanim-resource-report.json
             unity-sprite-atlas-map-report.json
             unity-sprite-texture-validation-report.json
+            unity-texture2d-raw-extraction-report.json
+            work/texture2d-raw/
             unity-raw-object-index-report.json
             unity-fusion-recipes-report.json
             unity-raw-animation-index-report.json
