@@ -34,6 +34,8 @@ if OBJECT_INDEX_REPORT.exists():
 stats=Counter()
 texture_ref_status_counts=Counter()
 rows=[]
+stream_range_status_counts=Counter()
+stream_path_stats={}
 for atlas in report.get("atlas_reports",[]):
     for sprite in atlas.get("sprite_entries",[]):
         rect=sprite.get("texture_rect") or {}
@@ -91,9 +93,33 @@ for atlas in report.get("atlas_reports",[]):
                          "top":round(info["height"]-(y+rhf),4)}
             candidates.append({"file":rel,**info,"classification":classification,
                                "rect_bounds_valid":fits,"edge_margins_px":margins})
+        stream_data=(texture_fields.get("m_StreamData") or {})
+        stream_offset=stream_data.get("offset")
+        stream_size=stream_data.get("size")
+        stream_path=stream_data.get("path")
+        stream_range_valid=None
+        stream_range_end=None
+        try:
+            if stream_offset is not None and stream_size is not None:
+                stream_offset=int(stream_offset); stream_size=int(stream_size)
+                stream_range_valid=(stream_offset>=0 and stream_size>=0)
+                stream_range_end=stream_offset+stream_size
+                key=stream_path or "<no_path>"
+                if key not in stream_path_stats:
+                    stream_path_stats[key]={"count":0,"max_end":0,"total_declared_size":0}
+                stream_path_stats[key]["count"]+=1
+                stream_path_stats[key]["max_end"]=max(stream_path_stats[key]["max_end"],stream_range_end)
+                stream_path_stats[key]["total_declared_size"]+=stream_size
+                stream_range_status_counts[str(stream_range_valid)]+=1
+            else:
+                stream_range_status_counts["missing_offset_or_size"]+=1
+        except (TypeError,ValueError):
+            stream_range_status_counts["invalid_offset_or_size"]+=1
         rows.append({"atlas":atlas.get("file"),"sprite_name":sprite.get("sprite_name"),
           "texture_ref":sprite.get("texture_ref"),"texture_object":texture_object_summary,
           "texture_rect":rect,"texture_rect_fits_referenced_texture":texture_rect_fits,
+          "stream_range":{"path":stream_path,"offset":stream_offset,"size":stream_size,
+                          "end_offset_exclusive":stream_range_end,"range_metadata_valid":stream_range_valid},
           "candidate_count":len(candidates),"png_candidates":candidates})
 # Also summarize PNG dimensions grouped by exported folder to expose likely atlas sheets.
 folder_dims=Counter()
@@ -135,6 +161,8 @@ texture_rect_fit_counts=Counter(str(row.get("texture_rect_fits_referenced_textur
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
      "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
      "referenced_texture_rect_fit_counts":dict(texture_rect_fit_counts),
+     "stream_range_status_counts":dict(stream_range_status_counts),
+     "stream_path_range_summaries":stream_path_stats,
      "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
