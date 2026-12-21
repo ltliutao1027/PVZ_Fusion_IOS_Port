@@ -16,6 +16,7 @@ CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 RAW_ANIM = Path("unity-raw-animation-index-report.json")
 RAW_OBJECTS = Path("unity-raw-object-index-report.json")
+ATLAS_MAP = Path("unity-sprite-atlas-map-report.json")
 PPTR_CURVES = Path("unity-animation-pptr-curve-report.json")
 ANIMATION_HIERARCHY = Path("unity-animation-hierarchy-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
@@ -32,6 +33,26 @@ controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
 raw_animation_report = load(RAW_ANIM)
 raw_object_report = load(RAW_OBJECTS)
+atlas_map_report = load(ATLAS_MAP)
+atlas_sprite_candidates_by_name = {}
+for atlas in atlas_map_report.get("atlas_reports", []):
+    for entry in atlas.get("sprite_entries", []):
+        sprite_name = entry.get("sprite_name")
+        if not sprite_name:
+            continue
+        atlas_sprite_candidates_by_name.setdefault(sprite_name, []).append({
+            "evidence_level": "same_name_candidate_only",
+            "atlas_file": atlas.get("file"),
+            "atlas_name": atlas.get("name"),
+            "atlas_object_ref": atlas.get("atlas_object_ref"),
+            "packed_sprite_entry": entry.get("packed_sprite_entry"),
+            "texture_ref": entry.get("texture_ref"),
+            "texture_rect": entry.get("texture_rect"),
+            "texture_rect_offset": entry.get("texture_rect_offset"),
+            "atlas_rect_offset": entry.get("atlas_rect_offset"),
+            "uv_transform": entry.get("uv_transform"),
+            "mapping_basis": entry.get("mapping_basis")
+        })
 raw_texture_objects_by_key = {}
 for obj in raw_object_report.get("target_objects", []):
     if obj.get("type") != "Texture2D":
@@ -51,6 +72,19 @@ for obj in raw_object_report.get("target_objects", []):
         "texture_format": fields.get("m_TextureFormat"),
         "mip_count": fields.get("m_MipCount")
     }
+for candidates in atlas_sprite_candidates_by_name.values():
+    for candidate in candidates:
+        texture_ref = candidate.get("texture_ref") or {}
+        try:
+            texture_key = [
+                texture_ref.get("m_Collection"),
+                int(texture_ref.get("m_PathID"))
+            ]
+            candidate["texture_object_evidence"] = raw_texture_objects_by_key.get(
+                json.dumps(texture_key, sort_keys=True)
+            )
+        except (TypeError, ValueError):
+            candidate["texture_object_evidence"] = None
 raw_sprite_objects_by_key = {}
 for obj in raw_object_report.get("target_objects", []):
     if obj.get("type") != "Sprite":
@@ -88,7 +122,8 @@ for obj in raw_object_report.get("target_objects", []):
         "atlas_tag_count": (fields.get("m_AtlasTags") or {}).get("length"),
         "sprite_atlas_refs": atlas_refs,
         "sprite_render_data": render_data,
-        "texture_object_evidence": texture_evidence
+        "texture_object_evidence": texture_evidence,
+        "same_name_sprite_atlas_candidates": atlas_sprite_candidates_by_name.get(fields.get("m_Name"), [])
     }
 pptr_curve_report = load(PPTR_CURVES)
 animation_hierarchy_report = load(ANIMATION_HIERARCHY)
