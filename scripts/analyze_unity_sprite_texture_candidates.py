@@ -32,6 +32,7 @@ if OBJECT_INDEX_REPORT.exists():
         if obj.get("type")=="Texture2D":
             texture_object_index[(obj.get("assets_file"),str(obj.get("path_id")))]=obj
 stats=Counter()
+texture_ref_status_counts=Counter()
 rows=[]
 for atlas in report.get("atlas_reports",[]):
     for sprite in atlas.get("sprite_entries",[]):
