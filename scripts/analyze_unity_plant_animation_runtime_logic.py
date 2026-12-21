@@ -657,7 +657,8 @@ unique_confirmed_assignments = [
 ]
 unique_unconfirmed_assignments = [
     item for item in unique_animators if not item["enum_hierarchy_match"]
-]variant_or_alias_animators = [
+]
+variant_or_alias_animators = [
     item for item in unique_animators
     if item["classification"] == "variant_or_alias_controller_with_plant_type_evidence"
 ]
