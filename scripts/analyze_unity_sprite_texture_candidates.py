@@ -47,7 +47,16 @@ for atlas in report.get("atlas_reports",[]):
                             "rect_fits_inside_candidate" if fits else
                             "dimensions_do_not_validate_rect")
             stats[classification]+=1
-            candidates.append({"file":rel,**info,"classification":classification})
+            # Report remaining margins around the rectangle, which helps distinguish
+            # a plausible atlas sheet from a coincidental dimension match.
+            margins=None
+            if rwf is not None and rhf is not None:
+                x=float(rect.get("m_X",0)); y=float(rect.get("m_Y",0))
+                margins={"left":round(x,4),"bottom":round(y,4),
+                         "right":round(info["width"]-(x+rwf),4),
+                         "top":round(info["height"]-(y+rhf),4)}
+            candidates.append({"file":rel,**info,"classification":classification,
+                               "rect_bounds_valid":fits,"edge_margins_px":margins})
         rows.append({"atlas":atlas.get("file"),"sprite_name":sprite.get("sprite_name"),
           "texture_ref":sprite.get("texture_ref"),"texture_rect":rect,
           "candidate_count":len(candidates),"png_candidates":candidates})
@@ -60,7 +69,13 @@ for p in ROOT.rglob("*.png"):
         folder_dims[(folder,info["width"],info["height"])]+=1
 largest=sorted(({"folder":k[0],"width":k[1],"height":k[2],"count":v}
                 for k,v in folder_dims.items()),key=lambda x:x["count"],reverse=True)[:100]
+atlas_stats=Counter()
+for row in rows:
+    atlas_stats[row.get("atlas") or "<unknown>"] += sum(
+        1 for candidate in row.get("png_candidates",[]) if candidate.get("rect_bounds_valid"))
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+     "valid_rect_candidate_count":sum(atlas_stats.values()),
+     "atlas_valid_rect_candidate_counts":dict(atlas_stats),
      "atlas_sprite_validation":rows,"common_png_dimension_groups":largest,
      "limitations":["PNG filename matches are candidates, not proof of the referenced Texture2D.",
        "A matching sprite-rectangle size suggests an already-exported standalone sprite, not the original atlas texture.",
