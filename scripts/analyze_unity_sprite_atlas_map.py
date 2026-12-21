@@ -9,12 +9,30 @@ OUT=Path("unity-sprite-atlas-map-report.json")
 RAW_INDEX=Path("unity-raw-object-index-report.json")
 raw_index=json.loads(RAW_INDEX.read_text(encoding="utf-8")) if RAW_INDEX.exists() else {"target_objects": []}
 atlas_object_by_name={}
+sprite_object_by_ref={}
 for obj in raw_index.get("target_objects", []):
+    collection=str(obj.get("assets_file") or "").replace("\\\\","/")
     if obj.get("type") == "SpriteAtlas":
         fields=obj.get("top_level_fields", {})
         name=fields.get("m_Name")
         if name:
-            atlas_object_by_name[(str(obj.get("assets_file") or "").replace("\\","/").lower(), str(name).casefold())] = {"m_Collection": obj.get("assets_file"), "m_PathID": obj.get("path_id")}
+            atlas_object_by_name[(collection.lower(), str(name).casefold())] = {"m_Collection": obj.get("assets_file"), "m_PathID": obj.get("path_id")}
+    elif obj.get("type") == "Sprite":
+        sprite_object_by_ref[(collection.lower(), str(obj.get("path_id")))] = obj
+
+def sprite_render_data_key(sprite):
+    identity=sprite.get("sprite_serialized_identity", {}) if isinstance(sprite,dict) else {}
+    key=identity.get("m_RenderDataKey")
+    if not isinstance(key,list) or len(key)!=2 or not isinstance(key[0],dict):
+        return None
+    guid=key[0]
+    names=("data_0_","data_1_","data_2_","data_3_")
+    if not all(name in guid for name in names):
+        return None
+    return {"m_Data_0_":guid["data_0_"],"m_Data_1_":guid["data_1_"],
+            "m_Data_2_":guid["data_2_"],"m_Data_3_":guid["data_3_"],
+            "Value":key[1]}
+
 MAX_JSON=32*1024*1024
 
 def rel(p): return str(p.relative_to(ROOT)).replace("\\","/")
@@ -77,14 +95,26 @@ for p,d in atlas:
         if len(png_candidates)==1: match_one+=1
         elif len(png_candidates)>1: match_multi+=1
         else: match_none+=1
+        packed_ref=ref(pe)
+        packed_obj=None
+        packed_identity_key=None
+        exact_key_match=None
+        if packed_ref and packed_ref.get("m_Collection") is not None and packed_ref.get("m_PathID") is not None:
+            packed_obj=sprite_object_by_ref.get((str(packed_ref["m_Collection"]).replace("\\\\","/").lower(),str(packed_ref["m_PathID"])))
+            packed_identity_key=sprite_render_data_key(packed_obj) if packed_obj else None
+            if packed_identity_key is not None and isinstance(entry.get("Key"),dict):
+                exact_key_match=packed_identity_key == {**entry["Key"],"Value":entry.get("Value")}
         rows.append({
-            "index":i,"sprite_name":n,"packed_sprite_entry":ref(pe),
-            "render_map_key":entry.get("Key"),
+            "index":i,"sprite_name":n,"packed_sprite_entry":packed_ref,
+            "packed_sprite_render_data_key":packed_identity_key,
+            "packed_sprite_render_data_key_exact_match":exact_key_match,
+            "render_map_key":entry.get("Key"),"render_map_value":entry.get("Value"),
             "texture_ref":t,"alpha_texture_ref":a,"texture_rect":rect(value.get("m_TextureRect")),
             "texture_rect_offset":value.get("m_TextureRectOffset"),
             "atlas_rect_offset":value.get("m_AtlasRectOffset"),"uv_transform":value.get("m_UvTransform"),
             "png_candidates":png_candidates[:10],"same_stem_json_candidates":json_candidates[:10],
-            "mapping_basis":"parallel array index; serialized key semantics require verification"
+            "mapping_basis":"packed Sprite m_RenderDataKey exact match" if exact_key_match is True else
+                            "parallel array index; packed Sprite key not verified"
         })
     atlas_name=d.get("m_Name")
     atlas_object_ref=atlas_object_by_name.get(("resources.assets", str(atlas_name or "").casefold()))
