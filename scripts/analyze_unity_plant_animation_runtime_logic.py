@@ -140,15 +140,22 @@ for obj in raw_object_report.get("target_objects", []):
         )
         animation_texture_ref = render_fields.get("texture", {})
         atlas_texture_ref = candidate.get("texture_ref") or {}
+        animation_file_id = str(animation_texture_ref.get("file_id", "0")) if isinstance(animation_texture_ref, dict) else "0"
+        animation_path_id = str(animation_texture_ref.get("path_id", "0")) if isinstance(animation_texture_ref, dict) else "0"
+        # Unity file_id 0 resolves within the Sprite object's own assets file.
+        animation_collection = (
+            obj.get("assets_file") if animation_file_id == "0"
+            else animation_texture_ref.get("collection")
+        ) if isinstance(animation_texture_ref, dict) else None
         animation_texture_key = (
-            animation_texture_ref.get("m_Collection"),
-            str(animation_texture_ref.get("m_PathID"))
-        ) if isinstance(animation_texture_ref, dict) else (None, None)
+            animation_collection, animation_path_id
+        )
         atlas_texture_key = (
             atlas_texture_ref.get("m_Collection"),
             str(atlas_texture_ref.get("m_PathID"))
         ) if isinstance(atlas_texture_ref, dict) else (None, None)
         candidate["animation_sprite_texture_ref"] = animation_texture_ref
+        candidate["animation_sprite_texture_object_key"] = list(animation_texture_key)
         candidate["animation_sprite_atlas_texture_relation"] = (
             "same_texture_object" if animation_texture_key == atlas_texture_key
             and animation_texture_key[0] is not None and animation_texture_key[1] not in ("None", "0")
