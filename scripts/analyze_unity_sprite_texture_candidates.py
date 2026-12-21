@@ -158,11 +158,35 @@ for row in rows:
         group="candidate_without_geometry_match"
     resolution_groups[group]+=1
 texture_rect_fit_counts=Counter(str(row.get("texture_rect_fits_referenced_texture")) for row in rows)
+# Deduplicate per-Sprite records into the actual Texture2D object inventory.
+unique_texture_objects={}
+unique_stream_ranges={}
+for row in rows:
+    obj=row.get("texture_object") or {}
+    ref=row.get("texture_ref") or {}
+    object_key=(ref.get("m_Collection"),str(ref.get("m_PathID","0")))
+    if object_key[1]!="0" and obj:
+        unique_texture_objects[object_key]={
+          "assets_file":obj.get("assets_file"),"path_id":obj.get("path_id"),
+          "name":obj.get("name"),"width":obj.get("width"),"height":obj.get("height"),
+          "texture_format":obj.get("texture_format"),"complete_image_size":obj.get("complete_image_size"),
+          "stream_data":obj.get("stream_data")}
+    sr=row.get("stream_range") or {}
+    if sr.get("path") and sr.get("offset") is not None and sr.get("size") is not None:
+        range_key=(sr["path"],int(sr["offset"]),int(sr["size"]))
+        unique_stream_ranges[range_key]=True
+unique_texture_format_counts=Counter(str(v.get("texture_format")) for v in unique_texture_objects.values())
+unique_stream_path_stats={}
+for path,offset,size in unique_stream_ranges:
+    entry=unique_stream_path_stats.setdefault(path,{"unique_range_count":0,"total_unique_declared_size":0,"max_end":0})
+    entry["unique_range_count"]+=1
+    entry["total_unique_declared_size"]+=size
+    entry["max_end"]=max(entry["max_end"],offset+size)
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
      "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
      "referenced_texture_rect_fit_counts":dict(texture_rect_fit_counts),
      "stream_range_status_counts":dict(stream_range_status_counts),
-     "stream_path_range_summaries":stream_path_stats,
+     "stream_path_range_summaries":stream_path_stats,\n     "unique_texture_object_count":len(unique_texture_objects),\n     "unique_texture_format_counts":dict(unique_texture_format_counts),\n     "unique_stream_range_count":len(unique_stream_ranges),\n     "unique_stream_path_range_summaries":unique_stream_path_stats,\n     "unique_texture_objects":list(unique_texture_objects.values()),
      "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
