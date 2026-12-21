@@ -1090,6 +1090,42 @@ report = {
     "animation_motion_count_across_plant_animators": animation_motion_count,
     "animation_sprite_binding_count_across_plant_animators": animation_sprite_binding_count,
     "animation_sprite_path_match_count_across_plant_animators": animation_sprite_path_match_count,
+    "sprite_texture_crop_summary": {
+        "sprite_object_count": len(raw_sprite_objects_by_key),
+        "geometry_classification_counts": {
+            classification: sum(
+                (item.get("texture_source_geometry") or {}).get("classification") == classification
+                for item in raw_sprite_objects_by_key.values()
+            )
+            for classification in (
+                "texture_matches_sprite_dimensions",
+                "sprite_rect_fits_inside_larger_texture",
+                "sprite_rect_outside_or_incompatible_with_texture",
+                "geometry_unavailable"
+            )
+        },
+        "crop_region_count": sum(
+            bool((item.get("texture_source_geometry") or {}).get("crop_region"))
+            for item in raw_sprite_objects_by_key.values()
+        ),
+        "valid_crop_bounds_count": sum(
+            (item.get("texture_source_geometry") or {}).get("crop_region", {}).get("bounds_valid") is True
+            for item in raw_sprite_objects_by_key.values()
+        ),
+        "invalid_crop_bounds_count": sum(
+            (item.get("texture_source_geometry") or {}).get("crop_region", {}).get("bounds_valid") is False
+            for item in raw_sprite_objects_by_key.values()
+        ),
+        "crop_region_examples": [
+            {
+                "sprite_object_key": item.get("object_key"),
+                "sprite_name": item.get("name"),
+                "geometry": item.get("texture_source_geometry")
+            }
+            for item in raw_sprite_objects_by_key.values()
+            if (item.get("texture_source_geometry") or {}).get("crop_region")
+        ][:25]
+    },
     "override_sprite_evidence_summary": override_sprite_evidence_summary,
     "override_timeline_comparison_summary": override_timeline_comparison_summary,
     "animators_without_animation_profiles": [
