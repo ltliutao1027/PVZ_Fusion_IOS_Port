@@ -206,6 +206,32 @@ for obj in raw_object_report.get("target_objects", []):
             texture_source_geometry["classification"] = "sprite_rect_fits_inside_larger_texture"
         else:
             texture_source_geometry["classification"] = "sprite_rect_outside_or_incompatible_with_texture"
+        if all(isinstance(value, (int, float)) for value in (rect_x, rect_y)):
+            inside = (
+                rect_x >= 0 and rect_y >= 0
+                and rect_x + sprite_width <= texture_width
+                and rect_y + sprite_height <= texture_height
+            )
+            texture_source_geometry["crop_region"] = {
+                "serialized_rect": {
+                    "x": rect_x, "y": rect_y,
+                    "width": sprite_width, "height": sprite_height
+                },
+                "normalized_rect": {
+                    "x": rect_x / texture_width,
+                    "y": rect_y / texture_height,
+                    "width": sprite_width / texture_width,
+                    "height": sprite_height / texture_height
+                },
+                "top_left_origin_candidate": {
+                    "x": rect_x,
+                    "y": texture_height - rect_y - sprite_height,
+                    "width": sprite_width,
+                    "height": sprite_height
+                },
+                "bounds_valid": inside,
+                "coordinate_note": "serialized Unity Sprite Rect is reported as stored; top-left-origin y is a candidate conversion and must be checked against decoded image orientation"
+            }
     raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
         "object_key": object_key,
         "name": fields.get("m_Name"),
