@@ -6,6 +6,7 @@ import json, struct
 
 ROOT=Path("work/primary-export")
 ATLAS_REPORT=Path("unity-sprite-atlas-map-report.json")
+OBJECT_INDEX_REPORT=Path("unity-raw-object-index-report.json")
 OUT=Path("unity-sprite-texture-validation-report.json")
 
 def png_info(path):
@@ -22,11 +23,19 @@ def png_info(path):
 if not ATLAS_REPORT.exists():
     raise SystemExit("Missing unity-sprite-atlas-map-report.json")
 report=json.loads(ATLAS_REPORT.read_text(encoding="utf-8"))
+# Resolve SpriteAtlas texture PPtrs against the raw Unity object index; PNG name/size
+# matching remains heuristic and is kept separate from this object-identity check.
+texture_object_index={}
+if OBJECT_INDEX_REPORT.exists():
+    object_report=json.loads(OBJECT_INDEX_REPORT.read_text(encoding="utf-8"))
+    for obj in object_report.get("target_objects",[]):
+        if obj.get("type")=="Texture2D":
+            texture_object_index[(obj.get("assets_file"),str(obj.get("path_id")))]=obj
 stats=Counter()
 rows=[]
 for atlas in report.get("atlas_reports",[]):
     for sprite in atlas.get("sprite_entries",[]):
-        rect=sprite.get("texture_rect") or {}
+        rect=sprite.get("texture_rect") or {}\n        texture_ref=sprite.get("texture_ref") or {}\n        texture_collection=texture_ref.get("m_Collection")\n        texture_path_id=str(texture_ref.get("m_PathID","0"))\n        texture_object=texture_object_index.get((texture_collection,texture_path_id))\n        if texture_path_id=="0": texture_object_status="null_reference"\n        elif texture_object: texture_object_status="resolved_texture2d_object"\n        elif not OBJECT_INDEX_REPORT.exists(): texture_object_status="object_index_unavailable"\n        else: texture_object_status="unresolved_texture2d_object"\n        texture_ref_status_counts[texture_object_status]+=1
         rw=rect.get("m_Width"); rh=rect.get("m_Height")
         try: rwf=float(rw); rhf=float(rh)
         except (TypeError,ValueError): rwf=rhf=None
@@ -96,7 +105,7 @@ for row in rows:
     else:
         group="candidate_without_geometry_match"
     resolution_groups[group]+=1
-out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),\n     "texture_ref_object_resolution_counts":dict(texture_ref_status_counts),
      "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
