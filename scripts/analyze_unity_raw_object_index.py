@@ -15,10 +15,24 @@ def safe_name(value):
         return "<unprintable>"
 
 def attrs(value):
+    """Read normal instance attributes and public/private slots without invoking arbitrary properties."""
+    result = {}
     try:
-        return vars(value)
+        result.update(vars(value))
     except Exception:
-        return {}
+        pass
+    for cls in type(value).__mro__:
+        slots = getattr(cls, "__slots__", ())
+        if isinstance(slots, str):
+            slots = (slots,)
+        for name in slots:
+            if name in ("__dict__", "__weakref__") or name in result:
+                continue
+            try:
+                result[name] = getattr(value, name)
+            except Exception:
+                continue
+    return result
 
 def file_name(obj):
     af = getattr(obj, "assets_file", None)
@@ -81,7 +95,7 @@ def structured_value(value, depth=0):
     if value_attrs:
         result = {"kind": type(value).__name__}
         for key, child in list(value_attrs.items())[:50]:
-            if key.startswith("_") or key == "object_reader":
+            if key.startswith("__") or key == "object_reader":
                 continue
             result[key] = structured_value(child, depth + 1)
         return result
