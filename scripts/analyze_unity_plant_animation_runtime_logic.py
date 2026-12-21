@@ -32,6 +32,25 @@ controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
 raw_animation_report = load(RAW_ANIM)
 raw_object_report = load(RAW_OBJECTS)
+raw_texture_objects_by_key = {}
+for obj in raw_object_report.get("target_objects", []):
+    if obj.get("type") != "Texture2D":
+        continue
+    try:
+        texture_key = [obj.get("assets_file"), int(obj.get("path_id"))]
+    except (TypeError, ValueError):
+        continue
+    fields = obj.get("top_level_fields", {})
+    raw_texture_objects_by_key[json.dumps(texture_key, sort_keys=True)] = {
+        "object_key": texture_key,
+        "name": fields.get("m_Name"),
+        "byte_size": obj.get("byte_size"),
+        "width": fields.get("m_Width"),
+        "height": fields.get("m_Height"),
+        "complete_image_size": fields.get("m_CompleteImageSize"),
+        "texture_format": fields.get("m_TextureFormat"),
+        "mip_count": fields.get("m_MipCount")
+    }
 raw_sprite_objects_by_key = {}
 for obj in raw_object_report.get("target_objects", []):
     if obj.get("type") != "Sprite":
@@ -46,6 +65,21 @@ for obj in raw_object_report.get("target_objects", []):
         for ref in obj.get("pointer_refs", [])
         if ref.get("field_path") == "$.m_SpriteAtlas"
     ]
+    render_data = obj.get("sprite_render_data", {})
+    render_fields = render_data.get("fields", {}) if isinstance(render_data, dict) else {}
+    texture_ptr = render_fields.get("texture", {})
+    texture_evidence = None
+    if isinstance(texture_ptr, dict) and texture_ptr.get("class") == "PPtr":
+        try:
+            texture_key = [
+                obj.get("assets_file"),
+                int(texture_ptr.get("path_id"))
+            ]
+            texture_evidence = raw_texture_objects_by_key.get(
+                json.dumps(texture_key, sort_keys=True)
+            )
+        except (TypeError, ValueError):
+            pass
     raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
         "object_key": object_key,
         "name": fields.get("m_Name"),
@@ -53,7 +87,8 @@ for obj in raw_object_report.get("target_objects", []):
         "physics_shape_count": (fields.get("m_PhysicsShape") or {}).get("length"),
         "atlas_tag_count": (fields.get("m_AtlasTags") or {}).get("length"),
         "sprite_atlas_refs": atlas_refs,
-        "sprite_render_data": obj.get("sprite_render_data", {})
+        "sprite_render_data": render_data,
+        "texture_object_evidence": texture_evidence
     }
 pptr_curve_report = load(PPTR_CURVES)
 animation_hierarchy_report = load(ANIMATION_HIERARCHY)
