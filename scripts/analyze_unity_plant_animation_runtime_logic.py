@@ -323,6 +323,37 @@ for binding in sprite_binding_report.get("rows", []):
     clip_key = binding.get("clip_key")
     if isinstance(clip_key, list) and len(clip_key) == 2:
         sprite_bindings_by_clip_key.setdefault(json.dumps(clip_key, sort_keys=True), []).append(binding)
+def compare_pptr_sprite_timelines(base_evidence, override_evidence):
+    def timeline(evidence):
+        return [
+            key
+            for check in evidence.get("pptr_binding_path_checks", [])
+            for key in check.get("streamed_pptr_curve_keyframe_timeline", [])
+        ]
+    base_rows = timeline(base_evidence or {})
+    override_rows = timeline(override_evidence or {})
+    if not base_rows or not override_rows:
+        return {
+            "comparison_status": "insufficient_timeline_evidence",
+            "base_keyframe_count": len(base_rows),
+            "override_keyframe_count": len(override_rows),
+            "sprite_name_sequence_changed": None,
+            "sprite_object_reference_sequence_changed": None
+        }
+    base_names = [(row.get("time"), row.get("sprite_name")) for row in base_rows]
+    override_names = [(row.get("time"), row.get("sprite_name")) for row in override_rows]
+    base_objects = [(row.get("time"), row.get("sprite_key")) for row in base_rows]
+    override_objects = [(row.get("time"), row.get("sprite_key")) for row in override_rows]
+    return {
+        "comparison_status": "compared",
+        "base_keyframe_count": len(base_rows),
+        "override_keyframe_count": len(override_rows),
+        "sprite_name_sequence_changed": base_names != override_names,
+        "sprite_object_reference_sequence_changed": base_objects != override_objects,
+        "base_timeline": base_rows,
+        "override_timeline": override_rows
+    }
+
 # Per-AnimatorOverrideController substitutions; one base graph may be shared
 # by multiple prefabs with different effective animation clips.
 override_clips_by_controller_key = {}
@@ -348,6 +379,10 @@ for controller_row in controller_links_report.get("controllers", []):
                 "override_clip_name": override.get("clip_name"),
                 "override_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(override_target, sort_keys=True)),
                 "override_clip_pptr_curve_evidence": pptr_clip_evidence(override_target),
+                "base_override_sprite_timeline_comparison": compare_pptr_sprite_timelines(
+                    pptr_clip_evidence(original_target),
+                    pptr_clip_evidence(override_target)
+                ),
                 "base_override_pptr_binding_comparison": {
                     "base_bindings": pptr_clip_evidence(original_target).get("pptr_generic_binding_details", []),
                     "override_bindings": pptr_clip_evidence(override_target).get("pptr_generic_binding_details", []),
