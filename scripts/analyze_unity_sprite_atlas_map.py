@@ -102,8 +102,18 @@ for p,d in atlas:
         if packed_ref and packed_ref.get("m_Collection") is not None and packed_ref.get("m_PathID") is not None:
             packed_obj=sprite_object_by_ref.get((str(packed_ref["m_Collection"]).replace("\\\\","/").lower(),str(packed_ref["m_PathID"])))
             packed_identity_key=sprite_render_data_key(packed_obj) if packed_obj else None
-            if packed_identity_key is not None and isinstance(entry.get("Key"),dict):
-                exact_key_match=packed_identity_key == {**entry["Key"],"Value":entry.get("Value")}
+            serialized_key=entry.get("Key")
+            if (packed_identity_key is not None and isinstance(serialized_key,dict)
+                    and isinstance(serialized_key.get("Key"),dict)):
+                render_guid=serialized_key["Key"]
+                render_value=serialized_key.get("Value")
+                exact_key_match=(
+                    packed_identity_key.get("m_Data_0_")==render_guid.get("m_Data_0_")
+                    and packed_identity_key.get("m_Data_1_")==render_guid.get("m_Data_1_")
+                    and packed_identity_key.get("m_Data_2_")==render_guid.get("m_Data_2_")
+                    and packed_identity_key.get("m_Data_3_")==render_guid.get("m_Data_3_")
+                    and packed_identity_key.get("Value")==render_value
+                )
         rows.append({
             "index":i,"sprite_name":n,"packed_sprite_entry":packed_ref,
             "packed_sprite_render_data_key":packed_identity_key,
