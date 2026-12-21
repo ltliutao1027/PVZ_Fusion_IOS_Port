@@ -138,6 +138,25 @@ for obj in raw_object_report.get("target_objects", []):
         candidate["animation_sprite_render_data_key_match"] = sprite_render_data_key_matches(
             sprite_identity, candidate.get("packed_sprite_render_data_key")
         )
+        animation_texture_ref = render_fields.get("texture", {})
+        atlas_texture_ref = candidate.get("texture_ref") or {}
+        animation_texture_key = (
+            animation_texture_ref.get("m_Collection"),
+            str(animation_texture_ref.get("m_PathID"))
+        ) if isinstance(animation_texture_ref, dict) else (None, None)
+        atlas_texture_key = (
+            atlas_texture_ref.get("m_Collection"),
+            str(atlas_texture_ref.get("m_PathID"))
+        ) if isinstance(atlas_texture_ref, dict) else (None, None)
+        candidate["animation_sprite_texture_ref"] = animation_texture_ref
+        candidate["animation_sprite_atlas_texture_relation"] = (
+            "same_texture_object" if animation_texture_key == atlas_texture_key
+            and animation_texture_key[0] is not None and animation_texture_key[1] not in ("None", "0")
+            else "different_texture_objects" if all(animation_texture_key)
+            and all(atlas_texture_key) and animation_texture_key[1] not in ("None", "0")
+            and atlas_texture_key[1] not in ("None", "0")
+            else "texture_identity_unavailable"
+        )
         packed_ref = candidate.get("packed_sprite_entry") or {}
         candidate["animation_sprite_is_packed_entry_object"] = (
             packed_ref.get("m_Collection") == obj.get("assets_file")
