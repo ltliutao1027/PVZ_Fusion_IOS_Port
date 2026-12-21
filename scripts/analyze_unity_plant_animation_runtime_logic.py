@@ -95,9 +95,21 @@ def pptr_clip_evidence(clip_key):
                 global_pptr_bindings_by_hash.setdefault(candidate_hash, []).append(candidate_row)
                 continue
             global_non_pptr_bindings_by_hash.setdefault(candidate_hash, []).append(candidate_row)
+    streamed_curves = clip.get("streamed_pptr_curves", [])
     pptr_binding_path_checks = []
     for binding in bindings:
         path_hash = binding.get("path_hash")
+        same_index_streamed_curves = [
+            curve for curve in streamed_curves
+            if curve.get("generic_binding_index") == binding.get("generic_binding_index")
+        ]
+        streamed_curve_signature_matches = [
+            curve for curve in same_index_streamed_curves
+            if curve.get("path_hash") == binding.get("path_hash")
+            and curve.get("attribute") == binding.get("attribute")
+            and curve.get("type_id") == binding.get("type_id")
+            and curve.get("class_id") == binding.get("class_id")
+        ]
         same_hash_rows = [
             row for row in serialized_bindings
             if row.get("path_hash") == path_hash and not row.get("is_pptr_curve")
@@ -108,6 +120,21 @@ def pptr_clip_evidence(clip_key):
         ]
         pptr_binding_path_checks.append({
             "generic_binding_index": binding.get("generic_binding_index"),
+            "streamed_pptr_curve_same_index_count": len(same_index_streamed_curves),
+            "streamed_pptr_curve_signature_match_count": len(streamed_curve_signature_matches),
+            "streamed_pptr_curve_signature_match_status": (
+                "matched_index_and_signature" if streamed_curve_signature_matches
+                else "no_streamed_curve_signature_match"
+            ),
+            "streamed_pptr_curve_keyframe_count": sum(
+                curve.get("keyframe_count", 0) for curve in streamed_curve_signature_matches
+            ),
+            "streamed_pptr_curve_sprite_names": sorted({
+                key.get("sprite_name")
+                for curve in streamed_curve_signature_matches
+                for key in curve.get("keyframes", [])
+                if key.get("sprite_name")
+            }),
             "serialized_binding_index_match_count": len(same_index_rows),
             "serialized_binding_index_matches": [{
                 "binding_index": row.get("binding_index"),
