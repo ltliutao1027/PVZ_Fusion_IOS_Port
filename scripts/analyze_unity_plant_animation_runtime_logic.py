@@ -15,6 +15,7 @@ PLANT_RUNTIME = Path("unity-plant-animation-runtime-report.json")
 CONTROLLER_LINKS = Path("unity-animation-controller-links-report.json")
 SPRITE_BINDINGS = Path("unity-animation-sprite-binding-report.json")
 RAW_ANIM = Path("unity-raw-animation-index-report.json")
+RAW_OBJECTS = Path("unity-raw-object-index-report.json")
 PPTR_CURVES = Path("unity-animation-pptr-curve-report.json")
 ANIMATION_HIERARCHY = Path("unity-animation-hierarchy-report.json")
 OUT = Path("unity-plant-animation-runtime-logic-report.json")
@@ -30,6 +31,29 @@ plant_runtime = load(PLANT_RUNTIME)
 controller_links_report = load(CONTROLLER_LINKS)
 sprite_binding_report = load(SPRITE_BINDINGS)
 raw_animation_report = load(RAW_ANIM)
+raw_object_report = load(RAW_OBJECTS)
+raw_sprite_objects_by_key = {}
+for obj in raw_object_report.get("target_objects", []):
+    if obj.get("type") != "Sprite":
+        continue
+    try:
+        object_key = [obj.get("assets_file"), int(obj.get("path_id"))]
+    except (TypeError, ValueError):
+        continue
+    fields = obj.get("top_level_fields", {})
+    atlas_refs = [
+        {"file_id": ref.get("file_id"), "path_id": ref.get("path_id")}
+        for ref in obj.get("pointer_refs", [])
+        if ref.get("field_path") == "$.m_SpriteAtlas"
+    ]
+    raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
+        "object_key": object_key,
+        "name": fields.get("m_Name"),
+        "byte_size": obj.get("byte_size"),
+        "physics_shape_count": (fields.get("m_PhysicsShape") or {}).get("length"),
+        "atlas_tag_count": (fields.get("m_AtlasTags") or {}).get("length"),
+        "sprite_atlas_refs": atlas_refs
+    }
 pptr_curve_report = load(PPTR_CURVES)
 animation_hierarchy_report = load(ANIMATION_HIERARCHY)
 animation_bindings_by_clip_key = {}
@@ -332,6 +356,17 @@ def compare_pptr_sprite_timelines(base_evidence, override_evidence):
         ]
     base_rows = timeline(base_evidence or {})
     override_rows = timeline(override_evidence or {})
+    def add_sprite_object_evidence(rows):
+        enriched = []
+        for row in rows:
+            sprite_key = row.get("sprite_key")
+            object_evidence = raw_sprite_objects_by_key.get(
+                json.dumps(sprite_key, sort_keys=True)
+            ) if isinstance(sprite_key, list) else None
+            enriched.append({**row, "sprite_object_evidence": object_evidence})
+        return enriched
+    base_rows = add_sprite_object_evidence(base_rows)
+    override_rows = add_sprite_object_evidence(override_rows)
     if not base_rows or not override_rows:
         return {
             "comparison_status": "insufficient_timeline_evidence",
@@ -344,12 +379,21 @@ def compare_pptr_sprite_timelines(base_evidence, override_evidence):
     override_names = [(row.get("time"), row.get("sprite_name")) for row in override_rows]
     base_objects = [(row.get("time"), row.get("sprite_key")) for row in base_rows]
     override_objects = [(row.get("time"), row.get("sprite_key")) for row in override_rows]
+    names_changed = base_names != override_names
+    objects_changed = base_objects != override_objects
+    if not objects_changed:
+        identity_relation = "same_object_references"
+    elif not names_changed:
+        identity_relation = "different_objects_same_sprite_names"
+    else:
+        identity_relation = "different_objects_and_sprite_names"
     return {
         "comparison_status": "compared",
         "base_keyframe_count": len(base_rows),
         "override_keyframe_count": len(override_rows),
-        "sprite_name_sequence_changed": base_names != override_names,
-        "sprite_object_reference_sequence_changed": base_objects != override_objects,
+        "sprite_name_sequence_changed": names_changed,
+        "sprite_object_reference_sequence_changed": objects_changed,
+        "sprite_object_identity_relation": identity_relation,
         "base_timeline": base_rows,
         "override_timeline": override_rows
     }
@@ -750,6 +794,14 @@ override_timeline_comparison_summary = {
     ),
     "sprite_object_reference_sequence_changed_count": sum(
         row.get("sprite_object_reference_sequence_changed") is True for row in override_timeline_comparisons
+    ),
+    "different_objects_same_sprite_names_count": sum(
+        row.get("sprite_object_identity_relation") == "different_objects_same_sprite_names"
+        for row in override_timeline_comparisons
+    ),
+    "same_object_references_count": sum(
+        row.get("sprite_object_identity_relation") == "same_object_references"
+        for row in override_timeline_comparisons
     ),
     "comparisons": override_timeline_comparisons
 }
