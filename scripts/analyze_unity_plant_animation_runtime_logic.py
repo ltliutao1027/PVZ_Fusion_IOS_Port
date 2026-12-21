@@ -610,6 +610,13 @@ for item in unique_animators:
     item["animation_profiles"] = profiles
     item["animation_profile_count"] = len(profiles)
     item["controller_resolution"] = "exact_serialized_pointer" if profile else "unresolved"
+    base_controller_names = sorted({
+        p.get("controller_name") for p in profiles if p.get("controller_name")
+    })
+    item["base_controller_graph_names"] = base_controller_names
+    item["has_base_controller_graph_link"] = bool(base_controller_names)
+    if item["has_plant_hierarchy_type_evidence"] and not item["has_controller_name_link"] and base_controller_names:
+        item["classification"] = "plant_type_evidence_with_base_controller_graph_link"
 
 animators_with_animation_profiles = [
     item for item in unique_animators if item["animation_profiles"]
@@ -665,6 +672,10 @@ variant_or_alias_animators = [
 unlinked_but_typed_animators = [
     item for item in unique_animators
     if item["classification"] == "plant_type_evidence_without_controller_name_link"
+]
+base_graph_linked_typed_animators = [
+    item for item in unique_animators
+    if item["classification"] == "plant_type_evidence_with_base_controller_graph_link"
 ]
 unclassified_animators = [
     item for item in unique_animators
@@ -787,6 +798,8 @@ report = {
     "variant_or_alias_controller_animators": variant_or_alias_animators,
     "plant_type_evidence_without_controller_name_link_count": len(unlinked_but_typed_animators),
     "plant_type_evidence_without_controller_name_link": unlinked_but_typed_animators,
+    "plant_type_evidence_with_base_controller_graph_link_count": len(base_graph_linked_typed_animators),
+    "plant_type_evidence_with_base_controller_graph_link": base_graph_linked_typed_animators,
     "unclassified_animator_count": len(unclassified_animators),
     "unclassified_animators": unclassified_animators,
     "runtime_animators_without_controller_name_link": runtime_animators_without_controller_name_link,
