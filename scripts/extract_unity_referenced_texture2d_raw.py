@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Extract raw image_data bytes for Texture2D objects referenced by SpriteAtlas Sprites."""
+from collections import Counter
+from pathlib import Path
+import hashlib, json, re
+
+INPUT=Path("work/unity-input/data.unity3d")
+REPORT=Path("unity-sprite-texture-validation-report.json")
+OUT=Path("work/texture2d-raw")
+OUT_REPORT=Path("unity-texture2d-raw-extraction-report.json")
+if not INPUT.is_file(): raise SystemExit(f"Missing Unity bundle: {INPUT}")
+if not REPORT.is_file(): raise SystemExit(f"Missing inventory report: {REPORT}")
+validation=json.loads(REPORT.read_text(encoding="utf-8"))
+wanted={}
+for row in validation.get("atlas_sprite_validation",[]):
+    obj=row.get("texture_object") or {}
+    if obj: wanted[(str(obj.get("assets_file")),str(obj.get("path_id")))]=obj
+if not wanted: raise SystemExit("No resolved Texture2D objects in SpriteAtlas report")
+try: import UnityPy
+except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
+OUT.mkdir(parents=True,exist_ok=True)
+env=UnityPy.load(str(INPUT))
+results=[]; statuses=Counter()
+for reader in env.objects:
+    typ=getattr(getattr(reader,"type",None),"name",str(getattr(reader,"type","")))
+    if typ!="Texture2D": continue
+    af=str(getattr(getattr(reader,"assets_file",None),"name","<unknown>"))
+    pid=str(getattr(reader,"path_id",""))
+    key=(af,pid)
+    if key not in wanted: continue
+    meta=wanted[key]
+    record={"assets_file":af,"path_id":pid,"name":meta.get("name"),"width":meta.get("width"),
+      "height":meta.get("height"),"texture_format":meta.get("texture_format"),
+      "complete_image_size":meta.get("complete_image_size"),"stream_data":meta.get("stream_data")}
+    try:
+        tex=reader.read()
+        raw=bytes(tex.image_data)
+        sd=getattr(tex,"m_StreamData",None)
+        stream_size=getattr(sd,"size",None) if sd is not None else None
+        record["actual_byte_count"]=len(raw)
+        record["sha256"]=hashlib.sha256(raw).hexdigest()
+        record["stream_size_matches"]=(len(raw)==int(stream_size)) if stream_size not in (None,0) else None
+        cis=getattr(tex,"m_CompleteImageSize",None)
+        record["complete_image_size_matches"]=(len(raw)==int(cis)) if cis not in (None,0) else None
+        safe_af=re.sub(r"[^A-Za-z0-9_.-]+","_",af).strip("_") or "assets"
+        safe_nm=re.sub(r"[^A-Za-z0-9_.-]+","_",str(meta.get("name") or "texture")).strip("_") or "texture"
+        dst=OUT/f"{safe_af}_path{pid}_{safe_nm}.bin"
+        dst.write_bytes(raw); record["output_file"]=str(dst)
+        record["status"]="extracted" if raw else "empty_image_data"
+        if record["status"]=="extracted" and record["stream_size_matches"] is False:
+            record["status"]="extracted_stream_size_mismatch"
+    except Exception as exc:
+        record["status"]="extraction_error"; record["error"]=f"{type(exc).__name__}: {str(exc)[:500]}"
+    statuses[record["status"]]+=1; results.append(record)
+found={(r["assets_file"],r["path_id"]) for r in results}
+missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wanted.items() if k not in found]
+out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
+ "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
+ "missing_texture_objects":missing,"status_counts":dict(statuses),
+ "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
+ "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
+ "Stream size and CompleteImageSize checks are distinct because their meanings may differ for mip-chain layouts.",
+ "Only Texture2D objects referenced by SpriteAtlas Sprite inventory are extracted."]}
+OUT_REPORT.write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
+print(json.dumps({"referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
+ "missing_texture_object_count":len(missing),"status_counts":dict(statuses),
+ "total_extracted_bytes":out["total_extracted_bytes"],"report":str(OUT_REPORT),"output_directory":str(OUT)},ensure_ascii=False,indent=2))
+if missing: raise SystemExit(f"{len(missing)} referenced Texture2D objects could not be located")
+if any(s in statuses for s in ("extraction_error","empty_image_data","extracted_stream_size_mismatch")):
+    raise SystemExit("Texture2D raw extraction completed with validation errors")
