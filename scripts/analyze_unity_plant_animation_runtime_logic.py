@@ -129,6 +129,45 @@ def pptr_clip_evidence(clip_key):
             "streamed_pptr_curve_keyframe_count": sum(
                 curve.get("keyframe_count", 0) for curve in streamed_curve_signature_matches
             ),
+            "streamed_pptr_curve_time_range": (
+                {
+                    "first_keyframe_time": min(
+                        key.get("time") for curve in streamed_curve_signature_matches
+                        for key in curve.get("keyframes", [])
+                        if isinstance(key.get("time"), (int, float))
+                    ),
+                    "last_keyframe_time": max(
+                        key.get("time") for curve in streamed_curve_signature_matches
+                        for key in curve.get("keyframes", [])
+                        if isinstance(key.get("time"), (int, float))
+                    )
+                } if any(
+                    isinstance(key.get("time"), (int, float))
+                    for curve in streamed_curve_signature_matches
+                    for key in curve.get("keyframes", [])
+                ) else None
+            ),
+            "streamed_pptr_curve_distinct_mapping_index_count": len({
+                key.get("mapping_index")
+                for curve in streamed_curve_signature_matches
+                for key in curve.get("keyframes", [])
+                if key.get("mapping_index") is not None
+            }),
+            "streamed_pptr_curve_distinct_sprite_name_count": len({
+                key.get("sprite_name")
+                for curve in streamed_curve_signature_matches
+                for key in curve.get("keyframes", [])
+                if key.get("sprite_name")
+            }),
+            "streamed_pptr_curve_keyframe_timeline": [{
+                "time": key.get("time"),
+                "mapping_index": key.get("mapping_index"),
+                "sprite_name": key.get("sprite_name"),
+                "sprite_key": key.get("sprite_key"),
+                "inferred_initial": key.get("inferred_initial"),
+                "resolution": key.get("resolution")
+            } for curve in streamed_curve_signature_matches
+              for key in curve.get("keyframes", [])],
             "streamed_pptr_curve_sprite_names": sorted({
                 key.get("sprite_name")
                 for curve in streamed_curve_signature_matches
