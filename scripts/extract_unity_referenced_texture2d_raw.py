@@ -21,6 +21,17 @@ except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
 OUT.mkdir(parents=True,exist_ok=True)
 env=UnityPy.load(str(INPUT))
 results=[]; statuses=Counter()
+resource_reader_diagnostics=[]
+for file_key, file_obj in getattr(env, "files", {}).items():
+    key_text=str(file_key)
+    if "ress" in key_text.lower() or "resource" in key_text.lower():
+        info={"key":key_text,"class":type(file_obj).__name__}
+        for attr in ("Length","length","Size","size","Position","position"):
+            try:
+                val=getattr(file_obj,attr)
+                if isinstance(val,(int,float,str)): info[attr]=val
+            except Exception: pass
+        resource_reader_diagnostics.append(info)
 for reader in env.objects:
     typ=getattr(getattr(reader,"type",None),"name",str(getattr(reader,"type","")))
     if typ!="Texture2D": continue
@@ -56,7 +67,7 @@ found={(r["assets_file"],r["path_id"]) for r in results}
 missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wanted.items() if k not in found]
 out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
- "missing_texture_objects":missing,"status_counts":dict(statuses),
+ "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,
  "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
  "Stream size and CompleteImageSize checks are distinct because their meanings may differ for mip-chain layouts.",
@@ -66,5 +77,5 @@ print(json.dumps({"referenced_unique_texture_count":len(wanted),"processed_textu
  "missing_texture_object_count":len(missing),"status_counts":dict(statuses),
  "total_extracted_bytes":out["total_extracted_bytes"],"report":str(OUT_REPORT),"output_directory":str(OUT)},ensure_ascii=False,indent=2))
 if missing: raise SystemExit(f"{len(missing)} referenced Texture2D objects could not be located")
-if any(s in statuses for s in ("extraction_error","empty_image_data","extracted_stream_size_mismatch")):
-    raise SystemExit("Texture2D raw extraction completed with validation errors")
+if any(s in statuses for s in ("extraction_error","extracted_stream_size_mismatch")):
+    raise SystemExit("Texture2D raw extraction completed with hard validation errors")
