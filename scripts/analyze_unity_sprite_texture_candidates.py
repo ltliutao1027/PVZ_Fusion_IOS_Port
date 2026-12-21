@@ -73,6 +73,7 @@ atlas_stats=Counter()
 valid_sprite_count=0
 multi_candidate_sprite_count=0
 valid_candidate_sprite_counts=Counter()
+resolution_groups=Counter()
 for row in rows:
     candidates=row.get("png_candidates",[])
     valid_candidates=sum(1 for candidate in candidates if candidate.get("rect_bounds_valid"))
@@ -80,7 +81,23 @@ for row in rows:
     valid_candidate_sprite_counts[valid_candidates] += 1
     valid_sprite_count += valid_candidates > 0
     multi_candidate_sprite_count += len(candidates) > 1
+    exact_dim_candidates=sum(1 for candidate in candidates
+        if candidate.get("classification")=="same_dimensions_as_sprite_rect")
+    rect_fit_candidates=sum(1 for candidate in candidates
+        if candidate.get("classification")=="rect_fits_inside_candidate")
+    if not candidates:
+        group="no_png_candidate"
+    elif exact_dim_candidates==1 and rect_fit_candidates==0 and len(candidates)==1:
+        group="single_standalone_dimension_match"
+    elif rect_fit_candidates==1 and exact_dim_candidates==0 and len(candidates)==1:
+        group="single_atlas_geometry_match"
+    elif exact_dim_candidates>1 or rect_fit_candidates>1 or len(candidates)>1:
+        group="ambiguous_multiple_candidates"
+    else:
+        group="candidate_without_geometry_match"
+    resolution_groups[group]+=1
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+     "candidate_resolution_groups":dict(resolution_groups),
      "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
      "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
      "sprites_with_multiple_candidates_count":multi_candidate_sprite_count,
