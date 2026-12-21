@@ -155,6 +155,31 @@ for obj in raw_object_report.get("target_objects", []):
         else:
             candidate["animation_sprite_atlas_relation"] = "identity_unavailable"
         sprite_atlas_candidates.append(candidate)
+    sprite_rect = (sprite_identity or {}).get("m_Rect") or {}
+    sprite_width = sprite_rect.get("width")
+    sprite_height = sprite_rect.get("height")
+    texture_width = (texture_evidence or {}).get("width")
+    texture_height = (texture_evidence or {}).get("height")
+    texture_source_geometry = {
+        "sprite_rect_size": {"width": sprite_width, "height": sprite_height},
+        "texture_size": {"width": texture_width, "height": texture_height},
+        "classification": "geometry_unavailable"
+    }
+    if all(isinstance(value, (int, float)) for value in (
+        sprite_width, sprite_height, texture_width, texture_height
+    )):
+        rect_x = sprite_rect.get("x")
+        rect_y = sprite_rect.get("y")
+        if texture_width == sprite_width and texture_height == sprite_height:
+            texture_source_geometry["classification"] = "texture_matches_sprite_dimensions"
+        elif all(isinstance(value, (int, float)) for value in (rect_x, rect_y)) and (
+            rect_x >= 0 and rect_y >= 0
+            and rect_x + sprite_width <= texture_width
+            and rect_y + sprite_height <= texture_height
+        ):
+            texture_source_geometry["classification"] = "sprite_rect_fits_inside_larger_texture"
+        else:
+            texture_source_geometry["classification"] = "sprite_rect_outside_or_incompatible_with_texture"
     raw_sprite_objects_by_key[json.dumps(object_key, sort_keys=True)] = {
         "object_key": object_key,
         "name": fields.get("m_Name"),
@@ -165,6 +190,7 @@ for obj in raw_object_report.get("target_objects", []):
         "sprite_render_data": render_data,
         "sprite_serialized_identity": sprite_identity,
         "texture_object_evidence": texture_evidence,
+        "texture_source_geometry": texture_source_geometry,
         "same_name_sprite_atlas_candidates": sprite_atlas_candidates
     }
 pptr_curve_report = load(PPTR_CURVES)
