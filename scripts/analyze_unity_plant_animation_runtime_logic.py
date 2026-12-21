@@ -726,6 +726,33 @@ override_evidence_rows = [
     for profile in item.get("animation_profiles", [])
     for substitution in profile.get("animator_override_clips", [])
 ]
+override_timeline_comparisons = [
+    {
+        "animator": item.get("game_object_name"),
+        "controller_names": item.get("controller_names", []),
+        "state": substitution.get("state"),
+        "base_clip_name": substitution.get("base_clip_name"),
+        "override_clip_name": substitution.get("override_clip_name"),
+        **substitution.get("base_override_sprite_timeline_comparison", {})
+    }
+    for item in unique_animators
+    for profile in item.get("animation_profiles", [])
+    for substitution in profile.get("animator_override_clips", [])
+]
+override_timeline_comparison_summary = {
+    "total_override_count": len(override_timeline_comparisons),
+    "compared_count": sum(row.get("comparison_status") == "compared" for row in override_timeline_comparisons),
+    "insufficient_timeline_evidence_count": sum(
+        row.get("comparison_status") != "compared" for row in override_timeline_comparisons
+    ),
+    "sprite_name_sequence_changed_count": sum(
+        row.get("sprite_name_sequence_changed") is True for row in override_timeline_comparisons
+    ),
+    "sprite_object_reference_sequence_changed_count": sum(
+        row.get("sprite_object_reference_sequence_changed") is True for row in override_timeline_comparisons
+    ),
+    "comparisons": override_timeline_comparisons
+}
 def override_has_sprite_evidence(row):
     pptr = row.get("override_clip_pptr_curve_evidence") or {}
     return bool(
@@ -821,6 +848,7 @@ report = {
     "animation_sprite_binding_count_across_plant_animators": animation_sprite_binding_count,
     "animation_sprite_path_match_count_across_plant_animators": animation_sprite_path_match_count,
     "override_sprite_evidence_summary": override_sprite_evidence_summary,
+    "override_timeline_comparison_summary": override_timeline_comparison_summary,
     "animators_without_animation_profiles": [
         {"animator_key": item["animator_key"], "game_object_name": item["game_object_name"],
          "controller_name": item["controller_name"], "controller_names": item["controller_names"]}
