@@ -33,9 +33,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          gh release download "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "PVZ_Fusion_4.2_AZ.apk"
+          downloaded=0
+          for attempt in 1 2 3 4 5; do
+            rm -f PVZ_Fusion_4.2_AZ.apk
+            if gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "PVZ_Fusion_4.2_AZ.apk" && \
+              test -s PVZ_Fusion_4.2_AZ.apk; then
+              downloaded=1
+              break
+            fi
+            echo "APK download attempt $attempt/5 failed."
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          test "$downloaded" -eq 1
           ls -lh PVZ_Fusion_4.2_AZ.apk
 
       - name: Extract Unity data archive and inspect its header
@@ -313,7 +326,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk"
+          downloaded=0
+          for attempt in 1 2 3 4 5; do
+            rm -f PVZ_Fusion_4.2_AZ.apk
+            if gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk" && \
+              test -s PVZ_Fusion_4.2_AZ.apk; then
+              downloaded=1
+              break
+            fi
+            echo "APK re-download attempt $attempt/5 failed."
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          test "$downloaded" -eq 1
 
       - name: Prepare Android IL2CPP metadata
         if: success()
