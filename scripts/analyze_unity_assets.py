@@ -28,6 +28,32 @@ if APK.exists():
                 h.update(chunk)
                 dst.write(chunk)
 
+        # Texture2D StreamingInfo commonly points into a companion .resS CAB.
+        # UnityPy resolves it by basename from the input directory; extract it
+        # alongside data.unity3d so the lazy image_data accessor can read ranges.
+        resource_candidates = [
+            n for n in zf.namelist()
+            if not n.endswith("/") and Path(n).name.lower() == "resources.assets.ress"
+        ]
+        resource_report = {"archive_members": resource_candidates, "extracted_file": None,
+                           "size_bytes": 0, "sha256": None, "status": "not_found"}
+        if len(resource_candidates) == 1:
+            resource_member = resource_candidates[0]
+            resource_target = INPUT / Path(resource_member).name
+            resource_hash = hashlib.sha256()
+            with zf.open(resource_member) as src, resource_target.open("wb") as dst:
+                while True:
+                    chunk = src.read(8 * 1024 * 1024)
+                    if not chunk:
+                        break
+                    resource_hash.update(chunk)
+                    dst.write(chunk)
+            resource_report = {"archive_members": resource_candidates,
+                "extracted_file": str(resource_target), "size_bytes": resource_target.stat().st_size,
+                "sha256": resource_hash.hexdigest(), "status": "extracted"}
+        elif len(resource_candidates) > 1:
+            resource_report["status"] = "ambiguous"
+
     with target.open("rb") as f:
         head = f.read(256)
     parts = head.split(b"\0")
