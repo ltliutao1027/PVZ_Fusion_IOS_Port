@@ -70,11 +70,23 @@ for p in ROOT.rglob("*.png"):
 largest=sorted(({"folder":k[0],"width":k[1],"height":k[2],"count":v}
                 for k,v in folder_dims.items()),key=lambda x:x["count"],reverse=True)[:100]
 atlas_stats=Counter()
+valid_sprite_count=0
+multi_candidate_sprite_count=0
+valid_candidate_sprite_counts=Counter()
 for row in rows:
-    atlas_stats[row.get("atlas") or "<unknown>"] += sum(
-        1 for candidate in row.get("png_candidates",[]) if candidate.get("rect_bounds_valid"))
+    candidates=row.get("png_candidates",[])
+    valid_candidates=sum(1 for candidate in candidates if candidate.get("rect_bounds_valid"))
+    atlas_stats[row.get("atlas") or "<unknown>"] += valid_candidates
+    valid_candidate_sprite_counts[valid_candidates] += 1
+    valid_sprite_count += valid_candidates > 0
+    multi_candidate_sprite_count += len(candidates) > 1
 out={"sprite_entry_count":len(rows),"candidate_classification_counts":dict(stats),
+     "candidate_entry_count":sum(len(row.get("png_candidates",[])) for row in rows),
+     "sprites_with_candidates_count":sum(bool(row.get("png_candidates")) for row in rows),
+     "sprites_with_multiple_candidates_count":multi_candidate_sprite_count,
+     "sprites_with_at_least_one_valid_rect_candidate_count":valid_sprite_count,
      "valid_rect_candidate_count":sum(atlas_stats.values()),
+     "valid_rect_candidate_counts_per_sprite":dict(valid_candidate_sprite_counts),
      "atlas_valid_rect_candidate_counts":dict(atlas_stats),
      "atlas_sprite_validation":rows,"common_png_dimension_groups":largest,
      "limitations":["PNG filename matches are candidates, not proof of the referenced Texture2D.",
