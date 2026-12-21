@@ -157,8 +157,7 @@ def pptr_clip_evidence(clip_key):
                 key.get("sprite_name")
                 for curve in streamed_curve_signature_matches
                 for key in curve.get("keyframes", [])
-                if key.get("sprite_name")
-            }),
+                if key.get("sprite_name")            }),
             "streamed_pptr_curve_keyframe_timeline": [{
                 "time": key.get("time"),
                 "mapping_index": key.get("mapping_index"),
@@ -293,6 +292,29 @@ def pptr_clip_evidence(clip_key):
             } for binding in sprite_bindings_by_clip_key.get(json.dumps(clip_key, sort_keys=True), [])
               if binding.get("mapping_index") == row.get("mapping_index")), None)
         } for row in mappings],
+        "pptr_mapping_resolved_object_group_count": len({
+            json.dumps(row.get("resolved_object_key"), sort_keys=True)
+            for row in mappings if row.get("resolved_object_key") is not None
+        }),
+        "pptr_mapping_duplicate_resolved_object_groups": [{
+            "resolved_object_key": object_key,
+            "resolved_sprite_name": next((
+                row.get("resolved_sprite_name") for row in mappings
+                if row.get("resolved_object_key") == object_key
+            ), None),
+            "mapping_indices": [
+                row.get("mapping_index") for row in mappings
+                if row.get("resolved_object_key") == object_key
+            ],
+            "mapping_record_count": sum(
+                row.get("resolved_object_key") == object_key for row in mappings
+            )
+        } for object_key in sorted({
+            json.dumps(row.get("resolved_object_key"), sort_keys=True)
+            for row in mappings if row.get("resolved_object_key") is not None
+        }) if sum(
+            row.get("resolved_object_key") == json.loads(object_key) for row in mappings
+        ) > 1],
         "pptr_generic_binding_indices": [row.get("generic_binding_index") for row in bindings]
     }
 
@@ -317,8 +339,7 @@ for controller_row in controller_links_report.get("controllers", []):
         original_target = original.get("target")
         override_target = override.get("target")
         if (isinstance(original_target, list) and len(original_target) == 2
-                and isinstance(override_target, list) and len(override_target) == 2):
-            substitutions[json.dumps(original_target, sort_keys=True)] = {
+                and isinstance(override_target, list) and len(override_target) == 2):            substitutions[json.dumps(original_target, sort_keys=True)] = {
                 "base_clip_key": original_target,
                 "base_clip_name": original.get("clip_name"),
                 "base_clip_raw_evidence": raw_animation_by_clip_key.get(json.dumps(original_target, sort_keys=True)),
@@ -477,8 +498,7 @@ for animator in runtime_animators:
     )
     unique_animators.append(item)
 
-# Attach the serialized animation graph to each plant Animator. This makes
-# the plant inventory directly traceable to its controller parameters, states,
+# Attach the serialized animation graph to each plant Animator. This makes# the plant inventory directly traceable to its controller parameters, states,
 # transitions, clips, and SpriteRenderer binding coverage.
 # Resolve each serialized Animator to its exact controller object key.
 # Names alone are ambiguous: multiple controller assets can share a name.
@@ -637,8 +657,7 @@ unique_confirmed_assignments = [
 ]
 unique_unconfirmed_assignments = [
     item for item in unique_animators if not item["enum_hierarchy_match"]
-]
-variant_or_alias_animators = [
+]variant_or_alias_animators = [
     item for item in unique_animators
     if item["classification"] == "variant_or_alias_controller_with_plant_type_evidence"
 ]
@@ -797,8 +816,7 @@ print(json.dumps({
     "unique_serialized_runtime_animators_matching_enum_plant_type_count": report["unique_serialized_runtime_animators_matching_enum_plant_type_count"],
     "runtime_animators_without_controller_name_link_count": report["runtime_animators_without_controller_name_link_count"],
     "variant_or_alias_controller_animator_count": report["variant_or_alias_controller_animator_count"],
-    "plant_type_evidence_without_controller_name_link_count": report["plant_type_evidence_without_controller_name_link_count"],
-    "unclassified_animator_count": report["unclassified_animator_count"],
+    "plant_type_evidence_without_controller_name_link_count": report["plant_type_evidence_without_controller_name_link_count"],    "unclassified_animator_count": report["unclassified_animator_count"],
     "unique_serialized_runtime_animators_without_enum_hierarchy_match_count": report["unique_serialized_runtime_animators_without_enum_hierarchy_match_count"],
     "plant_type_enum_member_count": len(enum_values),
     "base_plant_relevant_field_count": len(base_fields),
