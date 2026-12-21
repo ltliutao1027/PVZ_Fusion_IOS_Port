@@ -172,6 +172,52 @@ for obj in objects:
             for k,v in list(attrs(data).items())[:100]:
                 if k.startswith("_"): continue
                 row["top_level_fields"][k]=compact_value(v)
+            # SpriteRenderData is nested; expose texture and geometry evidence.
+            if typ == "Sprite":
+                render_data = getattr(data, "m_RD", None)
+                render_fields = {}
+                for field_name in (
+                    "texture", "alpha_texture", "texture_rect", "texture_rect_offset",
+                    "settings_raw", "uv_transform", "downscale_multiplier",
+                    "secondary_textures"
+                ):
+                    try:
+                        value = getattr(render_data, field_name)
+                    except Exception:
+                        continue
+                    pointer = ptr_record(value)
+                    if pointer:
+                        render_fields[field_name] = pointer
+                    elif isinstance(value, (str, int, float, bool)) or value is None:
+                        render_fields[field_name] = value
+                    elif isinstance(value, (list, tuple)):
+                        render_fields[field_name] = {
+                            "kind": type(value).__name__, "length": len(value)
+                        }
+                        if field_name == "secondary_textures":
+                            render_fields[field_name]["items"] = [
+                                {
+                                    "name": safe_name(getattr(item, "name", "")),
+                                    "texture": ptr_record(getattr(item, "texture", None))
+                                }
+                                for item in value[:32]
+                            ]
+                    else:
+                        value_attrs = attrs(value)
+                        compact = {}
+                        for sub_name, sub_value in list(value_attrs.items())[:24]:
+                            sub_pointer = ptr_record(sub_value)
+                            if sub_pointer:
+                                compact[sub_name] = sub_pointer
+                            elif isinstance(sub_value, (str, int, float, bool)) or sub_value is None:
+                                compact[sub_name] = sub_value
+                        render_fields[field_name] = {
+                            "kind": type(value).__name__, "fields": compact
+                        }
+                row["sprite_render_data"] = {
+                    "kind": type(render_data).__name__ if render_data is not None else None,
+                    "fields": render_fields
+                }
             row["pointer_refs"]=walk(data)
         except Exception as exc:
             read_errors[typ]+=1

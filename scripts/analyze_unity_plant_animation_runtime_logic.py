@@ -52,7 +52,8 @@ for obj in raw_object_report.get("target_objects", []):
         "byte_size": obj.get("byte_size"),
         "physics_shape_count": (fields.get("m_PhysicsShape") or {}).get("length"),
         "atlas_tag_count": (fields.get("m_AtlasTags") or {}).get("length"),
-        "sprite_atlas_refs": atlas_refs
+        "sprite_atlas_refs": atlas_refs,
+        "sprite_render_data": obj.get("sprite_render_data", {})
     }
 pptr_curve_report = load(PPTR_CURVES)
 animation_hierarchy_report = load(ANIMATION_HIERARCHY)
