@@ -79,7 +79,7 @@ for p,d in atlas:
         else: match_none+=1
         rows.append({
             "index":i,"sprite_name":n,"packed_sprite_entry":ref(pe),
-            "render_map_key":entry.get("Key") if isinstance(entry.get("Key"),(str,int,float,bool)) else (list(entry["Key"].keys())[:12] if isinstance(entry.get("Key"),dict) else None),
+            "render_map_key":entry.get("Key"),
             "texture_ref":t,"alpha_texture_ref":a,"texture_rect":rect(value.get("m_TextureRect")),
             "texture_rect_offset":value.get("m_TextureRectOffset"),
             "atlas_rect_offset":value.get("m_AtlasRectOffset"),"uv_transform":value.get("m_UvTransform"),

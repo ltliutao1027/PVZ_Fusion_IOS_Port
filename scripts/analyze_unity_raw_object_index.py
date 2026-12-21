@@ -64,6 +64,29 @@ def walk(value, path="$", depth=0, seen=None, out=None):
             walk(v, f"{path}.{k}", depth+1, seen, out)
     return out
 
+def structured_value(value, depth=0):
+    """Preserve bounded serialized identity/geometry values for Sprite correlation."""
+    if depth > 5:
+        return {"kind": type(value).__name__, "truncated": True}
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    pointer = ptr_record(value)
+    if pointer:
+        return pointer
+    if isinstance(value, dict):
+        return {str(k): structured_value(v, depth + 1) for k, v in list(value.items())[:50]}
+    if isinstance(value, (list, tuple)):
+        return [structured_value(v, depth + 1) for v in list(value)[:50]]
+    value_attrs = attrs(value)
+    if value_attrs:
+        result = {"kind": type(value).__name__}
+        for key, child in list(value_attrs.items())[:50]:
+            if key.startswith("_") or key == "object_reader":
+                continue
+            result[key] = structured_value(child, depth + 1)
+        return result
+    return {"kind": type(value).__name__}
+
 def compact_value(value):
     if isinstance(value, (str,int,float,bool)) or value is None:
         return value
@@ -218,6 +241,14 @@ for obj in objects:
                     "kind": type(render_data).__name__ if render_data is not None else None,
                     "fields": render_fields
                 }
+            if typ == "Sprite":
+                identity_fields = {}
+                for field_name in ("m_RenderDataKey", "m_Rect", "m_Pivot", "m_Offset", "m_SpriteAtlas", "m_AtlasTags"):
+                    try:
+                        identity_fields[field_name] = structured_value(getattr(data, field_name))
+                    except Exception:
+                        continue
+                row["sprite_serialized_identity"] = identity_fields
             row["pointer_refs"]=walk(data)
         except Exception as exc:
             read_errors[typ]+=1
