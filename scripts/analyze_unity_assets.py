@@ -36,8 +36,16 @@ if APK.exists():
             if not n.endswith("/") and Path(n).suffix.lower() in {".ress", ".resource"}
         ]
         resource_reports = []
+        basename_counts = Counter(Path(n).name.lower() for n in resource_candidates)
+        collision_dir = INPUT / "resource-basename-collisions"
         for resource_member in resource_candidates:
-            resource_target = INPUT / Path(resource_member).name
+            basename = Path(resource_member).name
+            is_collision = basename_counts[basename.lower()] > 1
+            # UnityPy resolves external resources by basename. Never silently let
+            # two APK members overwrite each other in the lookup directory.
+            resource_target = (collision_dir / hashlib.sha256(resource_member.encode("utf-8")).hexdigest()[:12] / basename
+                if is_collision else INPUT / basename)
+            resource_target.parent.mkdir(parents=True, exist_ok=True)
             resource_hash = hashlib.sha256()
             with zf.open(resource_member) as src, resource_target.open("wb") as dst:
                 while True:
@@ -47,8 +55,10 @@ if APK.exists():
                     resource_hash.update(chunk)
                     dst.write(chunk)
             resource_reports.append({"archive_member": resource_member,
-                "extracted_file": str(resource_target), "size_bytes": resource_target.stat().st_size,
-                "sha256": resource_hash.hexdigest(), "status": "extracted"})
+                "extracted_file": str(resource_target), "lookup_basename": basename,
+                "basename_collision": is_collision, "size_bytes": resource_target.stat().st_size,
+                "sha256": resource_hash.hexdigest(),
+                "status": "extracted_ambiguous_basename" if is_collision else "extracted"})
         # Preserve the original single-companion report fields for consumers,
         # while retaining the expanded inventory for multi-resource APKs.
         preferred = next((item for item in resource_reports
