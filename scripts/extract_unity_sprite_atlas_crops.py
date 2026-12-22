@@ -74,12 +74,10 @@ for atlas in atlas_report.get("atlas_reports", []):
         # transform packed sprites and can store alpha in a separate texture.
         # Until those serialized transforms are interpreted, keep the source
         # mapping in the report and defer this sprite rather than guessing.
-        if sprite.get("uv_transform") not in (None, {}, [], 0, 0.0):
-            row.update(status="requires_uv_transform_review",
-                detail="Sprite has a serialized UV transform; rotation/orientation is not yet applied")
-            statuses[row["status"]] += 1
-            rows.append(row)
-            continue
+        # UnityPy's SpriteHelper crops SpriteAtlasData.textureRect directly and
+        # does not apply uvTransform as an additional image-space transform.
+        # Preserve uvTransform in the report for audit, but use settingsRaw for
+        # the actual packed-sprite rotation below.
         alpha_ref = sprite.get("alpha_texture_ref") or {}
         alpha_source = texture_images.get(key(alpha_ref.get("m_Collection"), alpha_ref.get("m_PathID"))) if has_reference(alpha_ref) else None
         if has_reference(alpha_ref) and alpha_source is None:
@@ -96,9 +94,10 @@ for atlas in atlas_report.get("atlas_reports", []):
             with Image.open(source["path"]) as image:
                 image.load()
                 image_width, image_height = image.size
-                # Unity TextureRect uses a bottom-left origin; Pillow uses top-left.
+                # Match UnityPy SpriteHelper: Texture2D conversion has already
+                # vertically flipped the texture, so textureRect is cropped directly.
                 left, right = round(x), round(x + width)
-                top, bottom = round(image_height - (y + height)), round(image_height - y)
+                top, bottom = round(y), round(y + height)
                 if left < 0 or top < 0 or right > image_width or bottom > image_height:
                     raise ValueError(
                         f"TextureRect bounds {(left, top, right, bottom)} exceed source {(image_width, image_height)}"
@@ -131,6 +130,9 @@ for atlas in atlas_report.get("atlas_reports", []):
                     crop = crop.transpose(Image.Transpose.ROTATE_270)
                 elif rotation_code not in rotation_names:
                     raise ValueError(f"Unsupported SpritePackingRotation value: {rotation_code}")
+                # UnityPy SpriteHelper flips the cropped sprite vertically after
+                # applying packing rotation; mirror that behavior for consistency.
+                crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
                 target_dir = OUT_DIR / atlas_name
                 target_dir.mkdir(parents=True, exist_ok=True)
                 filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
@@ -143,7 +145,8 @@ for atlas in atlas_report.get("atlas_reports", []):
                     alpha_composited=alpha_source is not None,
                     alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
                     settings_raw=settings_raw, packing_rotation=rotation_names.get(rotation_code),
-                    coordinate_conversion="Unity bottom-left TextureRect -> Pillow top-left")
+                    uv_transform=sprite.get("uv_transform"),
+                    coordinate_conversion="UnityPy Texture2D flip -> direct textureRect crop -> packing rotation -> vertical sprite flip")
         except Exception as exc:
             row.update(status="crop_error", error=f"{type(exc).__name__}: {str(exc)[:400]}")
         statuses[row["status"]] += 1
@@ -160,7 +163,7 @@ report = {
     "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
     "sprite_records": rows,
     "limitations": [
-        "Sprites with a non-empty UV transform are deferred rather than cropped with a potentially incorrect orientation.",
+        "UV transform is recorded but not separately applied, matching UnityPy SpriteHelper behavior; Sprite textureRect and settingsRaw drive cropping/rotation.",
         "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
         "Packing rotation is applied from settingsRaw; non-empty UV transforms remain deferred for dedicated validation.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
