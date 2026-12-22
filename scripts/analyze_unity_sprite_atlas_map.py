@@ -118,6 +118,7 @@ for p,d in atlas:
             "index":i,"sprite_name":n,"packed_sprite_entry":packed_ref,
             "packed_sprite_render_data_key":packed_identity_key,
             "packed_sprite_render_data_key_exact_match":exact_key_match,
+            "packed_sprite_mesh":packed_obj.get("sprite_mesh") if packed_obj else None,
             "render_map_key":entry.get("Key"),"render_map_value":entry.get("Value"),
             "texture_ref":t,"alpha_texture_ref":a,"texture_rect":rect(value.get("m_TextureRect")),
             "texture_rect_offset":value.get("m_TextureRectOffset"),
