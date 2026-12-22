@@ -482,6 +482,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_combat_core_pipeline_candidates.py
           python3 scripts/analyze_il2cpp_combat_core_pipeline_candidates.py
 
+      - name: Classify combat pipeline method-signature evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_method_evidence.py
+          python3 scripts/analyze_il2cpp_combat_method_evidence.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -540,6 +546,7 @@ jobs:
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
             il2cpp-combat-core-pipeline-candidates-report.json
+            il2cpp-combat-method-evidence-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
