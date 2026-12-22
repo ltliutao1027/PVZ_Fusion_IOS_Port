@@ -21,6 +21,13 @@ def key(collection, path_id):
     return (str(collection or "").replace("\\", "/").casefold(), str(path_id))
 
 
+def has_reference(value):
+    if not isinstance(value, dict):
+        return False
+    path_id = value.get("m_PathID")
+    return path_id not in (None, 0, "0", "")
+
+
 if not ATLAS_REPORT.exists() or not RAW_REPORT.exists():
     raise SystemExit("Missing SpriteAtlas map or Texture2D raw extraction report")
 
@@ -60,6 +67,22 @@ for atlas in atlas_report.get("atlas_reports", []):
         }
         if source is None:
             row.update(status="missing_decoded_texture", detail="Referenced Texture2D has no decoded PNG")
+            statuses[row["status"]] += 1
+            rows.append(row)
+            continue
+        # Do not silently produce visually incorrect crops. Unity can rotate/
+        # transform packed sprites and can store alpha in a separate texture.
+        # Until those serialized transforms are interpreted, keep the source
+        # mapping in the report and defer this sprite rather than guessing.
+        if sprite.get("uv_transform") not in (None, {}, [], 0, 0.0):
+            row.update(status="requires_uv_transform_review",
+                detail="Sprite has a serialized UV transform; rotation/orientation is not yet applied")
+            statuses[row["status"]] += 1
+            rows.append(row)
+            continue
+        if has_reference(sprite.get("alpha_texture_ref")):
+            row.update(status="requires_alpha_composite",
+                detail="Sprite references a separate alpha Texture2D; alpha channel has not yet been composited")
             statuses[row["status"]] += 1
             rows.append(row)
             continue
@@ -103,10 +126,12 @@ report = {
     "sprite_entry_count": len(rows),
     "status_counts": dict(statuses),
     "cropped_sprite_count": statuses.get("cropped", 0),
+    "deferred_uv_transform_count": statuses.get("requires_uv_transform_review", 0),
+    "deferred_alpha_composite_count": statuses.get("requires_alpha_composite", 0),
     "sprite_records": rows,
     "limitations": [
-        "This pass crops unrotated TextureRect regions only; it records but does not apply UV rotation transforms.",
-        "Separate alpha textures are recorded but not composited in this pass.",
+        "Sprites with a non-empty UV transform are deferred rather than cropped with a potentially incorrect orientation.",
+        "Sprites with a non-null separate alpha texture are deferred rather than exported with missing transparency.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
     ]
 }
