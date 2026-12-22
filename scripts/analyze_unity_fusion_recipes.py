@@ -58,13 +58,13 @@ def load_plant_type_enum():
     next_value = 0
     for line in lines:
         if enum_start is None:
-            if re.match(r"^\\s*(?:(?:public|private|protected|internal|static|\\s)+)?enum\\s+PlantType\\b", line):
+            if re.match(r"^\s*(?:(?:public|private|protected|internal|static|\s)+)?enum\s+PlantType\b", line):
                 enum_start = True
                 brace_depth = line.count("{") - line.count("}")
             continue
         clean = re.sub(r"//.*$", "", line).strip()
         if clean and clean not in ("{", "}"):
-            match = re.match(r"([A-Za-z_][\\w]*)\\s*(?:=\\s*(-?\\d+))?\\s*,?\\s*$", clean)
+            match = re.match(r"([A-Za-z_][\w]*)\s*(?:=\s*(-?\d+))?\s*,?\s*$", clean)
             if match:
                 name, explicit = match.groups()
                 value = int(explicit) if explicit is not None else next_value
