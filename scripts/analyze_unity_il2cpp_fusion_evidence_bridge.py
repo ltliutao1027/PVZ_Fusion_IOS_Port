@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Join serialized Unity fusion recipes, visual assets, animation graphs and IL2CPP signatures."""
+import json
+from pathlib import Path
+
+FILES = {
+    "recipes": "unity-fusion-recipes-report.json",
+    "assets": "unity-fusion-asset-dependency-report.json",
+    "animations": "unity-fusion-animation-dependency-report.json",
+    "entrypoints": "il2cpp-fusion-gameplay-entrypoints-report.json",
+    "combat": "il2cpp-fusion-combat-dependency-report.json",
+    "plant_assets": "unity-plant-asset-correlation-report.json",
+    "plant_runtime": "unity-plant-animation-runtime-logic-report.json",
+}
+OUT = Path("unity-il2cpp-fusion-evidence-bridge-report.json")
+
+def load(name):
+    path = Path(FILES[name])
+    if not path.is_file():
+        raise SystemExit(f"Required evidence report missing: {path}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def index_by_recipe(data):
+    rows = data.get("recipes", [])
+    return {row.get("recipe_index"): row for row in rows if isinstance(row, dict)}
+
+def plant_names(row):
+    found = []
+    for slot in ("incoming", "existing", "result"):
+        obj = row.get(slot) or {}
+        name = obj.get("plant_name") or obj.get("name")
+        pid = obj.get("plant_id", obj.get("id"))
+        found.append({"slot": slot, "plant_id": pid, "plant_name": name})
+    return found
+
+recipes = load("recipes")
+assets = load("assets")
+animations = load("animations")
+entrypoints = load("entrypoints")
+combat = load("combat")
+plant_assets = load("plant_assets")
+plant_runtime = load("plant_runtime")
+
+recipe_rows = recipes.get("recipes", [])
+asset_rows = index_by_recipe(assets)
+animation_rows = index_by_recipe(animations)
+joined = []
+for recipe in recipe_rows:
+    idx = recipe.get("index", recipe.get("recipe_index"))
+    a = asset_rows.get(idx, {})
+    anim = animation_rows.get(idx, {})
+    asset_slots = {}
+    for slot in ("incoming", "existing", "result"):
+        obj = a.get(slot) or {}
+        asset_slots[slot] = {
+            "asset_match_status": obj.get("asset_match_status"),
+            "exact_preview_count": len(obj.get("exact_preview_candidates", []) or []),
+            "preferred_asset_candidates": obj.get("preferred_asset_candidates", []) or [],
+        }
+    animation_slots = {}
+    for slot in ("incoming", "existing", "result"):
+        obj = anim.get(slot) or {}
+        controllers = obj.get("exact_controllers", []) or []
+        animation_slots[slot] = {
+            "animation_match_status": obj.get("animation_match_status"),
+            "exact_controller_count": obj.get("exact_controller_count", len(controllers)),
+            "controllers": [{
+                "name": c.get("name"),
+                "parameters": c.get("parameters", []),
+                "states": [{
+                    "name": s.get("name"),
+                    "is_default": s.get("is_default"),
+                    "is_looping": s.get("is_looping"),
+                    "motions": s.get("motions", []),
+                    "transitions": s.get("transitions", []),
+                } for s in c.get("states", [])]
+            } for c in controllers],
+        }
+    joined.append({
+        "recipe_index": idx,
+        "incoming": recipe.get("incoming"),
+        "existing": recipe.get("existing"),
+        "result": recipe.get("result"),
+        "unordered": recipe.get("unordered"),
+        "plant_slots": plant_names(recipe),
+        "asset_evidence": asset_slots,
+        "animation_evidence": animation_slots,
+        "evidence_level": "serialized recipe plus serialized asset/controller candidates",
+    })
+
+animators = plant_runtime.get("unique_serialized_runtime_animators", []) or []
+controllers = plant_runtime.get("controllers", []) or []
+summary = {
+    "recipe_count": len(joined),
+    "unique_recipe_count": len({(r["incoming"], r["existing"], r["result"]) for r in joined}),
+    "recipes_with_any_exact_asset_preview": sum(any(v["exact_preview_count"] for v in r["asset_evidence"].values()) for r in joined),
+    "recipes_with_any_exact_animation_controller": sum(any(v["exact_controller_count"] for v in r["animation_evidence"].values()) for r in joined),
+    "serialized_runtime_animator_count": len(animators),
+    "serialized_controller_count": len(controllers),
+    "il2cpp_candidate_method_count": len(entrypoints.get("candidate_methods", []) or []),
+    "il2cpp_explicit_fusion_method_count": entrypoints.get("explicit_fusion_method_count"),
+}
+report = {
+    "title": "Unity and IL2CPP fusion evidence bridge",
+    "sources": FILES,
+    "summary": summary,
+    "recipe_enum": recipes.get("plant_type_enum"),
+    "recipes": joined,
+    "il2cpp_fusion_entrypoint_evidence": entrypoints,
+    "il2cpp_combat_dependency_evidence": combat,
+    "plant_asset_correlation_summary": {
+        "plant_count": plant_assets.get("plant_count"),
+        "asset_index_count": plant_assets.get("asset_index_count"),
+    },
+    "plant_animation_runtime_summary": {
+        "unique_serialized_runtime_animators": len(animators),
+        "unique_serialized_runtime_animators_matching_enum_plant_type": plant_runtime.get("unique_serialized_runtime_animators_matching_enum_plant_type"),
+        "unique_serialized_runtime_animators_without_enum_hierarchy_match": plant_runtime.get("unique_serialized_runtime_animators_without_enum_hierarchy_match"),
+    },
+    "limitations": [
+        "Fusion recipes are recovered from serialized Unity data; this does not by itself prove the runtime UI or fusion execution path.",
+        "Asset candidates are name/correlation evidence and do not prove that a candidate is instantiated for a particular recipe.",
+        "Animator/controller/state/clip/sprite links are serialized dependencies, not proof of runtime controller assignment or transition execution.",
+        "IL2CPP method names and static references are candidate evidence; they do not establish runtime call order or dynamic dispatch.",
+        "The bridge joins evidence by recipe index and plant identity where available; unmatched fields remain unknown rather than inferred.",
+    ],
+}
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(json.dumps({"output": str(OUT), "summary": summary}, ensure_ascii=False, indent=2))
