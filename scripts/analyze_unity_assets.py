@@ -49,11 +49,25 @@ if APK.exists():
             resource_reports.append({"archive_member": resource_member,
                 "extracted_file": str(resource_target), "size_bytes": resource_target.stat().st_size,
                 "sha256": resource_hash.hexdigest(), "status": "extracted"})
-        resource_report = {"archive_members": resource_candidates,
+        # Preserve the original single-companion report fields for consumers,
+        # while retaining the expanded inventory for multi-resource APKs.
+        preferred = next((item for item in resource_reports
+            if Path(item["archive_member"]).name.lower() == "resources.assets.ress"), None)
+        primary = preferred or (resource_reports[0] if resource_reports else {})
+        basename_counts = Counter(Path(item["archive_member"]).name.lower()
+            for item in resource_reports)
+        basename_collisions = sorted(name for name, count in basename_counts.items() if count > 1)
+        resource_report = {
+            "archive_members": resource_candidates,
             "extracted_files": [item["extracted_file"] for item in resource_reports],
             "total_size_bytes": sum(item["size_bytes"] for item in resource_reports),
             "resources": resource_reports,
-            "status": "extracted" if resource_reports else "not_found"}
+            "basename_collisions": basename_collisions,
+            "extracted_file": primary.get("extracted_file"),
+            "size_bytes": primary.get("size_bytes"),
+            "sha256": primary.get("sha256"),
+            "status": "extracted" if resource_reports else "not_found"
+        }
 
     with target.open("rb") as f:
         head = f.read(256)
