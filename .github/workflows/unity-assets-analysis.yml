@@ -26,7 +26,7 @@ jobs:
 
       - name: Validate analysis script syntax
         run: |
-          python3 -m py_compile scripts/analyze_unity_assets.py scripts/analyze_il2cpp_runtime_index.py scripts/analyze_unity_json_content.py scripts/analyze_unity_bytes.py scripts/analyze_unity_bytes_structure.py scripts/analyze_unity_config_links.py scripts/analyze_unity_glb_structure.py scripts/analyze_unity_object_links.py scripts/analyze_unity_scene_ui.py scripts/analyze_unity_serialized_links.py scripts/analyze_unity_object_reference_resolution.py scripts/analyze_unity_guid_crosslinks.py scripts/analyze_unity_guid_contexts.py scripts/analyze_unity_bone_models.py scripts/analyze_unity_animation_assets.py scripts/analyze_unity_reanim_resources.py scripts/analyze_unity_sprite_atlas_map.py scripts/analyze_unity_raw_object_index.py scripts/analyze_unity_raw_animation_index.py scripts/analyze_unity_animation_nested.py scripts/analyze_unity_animation_curve_decode.py scripts/analyze_unity_animation_hierarchy.py scripts/analyze_unity_animation_controller_links.py scripts/analyze_unity_animation_relative_paths.py scripts/analyze_unity_animation_runtime_assignment.py scripts/analyze_unity_plant_animation_runtime.py scripts/analyze_unity_plant_animation_states.py scripts/analyze_unity_plant_sprite_atlas.py scripts/analyze_il2cpp_gameplay_system_map.py scripts/analyze_unity_gameplay_configs.py
+          python3 -m py_compile scripts/*.py
 
       - name: Download Android APK
         env:
