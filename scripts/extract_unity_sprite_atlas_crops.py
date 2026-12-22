@@ -148,7 +148,12 @@ for atlas in atlas_report.get("atlas_reports", []):
             rows.append(row)
             continue
         render_value = sprite.get("render_map_value") or {}
-        settings_raw = render_value.get("settingsRaw")
+        # AssetRipper JSON preserves Unity serialized field names (m_SettingsRaw),
+        # while UnityPy's parsed Python object exposes settingsRaw. Accept both
+        # spellings so packing mode/rotation are never silently defaulted.
+        settings_raw = sprite.get("settings_raw")
+        if settings_raw is None:
+            settings_raw = render_value.get("m_SettingsRaw", render_value.get("settingsRaw"))
         packing_mode = (int(settings_raw) >> 1) & 1 if settings_raw is not None else 0
         if packing_mode == 1:
             mesh = sprite.get("packed_sprite_mesh") or {}
