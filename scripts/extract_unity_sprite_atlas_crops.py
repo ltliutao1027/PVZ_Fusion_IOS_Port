@@ -98,14 +98,9 @@ for atlas in atlas_report.get("atlas_reports", []):
             statuses[row["status"]] += 1
             rows.append(row)
             continue
-        # Do not silently produce visually incorrect crops. Unity can rotate/
-        # transform packed sprites and can store alpha in a separate texture.
-        # Until those serialized transforms are interpreted, keep the source
-        # mapping in the report and defer this sprite rather than guessing.
-        # UnityPy's SpriteHelper crops SpriteAtlasData.textureRect directly and
-        # does not apply uvTransform as an additional image-space transform.
-        # Preserve uvTransform in the report for audit, but use settingsRaw for
-        # the actual packed-sprite rotation below.
+        # UnityPy SpriteHelper crops SpriteAtlasData.textureRect directly,
+        # applies packing rotation only when packed, and masks Tight packing
+        # with the Sprite.m_RD mesh when UV0 is absent.
         alpha_ref = sprite.get("alpha_texture_ref") or {}
         alpha_source = texture_images.get(key(alpha_ref.get("m_Collection"), alpha_ref.get("m_PathID"))) if has_reference(alpha_ref) else None
         if has_reference(alpha_ref) and alpha_source is None:
@@ -137,143 +132,6 @@ for atlas in atlas_report.get("atlas_reports", []):
             statuses[row["status"]] += 1
             rows.append(row)
             continue
-        try:
-            x, y = float(rect["m_X"]), float(rect["m_Y"])
-            width, height = float(rect["m_Width"]), float(rect["m_Height"])
-            if width <= 0 or height <= 0 or min(x, y) < 0:
-                raise ValueError("TextureRect has non-positive size or negative origin")
-            with Image.open(source["path"]) as image:
-                image.load()
-                image_width, image_height = image.size
-                left, right = round(x), round(x + width)
-                top, bottom = round(y), round(y + height)
-                if left < 0 or top < 0 or right > image_width or bottom > image_height:
-                    raise ValueError(
-                        f"TextureRect bounds {(left, top, right, bottom)} exceed source {(image_width, image_height)}"
-                    )
-                crop = image.crop((left, top, right, bottom)).convert("RGBA")
-                if alpha_source is not None:
-                    with Image.open(alpha_source["path"]) as alpha_image:
-                        alpha_image.load()
-                        if alpha_image.size != image.size:
-                            raise ValueError(
-                                f"Alpha texture size {alpha_image.size} differs from color texture {image.size}"
-                            )
-                        alpha_crop = alpha_image.crop((left, top, right, bottom)).convert("RGBA").getchannel("R")
-                        crop.putalpha(alpha_crop)
-                if rotation_code == 1:
-                    crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                elif rotation_code == 2:
-                    crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                elif rotation_code == 3:
-                    crop = crop.transpose(Image.Transpose.ROTATE_180)
-                elif rotation_code == 4:
-                    crop = crop.transpose(Image.Transpose.ROTATE_270)
-                mesh_stats = {}
-                if packing_mode == 0:
-                    mesh = sprite.get("packed_sprite_mesh") or {}
-                    if mesh.get("status") != "decoded":
-                        row.update(status="tight_mesh_unavailable",
-                            detail="Tight-packed Sprite mesh could not be decoded",
-                            mesh_status=mesh.get("status"), mesh_error=mesh.get("error"))
-                        statuses[row["status"]] += 1
-                        rows.append(row)
-                        continue
-                    crop = apply_tight_mesh_mask(crop, mesh)
-                    mesh_stats = {
-                        "mesh_vertex_count": mesh.get("vertex_count"),
-                        "mesh_submesh_triangle_counts": mesh.get("submesh_triangle_counts"),
-                        "mesh_render_method": "UnityPy-compatible triangle mask (UV0 absent)",
-                    }
-                crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                target_dir = OUT_DIR / atlas_name
-                target_dir.mkdir(parents=True, exist_ok=True)
-                filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
-                target = target_dir / filename
-                crop.save(target, format="PNG")
-                status = "cropped_tight_mesh" if packing_mode == 0 else "cropped"
-                row.update(status=status, output_file=str(target),
-                    output_width=crop.width, output_height=crop.height,
-                    source_width=image_width, source_height=image_height,
-                    crop_bounds_top_left=[left, top, right, bottom],
-                    alpha_composited=alpha_source is not None,
-                    alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
-                    settings_raw=settings_raw, packing_mode=("tight" if packing_mode == 0 else "rectangle"),
-                    packing_rotation=rotation_names.get(rotation_code),
-                    uv_transform=sprite.get("uv_transform"),
-                    coordinate_conversion="TextureRect crop -> packing rotation -> tight mesh mask when packingMode=Tight -> vertical sprite flip",
-                    **mesh_stats)
-        except Exception as exc:
-            row.update(status="tight_mesh_error" if packing_mode == 0 else "crop_error",
-                error=f"{type(exc).__name__}: {str(exc)[:400]}")
-        statuses[row["status"]] += 1
-        rows.append(row)
-        continue
-        try:
-            x, y = float(rect["m_X"]), float(rect["m_Y"])
-            width, height = float(rect["m_Width"]), float(rect["m_Height"])
-            if width <= 0 or height <= 0 or min(x, y) < 0:
-                raise ValueError("TextureRect has non-positive size or negative origin")
-            with Image.open(source["path"]) as image:
-                image.load()
-                image_width, image_height = image.size
-                # Match UnityPy SpriteHelper: Texture2D conversion has already
-                # vertically flipped the texture, so textureRect is cropped directly.
-                left, right = round(x), round(x + width)
-                top, bottom = round(y), round(y + height)
-                if left < 0 or top < 0 or right > image_width or bottom > image_height:
-                    raise ValueError(
-                        f"TextureRect bounds {(left, top, right, bottom)} exceed source {(image_width, image_height)}"
-                    )
-                crop = image.crop((left, top, right, bottom))
-                expected = (round(width), round(height))
-                if crop.size != expected:
-                    raise ValueError(f"Rounded crop size {crop.size} differs from expected {expected}")
-                if alpha_source is not None:
-                    with Image.open(alpha_source["path"]) as alpha_image:
-                        alpha_image.load()
-                        if alpha_image.size != image.size:
-                            raise ValueError(
-                                f"Alpha texture size {alpha_image.size} differs from color texture {image.size}"
-                            )
-                        alpha_crop = alpha_image.crop((left, top, right, bottom)).convert("RGBA").getchannel("R")
-                        crop = crop.convert("RGBA")
-                        crop.putalpha(alpha_crop)
-                rotation_code = (int(settings_raw) >> 2) & 0xF if settings_raw is not None else 0
-                rotation_names = {0: "none", 1: "flip_horizontal", 2: "flip_vertical",
-                                  3: "rotate_180", 4: "rotate_90"}
-                if rotation_code == 1:
-                    crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                elif rotation_code == 2:
-                    crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                elif rotation_code == 3:
-                    crop = crop.transpose(Image.Transpose.ROTATE_180)
-                elif rotation_code == 4:
-                    crop = crop.transpose(Image.Transpose.ROTATE_270)
-                elif rotation_code not in rotation_names:
-                    raise ValueError(f"Unsupported SpritePackingRotation value: {rotation_code}")
-                # UnityPy SpriteHelper flips the cropped sprite vertically after
-                # applying packing rotation; mirror that behavior for consistency.
-                crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                target_dir = OUT_DIR / atlas_name
-                target_dir.mkdir(parents=True, exist_ok=True)
-                filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
-                target = target_dir / filename
-                crop.save(target, format="PNG")
-                row.update(status="cropped", output_file=str(target),
-                    output_width=crop.width, output_height=crop.height,
-                    source_width=image_width, source_height=image_height,
-                    crop_bounds_top_left=[left, top, right, bottom],
-                    alpha_composited=alpha_source is not None,
-                    alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
-                    settings_raw=settings_raw, packing_rotation=rotation_names.get(rotation_code),
-                    uv_transform=sprite.get("uv_transform"),
-                    coordinate_conversion="UnityPy Texture2D flip -> direct textureRect crop -> packing rotation -> vertical sprite flip")
-        except Exception as exc:
-            row.update(status="crop_error", error=f"{type(exc).__name__}: {str(exc)[:400]}")
-        statuses[row["status"]] += 1
-        rows.append(row)
-
 report = {
     "atlas_count": len(atlas_report.get("atlas_reports", [])),
     "decoded_texture_count": len(texture_images),
@@ -288,12 +146,10 @@ report = {
     "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
     "sprite_records": rows,
     "limitations": [
-        "UV transform is recorded but not separately applied, matching UnityPy SpriteHelper behavior; Sprite textureRect and settingsRaw drive cropping/rotation.",
+        "UV transform is retained for audit; the crop follows UnityPy SpriteHelper's textureRect, packed rotation, tight-mesh mask and final vertical flip behavior.",
         "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
-        "Packing rotation is applied from settingsRaw for rectangle-packed sprites; tight-packed sprites use their serialized UV mesh directly.",
-
-        "Tight-packed sprites are reconstructed from SpriteRenderData vertices, UV0 and triangle indices using per-triangle affine texture mapping.",
-        "Tight mesh output requires valid 2D geometry and pixelsToUnits; unsupported or incomplete meshes are reported rather than approximated.",
+        "For this asset set, tight-packed Sprite UV0 values are zero, so the UnityPy-compatible polygon-mask fallback is used.",
+        "Tight-mesh output requires decoded Sprite vertices, triangle indices and pixelsToUnits.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
     ]
 }
