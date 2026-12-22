@@ -20,6 +20,14 @@ try: import UnityPy
 except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
 OUT.mkdir(parents=True,exist_ok=True)
 env=UnityPy.load(str(INPUT))
+disk_resource_inventory=[]
+for path in sorted(INPUT.rglob("*")):
+    if path.is_file() and path.suffix.lower() in {".ress", ".resource"}:
+        disk_resource_inventory.append({"path":str(path),
+            "basename":path.name.lower(),"size_bytes":path.stat().st_size})
+disk_by_basename={}
+for item in disk_resource_inventory:
+    disk_by_basename.setdefault(item["basename"],[]).append(item["path"])
 results=[]; statuses=Counter()
 resource_reader_diagnostics=[]
 environment_file_inventory=[]
@@ -108,6 +116,11 @@ for reader in env.objects:
                     "offset":int(getattr(sd,"offset",0) or 0),"requested_size":int(getattr(sd,"size",0) or 0),
                     "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
                     "environment_cab_count":len(cab_keys)}
+        if resource_resolution.get("path"):
+            import ntpath
+            stream_basename=ntpath.basename(str(resource_resolution["path"])).lower()
+            resource_resolution["candidate_disk_matches"]=disk_by_basename.get(stream_basename,[])
+            resource_resolution["candidate_disk_match_count"]=len(resource_resolution["candidate_disk_matches"])
         record["resource_resolution"]=resource_resolution
         stream_size=getattr(sd,"size",None) if sd is not None else None
         record["actual_byte_count"]=len(raw)
@@ -129,7 +142,7 @@ found={(r["assets_file"],r["path_id"]) for r in results}
 missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wanted.items() if k not in found]
 out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
- "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,
+ "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,"disk_resource_inventory":disk_resource_inventory,
  "environment_cab_inventory":environment_cab_inventory,"environment_file_inventory":environment_file_inventory,
  "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
