@@ -326,12 +326,6 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_sprite_binding_paths.py
           python3 scripts/analyze_unity_sprite_binding_paths.py
 
-      - name: Summarize plant animation states and Sprite bindings
-        if: success()
-        run: |
-          python3 -m py_compile scripts/analyze_unity_plant_animation_state_sprites.py
-          python3 scripts/analyze_unity_plant_animation_state_sprites.py
-
       - name: Re-download APK for IL2CPP metadata
         if: success()
         env:
@@ -425,6 +419,8 @@ jobs:
           python3 scripts/analyze_unity_plant_sprite_objects.py
           python3 -m py_compile scripts/analyze_unity_plant_sprite_atlas.py
           python3 scripts/analyze_unity_plant_sprite_atlas.py
+          python3 -m py_compile scripts/analyze_unity_plant_animation_state_sprites.py
+          python3 scripts/analyze_unity_plant_animation_state_sprites.py
 
       - name: Correlate plant animation parameters with runtime plant methods
         if: success()
