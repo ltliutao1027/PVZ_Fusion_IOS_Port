@@ -234,6 +234,18 @@ report = {
     "graph_nodes": graph_nodes,
     "graph_edges": graph_edges,
     "graph_adjacency": graph_adjacency,
+    "graph_summary": {
+        "node_count": len(graph_nodes),
+        "aggregated_edge_count": len(graph_edges),
+        "raw_reference_count": len(edges),
+        "nodes_with_outgoing_references": len(graph_adjacency),
+        "highest_out_degree_nodes": sorted(
+            [{"name": name, "outgoing_edge_count": len(items),
+              "outgoing_reference_count": sum(x["reference_count"] for x in items)}
+             for name, items in graph_adjacency.items()],
+            key=lambda x: (-x["outgoing_edge_count"], -x["outgoing_reference_count"], x["name"])
+        )[:15]
+    },
     "relationship_candidates": relationship_candidates,
     "system_role_summary": {
         "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
