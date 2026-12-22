@@ -446,6 +446,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_fusion_animation_dependencies.py
           python3 scripts/analyze_unity_fusion_animation_dependencies.py
 
+      - name: Rank IL2CPP fusion gameplay entrypoint signatures
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_gameplay_entrypoints.py
+          python3 scripts/analyze_il2cpp_fusion_gameplay_entrypoints.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -498,6 +504,7 @@ jobs:
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
             unity-fusion-animation-dependency-report.json
+            il2cpp-fusion-gameplay-entrypoints-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
