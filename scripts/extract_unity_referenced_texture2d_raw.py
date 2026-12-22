@@ -78,7 +78,18 @@ for reader in env.objects:
             elif int(getattr(sd,"size",0) or 0)<=0:
                 resource_resolution={"status":"zero_stream_size","path":str(getattr(sd,"path","")),"detail":"m_StreamData path exists but size is zero"}
             else:
-                resource_resolution={"status":"resource_lookup_not_attempted","path":str(getattr(sd,"path",""))}
+                import ntpath
+                stream_path=str(sd.path)
+                basename=ntpath.basename(stream_path)
+                stem,ext=ntpath.splitext(basename)
+                possible_names=[basename,f"{stem}.resource",f"{stem}.assets.resS",f"{stem}.resS"]
+                cab_keys=[str(k) for k in getattr(env,"cabs",{}).keys()]
+                normalized={ntpath.basename(k).lower():k for k in cab_keys}
+                matched=[normalized[name.lower()] for name in possible_names if name.lower() in normalized]
+                resource_resolution={"status":"resource_lookup_not_attempted","path":stream_path,
+                    "offset":int(getattr(sd,"offset",0) or 0),"requested_size":int(getattr(sd,"size",0) or 0),
+                    "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
+                    "environment_cab_count":len(cab_keys)}
         record["resource_resolution"]=resource_resolution
         stream_size=getattr(sd,"size",None) if sd is not None else None
         record["actual_byte_count"]=len(raw)
