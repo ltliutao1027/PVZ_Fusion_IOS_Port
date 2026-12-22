@@ -10,7 +10,7 @@ correlation = json.loads(Path("unity-plant-asset-correlation-report.json").read_
 
 
 def norm(value):
-    return re.sub(r"[^a-z0-9\\u4e00-\\u9fff]+", "", str(value).lower())
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(value).lower())
 
 
 plants = []
