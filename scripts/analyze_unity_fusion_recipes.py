@@ -214,7 +214,7 @@ report = {
     "unity_version": unity_version,
     "typetree_generator": generator_source,
     "target_class": TARGET_CLASS,
-    "plant_type_enum_source": str(DUMP_CS),
+    "plant_type_enum_source": "il2cpp-plant-runtime-catalog-report.json (NewPVZ TypeDefIndex 14315)",
     "plant_type_enum_status": plant_type_enum_status,
     "plant_type_enum_member_count": len(plant_type_enum),
     "plant_type_enum": {str(value): name for value, name in sorted(plant_type_enum.items())},
@@ -223,7 +223,7 @@ report = {
     "recipe_summary": recipe_summary,
     "target_instance_errors": errors,
     "limitations": [
-        "Enum values may be numeric; map them to PlantType names using the IL2CPP enum report.",
+        "PlantType names are resolved from the authoritative NewPVZ enum catalog; asset/runtime behavior still requires separate correlation.",
         "An empty recipe list is reported as decoded data, not proof that the game has no fusion recipes.",
     ],
 }
