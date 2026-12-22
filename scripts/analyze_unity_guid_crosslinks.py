@@ -101,6 +101,22 @@ for guid, occurrences in index.items():
         })
     same_file_repeats += sum(max(0, len(fields)-1) for fields in by_file.values())
 
+# Preserve examples for each cross-category candidate family, not just aggregate counts.
+category_pair_examples = defaultdict(list)
+for item in multi_file:
+    categories = sorted(item["category_counts"])
+    for i, left in enumerate(categories):
+        for right in categories[i+1:]:
+            pair = left + " <-> " + right
+            if len(category_pair_examples[pair]) < 20:
+                category_pair_examples[pair].append({
+                    "guid": item["guid"],
+                    "distinct_file_count": item["distinct_file_count"],
+                    "occurrence_count": item["occurrence_count"],
+                    "category_counts": item["category_counts"],
+                    "files": [entry["path"] for entry in item["files"][:12]]
+                })
+
 multi_file.sort(key=lambda x: (x["distinct_file_count"], x["occurrence_count"]), reverse=True)
 report = {
     "input_json_count": len(files),
@@ -114,6 +130,7 @@ report = {
     "guid_values_shared_across_files": len(multi_file),
     "same_file_repeat_occurrences": same_file_repeats,
     "cross_category_candidate_counts": dict(category_edges.most_common()),
+    "cross_category_candidate_examples": dict(category_pair_examples),
     "shared_guid_candidates": multi_file[:2000],
     "note": "These are candidate co-occurrences of GUID-shaped strings in exported JSON. They are not verified Unity object references or proof of original asset dependency."
 }
