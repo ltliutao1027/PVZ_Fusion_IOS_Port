@@ -108,11 +108,34 @@ for reader in env.objects:
       "complete_image_size":meta.get("complete_image_size"),"stream_data":meta.get("stream_data")}
     try:
         tex=reader.read()
-        # Resolve StreamData explicitly: generated UnityPy typetree classes may
-        # expose image_data as a plain empty field without the lazy property.
+        # Record the authoritative fields parsed from this exact Texture2D object,
+        # rather than relying only on the SpriteAtlas inventory's abbreviated metadata.
         sd=getattr(tex,"m_StreamData",None)
+        record.update({
+            "parsed_width":getattr(tex,"m_Width",None),
+            "parsed_height":getattr(tex,"m_Height",None),
+            "parsed_texture_format":getattr(tex,"m_TextureFormat",None),
+            "parsed_complete_image_size":getattr(tex,"m_CompleteImageSize",None),
+            "parsed_image_data_bytes":len(getattr(tex,"image_data",b"") or b""),
+            "parsed_stream_data":({"path":getattr(sd,"path",None),
+                "offset":getattr(sd,"offset",None),"size":getattr(sd,"size",None)} if sd is not None else None),
+            "texture_object_class":type(tex).__name__,
+        })
         raw=bytes(tex.image_data or b"")
         resource_resolution={}
+        # UnityPy's supported Texture2D API lazily resolves m_StreamData via
+        # ResourceReader. Try it before our diagnostic/manual fallback path.
+        if not raw and callable(getattr(tex,"get_image_data",None)):
+            try:
+                lazy_raw=bytes(tex.get_image_data() or b"")
+                if lazy_raw:
+                    raw=lazy_raw
+                    resource_resolution={"method":"Texture2D.get_image_data",
+                        "resolved_byte_count":len(raw),"status":"resolved_via_texture_api"}
+            except Exception as lazy_exc:
+                resource_resolution={"method":"Texture2D.get_image_data",
+                    "status":"texture_api_error",
+                    "error":f"{type(lazy_exc).__name__}: {str(lazy_exc)[:400]}"}
         if not raw and sd is not None and getattr(sd,"path",None) and int(getattr(sd,"size",0) or 0)>0:
             from UnityPy.helpers.ResourceReader import get_resource_data
             import ntpath
