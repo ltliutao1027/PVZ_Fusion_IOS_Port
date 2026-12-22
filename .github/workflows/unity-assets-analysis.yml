@@ -470,6 +470,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_combat_core_dependency_centrality.py
           python3 scripts/analyze_il2cpp_combat_core_dependency_centrality.py
 
+      - name: Aggregate pairwise combat core interaction candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_pairwise_interactions.py
+          python3 scripts/analyze_il2cpp_combat_core_pairwise_interactions.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
