@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import re
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ATLAS_REPORT = Path("unity-sprite-atlas-map-report.json")
 RAW_REPORT = Path("unity-texture2d-raw-extraction-report.json")
@@ -26,6 +26,67 @@ def has_reference(value):
         return False
     path_id = value.get("m_PathID")
     return path_id not in (None, 0, "0", "")
+
+
+def solve_affine(src_points, dst_points):
+    """Return Pillow output-to-input affine coefficients for three point pairs."""
+    (x1, y1), (x2, y2), (x3, y3) = dst_points
+    det = x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2)
+    if abs(det) < 1e-10:
+        raise ValueError("Degenerate destination triangle")
+    def solve(values):
+        (v1, v2, v3) = values
+        a = (v1 * (y2 - y3) + v2 * (y3 - y1) + v3 * (y1 - y2)) / det
+        b = (v1 * (x3 - x2) + v2 * (x1 - x3) + v3 * (x2 - x1)) / det
+        d = (v1 * (x2 * y3 - x3 * y2) + v2 * (x3 * y1 - x1 * y3) + v3 * (x1 * y2 - x2 * y1)) / det
+        return a, b, d
+    sx = solve([point[0] for point in src_points])
+    sy = solve([point[1] for point in src_points])
+    return (*sx, *sy)
+
+
+def render_tight_mesh(texture, mesh):
+    """Reconstruct a tight-packed Sprite by affine-warping each indexed UV triangle."""
+    vertices = mesh.get("vertices") or []
+    uv_values = mesh.get("uv0") or []
+    triangle_groups = mesh.get("triangles") or []
+    if not vertices or len(vertices) != len(uv_values):
+        raise ValueError("Tight Sprite mesh is missing matching vertices and UV0 coordinates")
+    triangles = [triangle for group in triangle_groups for triangle in group]
+    if not triangles:
+        raise ValueError("Tight Sprite mesh contains no triangles")
+    axes = [[float(vertex[i]) for vertex in vertices] for i in range(3)]
+    constant_axis = next((i for i in (2, 1, 0) if len(set(axes[i])) == 1), None)
+    if constant_axis is None:
+        raise ValueError("Cannot reconstruct a 3D Sprite mesh as a 2D image")
+    remaining = [i for i in range(3) if i != constant_axis]
+    x_values, y_values = axes[remaining[0]], axes[remaining[1]]
+    x_min, y_min = min(x_values), min(y_values)
+    x_max, y_max = max(x_values), max(y_values)
+    pixels_to_units = float(mesh.get("pixels_to_units") or 0)
+    if pixels_to_units <= 0:
+        raise ValueError("Sprite pixelsToUnits is missing or invalid")
+    output_size = (round((x_max - x_min) * pixels_to_units),
+                   round((y_max - y_min) * pixels_to_units))
+    if min(output_size) <= 0:
+        raise ValueError(f"Invalid tight Sprite output dimensions: {output_size}")
+    dst_points = [(round((x - x_min) * pixels_to_units),
+                   round((y - y_min) * pixels_to_units)) for x, y in zip(x_values, y_values)]
+    src_points = [(float(uv[0]) * texture.width, float(uv[1]) * texture.height)
+                  for uv in uv_values]
+    output = Image.new("RGBA", output_size, (0, 0, 0, 0))
+    for triangle in triangles:
+        if len(triangle) != 3 or any(int(index) < 0 or int(index) >= len(vertices) for index in triangle):
+            raise ValueError(f"Invalid triangle indices: {triangle}")
+        indices = [int(index) for index in triangle]
+        source_triangle = [src_points[index] for index in indices]
+        destination_triangle = [dst_points[index] for index in indices]
+        coefficients = solve_affine(source_triangle, destination_triangle)
+        warped = texture.transform(output_size, Image.Transform.AFFINE, coefficients)
+        mask = Image.new("L", output_size, 0)
+        ImageDraw.Draw(mask).polygon(destination_triangle, fill=255)
+        output.paste(warped, (0, 0), mask)
+    return output.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
 
 if not ATLAS_REPORT.exists() or not RAW_REPORT.exists():
@@ -90,9 +151,40 @@ for atlas in atlas_report.get("atlas_reports", []):
         settings_raw = render_value.get("settingsRaw")
         packing_mode = (int(settings_raw) >> 1) & 1 if settings_raw is not None else 0
         if packing_mode == 1:
-            row.update(status="requires_tight_mesh_render",
-                detail="Sprite uses tight packing; polygon/mesh rendering is required instead of rectangular cropping",
-                settings_raw=settings_raw)
+            mesh = sprite.get("packed_sprite_mesh") or {}
+            if mesh.get("status") != "decoded":
+                row.update(status="tight_mesh_unavailable",
+                    detail="Packed Sprite mesh could not be decoded from its serialized Sprite object",
+                    mesh_status=mesh.get("status"), mesh_error=mesh.get("error"))
+                statuses[row["status"]] += 1
+                rows.append(row)
+                continue
+            try:
+                with Image.open(source["path"]) as image:
+                    image.load()
+                    texture = image.convert("RGBA")
+                    if alpha_source is not None:
+                        with Image.open(alpha_source["path"]) as alpha_image:
+                            alpha_image.load()
+                            if alpha_image.size != image.size:
+                                raise ValueError("Alpha texture dimensions differ from color texture")
+                            texture.putalpha(alpha_image.convert("RGBA").getchannel("R"))
+                    tight_crop = render_tight_mesh(texture, mesh)
+                target_dir = OUT_DIR / atlas_name
+                target_dir.mkdir(parents=True, exist_ok=True)
+                filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
+                target = target_dir / filename
+                tight_crop.save(target, format="PNG")
+                row.update(status="cropped_tight_mesh", output_file=str(target),
+                    output_width=tight_crop.width, output_height=tight_crop.height,
+                    alpha_composited=alpha_source is not None,
+                    alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
+                    mesh_vertex_count=mesh.get("vertex_count"),
+                    mesh_submesh_triangle_counts=mesh.get("submesh_triangle_counts"),
+                    mesh_render_method="per-triangle UV affine reconstruction")
+            except Exception as mesh_exc:
+                row.update(status="tight_mesh_error",
+                    error=f"{type(mesh_exc).__name__}: {str(mesh_exc)[:400]}")
             statuses[row["status"]] += 1
             rows.append(row)
             continue
@@ -166,7 +258,10 @@ report = {
     "decoded_texture_count": len(texture_images),
     "sprite_entry_count": len(rows),
     "status_counts": dict(statuses),
-    "cropped_sprite_count": statuses.get("cropped", 0),
+    "cropped_sprite_count": statuses.get("cropped", 0) + statuses.get("cropped_tight_mesh", 0),
+    "cropped_tight_mesh_count": statuses.get("cropped_tight_mesh", 0),
+    "tight_mesh_error_count": statuses.get("tight_mesh_error", 0),
+    "tight_mesh_unavailable_count": statuses.get("tight_mesh_unavailable", 0),
     "deferred_uv_transform_count": statuses.get("requires_uv_transform_review", 0),
     "deferred_alpha_composite_count": statuses.get("requires_alpha_composite", 0),
     "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
@@ -176,7 +271,8 @@ report = {
         "UV transform is recorded but not separately applied, matching UnityPy SpriteHelper behavior; Sprite textureRect and settingsRaw drive cropping/rotation.",
         "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
         "Packing rotation is applied from settingsRaw; non-empty UV transforms remain deferred for dedicated validation.",
-        "Tight-packed sprites are deferred because their polygon mesh must be rendered instead of taking a rectangular crop.",
+        "Tight-packed sprites are reconstructed from SpriteRenderData vertices, UV0 and triangle indices using per-triangle affine texture mapping.",
+        "Tight mesh output requires valid 2D geometry and pixelsToUnits; unsupported or incomplete meshes are reported rather than approximated.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
     ]
 }
@@ -186,5 +282,5 @@ print(json.dumps({
     "status_counts": dict(statuses), "output_directory": str(OUT_DIR),
     "report": str(OUT_REPORT)
 }, ensure_ascii=False, indent=2))
-if statuses.get("crop_error", 0):
+if statuses.get("crop_error", 0) or statuses.get("tight_mesh_error", 0):
     raise SystemExit("One or more SpriteAtlas TextureRect crops failed validation")
