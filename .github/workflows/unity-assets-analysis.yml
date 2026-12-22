@@ -518,6 +518,7 @@ jobs:
             unity-fusion-animation-dependency-report.json
             il2cpp-fusion-gameplay-entrypoints-report.json
             il2cpp-fusion-combat-dependency-report.json
+            il2cpp-combat-core-reference-map-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
