@@ -86,6 +86,16 @@ for atlas in atlas_report.get("atlas_reports", []):
             statuses[row["status"]] += 1
             rows.append(row)
             continue
+        render_value = sprite.get("render_map_value") or {}
+        settings_raw = render_value.get("settingsRaw")
+        packing_mode = (int(settings_raw) >> 1) & 1 if settings_raw is not None else 0
+        if packing_mode == 1:
+            row.update(status="requires_tight_mesh_render",
+                detail="Sprite uses tight packing; polygon/mesh rendering is required instead of rectangular cropping",
+                settings_raw=settings_raw)
+            statuses[row["status"]] += 1
+            rows.append(row)
+            continue
         try:
             x, y = float(rect["m_X"]), float(rect["m_Y"])
             width, height = float(rect["m_Width"]), float(rect["m_Height"])
@@ -116,7 +126,6 @@ for atlas in atlas_report.get("atlas_reports", []):
                         alpha_crop = alpha_image.crop((left, top, right, bottom)).convert("RGBA").getchannel("R")
                         crop = crop.convert("RGBA")
                         crop.putalpha(alpha_crop)
-                settings_raw = (sprite.get("render_map_value") or {}).get("settingsRaw")
                 rotation_code = (int(settings_raw) >> 2) & 0xF if settings_raw is not None else 0
                 rotation_names = {0: "none", 1: "flip_horizontal", 2: "flip_vertical",
                                   3: "rotate_180", 4: "rotate_90"}
@@ -161,11 +170,13 @@ report = {
     "deferred_uv_transform_count": statuses.get("requires_uv_transform_review", 0),
     "deferred_alpha_composite_count": statuses.get("requires_alpha_composite", 0),
     "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
+    "deferred_tight_mesh_count": statuses.get("requires_tight_mesh_render", 0),
     "sprite_records": rows,
     "limitations": [
         "UV transform is recorded but not separately applied, matching UnityPy SpriteHelper behavior; Sprite textureRect and settingsRaw drive cropping/rotation.",
         "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
         "Packing rotation is applied from settingsRaw; non-empty UV transforms remain deferred for dedicated validation.",
+        "Tight-packed sprites are deferred because their polygon mesh must be rendered instead of taking a rectangular crop.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
     ]
 }
