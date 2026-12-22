@@ -141,21 +141,32 @@ for source, target, pattern, relation in relationship_specs:
         })
         continue
     evidence = []
-    for entry in src["fields"] + src["members"]:
-        text_value = entry.get("declaration", entry.get("signature", ""))
-        refs = entry.get("type_references", [])
-        if target in refs or re.search(pattern, text_value, re.I):
-            evidence.append({
-                "line": entry["line"],
-                "member": text_value[:240],
-                "direct_type_reference": target in refs
-            })
+    # Inspect declarations on both endpoints. A relation may be visible as a
+    # source field pointing to target, or as a target field pointing back.
+    for owner_name, peer_name, owner in ((source, target, src), (target, source, dst)):
+        for entry in owner["fields"] + owner["members"]:
+            text_value = entry.get("declaration", entry.get("signature", ""))
+            refs = entry.get("type_references", [])
+            direct = peer_name in refs
+            name_hit = bool(re.search(pattern, text_value, re.I))
+            if direct or name_hit:
+                evidence.append({
+                    "owner_type": owner_name,
+                    "peer_type": peer_name,
+                    "line": entry["line"],
+                    "member": text_value[:240],
+                    "direct_type_reference": direct,
+                    "name_pattern_match": name_hit
+                })
+    direct_evidence = any(e["direct_type_reference"] for e in evidence)
     relationship_candidates.append({
         "source": source, "target": target, "relation": relation,
         "status": "candidate_with_signature_evidence" if evidence else "no_signature_evidence",
-        "evidence": evidence[:40],
-        "confidence": ("strong_static_reference" if any(e["direct_type_reference"] for e in evidence)
-                       else "name_pattern_only" if evidence else "none")
+        "evidence_count": len(evidence),
+        "evidence": evidence[:60],
+        "confidence": ("strong_static_reference" if direct_evidence
+                       else "name_pattern_only" if evidence else "none"),
+        "runtime_call_order_verified": False
     })
 
 report = {
