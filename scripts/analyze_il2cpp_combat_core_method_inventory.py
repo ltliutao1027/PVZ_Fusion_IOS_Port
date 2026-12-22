@@ -46,15 +46,48 @@ for name in CORE:
         "method_count": len(methods),
         "methods": methods,
     })
+# Summarize classifier groups and build conservative signature-reference edges.
+from collections import Counter
+all_group_counts = Counter()
+for type_row in inventory:
+    type_group_counts = Counter(
+        group for method in type_row.get("methods", []) for group in method.get("method_groups", [])
+    )
+    type_row["method_group_counts"] = dict(sorted(type_group_counts.items()))
+    all_group_counts.update(type_group_counts)
+core_names = set(CORE)
+reference_edges = []
+for type_row in inventory:
+    source_name = type_row["type_name"]
+    for method in type_row.get("methods", []):
+        for referenced_type in method.get("type_references", []):
+            if referenced_type in core_names and referenced_type != source_name:
+                reference_edges.append({
+                    "source_type": source_name,
+                    "method_signature": method["signature"],
+                    "referenced_core_type": referenced_type,
+                    "method_groups": method.get("method_groups", []),
+                    "evidence_kind": "signature_type_reference_not_runtime_call",
+                })
+reference_pair_counts = Counter((edge["source_type"], edge["referenced_core_type"]) for edge in reference_edges)
+reference_pairs = [
+    {"source_type": source, "referenced_core_type": target, "reference_count": count}
+    for (source, target), count in sorted(reference_pair_counts.items())
+]
 out = {
     "source_report": str(SOURCE),
     "requested_core_type_count": len(CORE),
     "found_core_type_count": sum(x["present_in_source"] for x in inventory),
     "total_core_method_count": sum(x["method_count"] for x in inventory),
+    "method_group_counts": dict(sorted(all_group_counts.items())),
+    "core_type_reference_edge_count": len(reference_edges),
+    "core_type_reference_pairs": reference_pairs,
+    "core_type_reference_edges": reference_edges,
     "core_types": inventory,
     "limitations": [
         "The inventory is based on IL2CPP dump declarations and method signatures.",
         "Signatures do not reveal method bodies or establish runtime invocation order.",
+        "Core-type reference edges are extracted from signature type references only; they are not method-call edges or runtime call traces.",
         "Types absent from the gameplay system map are marked absent from this input report only."
     ],
 }
