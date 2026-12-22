@@ -114,6 +114,41 @@ for item in selected:
             label = entry.get("declaration", entry.get("signature", ""))
             edges.append({"from": item["name"], "to": ref,
                           "member": label[:240], "line": entry["line"]})
+# Aggregate direct static references into graph-ready edges. These are
+# declaration-level dependencies, not proof of runtime invocation.
+edge_groups = {}
+for edge in edges:
+    key = (edge["from"], edge["to"])
+    group = edge_groups.setdefault(key, {
+        "from": key[0], "to": key[1], "reference_count": 0,
+        "field_reference_count": 0, "member_reference_count": 0,
+        "evidence_samples": []
+    })
+    group["reference_count"] += 1
+    if "(" in edge["member"]:
+        group["member_reference_count"] += 1
+    else:
+        group["field_reference_count"] += 1
+    if len(group["evidence_samples"]) < 8:
+        group["evidence_samples"].append({
+            "member": edge["member"], "line": edge["line"]
+        })
+graph_edges = sorted(edge_groups.values(),
+                     key=lambda x: (-x["reference_count"], x["from"], x["to"]))
+graph_nodes = [{
+    "name": item["name"], "kind": item["kind"],
+    "declaration_line": item["line"],
+    "field_count": len(item["fields"]),
+    "member_signature_count": len(item["members"])
+} for item in selected]
+graph_adjacency = {}
+for edge in graph_edges:
+    graph_adjacency.setdefault(edge["from"], []).append({
+        "target": edge["to"], "reference_count": edge["reference_count"],
+        "field_reference_count": edge["field_reference_count"],
+        "member_reference_count": edge["member_reference_count"]
+    })
+
 # Cross-system relationship candidates are built from concrete field/member
 # references and method-name evidence. They are hypotheses, not runtime call flow.
 system_nodes = {x["name"]: x for x in selected}
@@ -196,6 +231,9 @@ report = {
     "matched_target_type_count": len(selected),
     "systems": selected,
     "type_reference_edges": edges,
+    "graph_nodes": graph_nodes,
+    "graph_edges": graph_edges,
+    "graph_adjacency": graph_adjacency,
     "relationship_candidates": relationship_candidates,
     "system_role_summary": {
         "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
