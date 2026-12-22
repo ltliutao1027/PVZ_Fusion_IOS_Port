@@ -75,6 +75,7 @@ if APK.exists():
         "first_32_bytes_hex": head[:32].hex(),
         "header_strings": header_strings,
         "looks_like_unityfs": head.startswith(b"UnityFS\0"),
+        "stream_resource_companion": resource_report,
     }
     Path("unity-input-report.json").write_text(json.dumps(input_report, indent=2), encoding="utf-8")
     print(json.dumps(input_report, indent=2))
