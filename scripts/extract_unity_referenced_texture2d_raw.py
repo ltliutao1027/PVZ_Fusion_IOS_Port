@@ -159,13 +159,49 @@ for reader in env.objects:
                 resource_resolution={**base_resolution,"resolved_byte_count":len(raw),
                     "status":"resolved" if len(raw)==requested else "size_mismatch"}
             except Exception as resource_exc:
-                cab_keys=[str(k) for k in getattr(env,"cabs",{}).keys()]
-                normalized={ntpath.basename(k).lower():k for k in cab_keys}
-                matched=[normalized[name.lower()] for name in possible_names if name.lower() in normalized]
-                resource_resolution={**base_resolution,
-                    "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
-                    "environment_cab_count":len(cab_keys),
-                    "status":"error","error":f"{type(resource_exc).__name__}: {str(resource_exc)[:500]}"}
+                # Independent fallback: if UnityPy's CAB lookup/reader fails, read
+                # the exact StreamData range from a uniquely matched extracted APK
+                # companion. This separates CAB-registration problems from bad
+                # offsets and can recover valid payloads without guessing filenames.
+                disk_candidate_paths=sorted(set(
+                    candidate_path
+                    for candidate_name in possible_names
+                    for candidate_path in disk_by_basename.get(candidate_name.lower(),[])
+                ))
+                fallback_info={"candidate_disk_matches":disk_candidate_paths,
+                    "candidate_disk_match_count":len(disk_candidate_paths)}
+                if len(disk_candidate_paths)==1:
+                    candidate_path=Path(disk_candidate_paths[0])
+                    candidate_size=candidate_path.stat().st_size
+                    range_valid=offset>=0 and requested>0 and offset+requested<=candidate_size
+                    fallback_info.update({"direct_disk_path":str(candidate_path),
+                        "direct_disk_file_size":candidate_size,
+                        "direct_disk_range_valid":range_valid})
+                    if range_valid:
+                        with candidate_path.open("rb") as source:
+                            source.seek(offset)
+                            direct_raw=source.read(requested)
+                        fallback_info["direct_disk_bytes_read"]=len(direct_raw)
+                        if len(direct_raw)==requested:
+                            raw=direct_raw
+                            resource_resolution={**base_resolution,**fallback_info,
+                                "status":"resolved_direct_disk_fallback",
+                                "resolved_byte_count":len(raw),
+                                "fallback_reason":f"{type(resource_exc).__name__}: {str(resource_exc)[:300]}"}
+                        else:
+                            fallback_info["direct_disk_status"]="short_read"
+                elif len(disk_candidate_paths)>1:
+                    fallback_info["direct_disk_status"]="skipped_ambiguous_basename"
+                else:
+                    fallback_info["direct_disk_status"]="no_matching_disk_companion"
+                if not raw:
+                    cab_keys=[str(k) for k in getattr(env,"cabs",{}).keys()]
+                    normalized={ntpath.basename(k).lower():k for k in cab_keys}
+                    matched=[normalized[name.lower()] for name in possible_names if name.lower() in normalized]
+                    resource_resolution={**base_resolution,**fallback_info,
+                        "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
+                        "environment_cab_count":len(cab_keys),
+                        "status":"error","error":f"{type(resource_exc).__name__}: {str(resource_exc)[:500]}"}
         if not raw and not resource_resolution:
             if sd is None:
                 resource_resolution={"status":"no_stream_data_object","detail":"Texture2D m_StreamData is absent and image_data is empty"}
