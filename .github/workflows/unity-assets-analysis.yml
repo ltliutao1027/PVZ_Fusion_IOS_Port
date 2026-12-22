@@ -458,6 +458,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_combat_dependencies.py
           python3 scripts/analyze_il2cpp_fusion_combat_dependencies.py
 
+      - name: Map static references around combat core types
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_reference_map.py
+          python3 scripts/analyze_il2cpp_combat_core_reference_map.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
