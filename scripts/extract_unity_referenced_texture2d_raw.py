@@ -289,6 +289,23 @@ for reader in env.objects:
         dst=OUT/f"{safe_af}_path{pid}_{safe_nm}.bin"
         dst.write_bytes(raw); record["output_file"]=str(dst)
         record["status"]="extracted" if raw else "empty_image_data"
+        # Decode the recovered payload through UnityPy's own Texture2D image
+        # property. This validates both byte recovery and the recorded texture
+        # format, and produces a visual atlas image for the next Sprite stage.
+        if raw:
+            try:
+                tex.image_data=raw
+                decoded_image=tex.image
+                png_dir=OUT/"png"
+                png_dir.mkdir(parents=True,exist_ok=True)
+                png_path=png_dir/f"{safe_af}_path{pid}_{safe_nm}.png"
+                decoded_image.save(png_path,format="PNG")
+                record["decoded_image"]={"status":"decoded","path":str(png_path),
+                    "width":decoded_image.width,"height":decoded_image.height,
+                    "mode":decoded_image.mode}
+            except Exception as decode_exc:
+                record["decoded_image"]={"status":"decode_error",
+                    "error":f"{type(decode_exc).__name__}: {str(decode_exc)[:500]}"}
         if record["status"]=="extracted" and record["stream_size_matches"] is False:
             record["status"]="extracted_stream_size_mismatch"
     except Exception as exc:
@@ -301,7 +318,10 @@ out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown
  "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,"disk_resource_inventory":disk_resource_inventory,
  "preloaded_resource_files":preloaded_resource_files,
  "environment_cab_inventory":environment_cab_inventory,"environment_file_inventory":environment_file_inventory,
- "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
+ "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),
+ "decoded_png_count":sum(1 for r in results if (r.get("decoded_image") or {}).get("status")=="decoded"),
+ "texture_decode_status_counts":dict(Counter((r.get("decoded_image") or {}).get("status","not_attempted") for r in results)),
+ "texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
  "Stream size and CompleteImageSize checks are distinct because their meanings may differ for mip-chain layouts.",
  "Only Texture2D objects referenced by SpriteAtlas Sprite inventory are extracted."]}
