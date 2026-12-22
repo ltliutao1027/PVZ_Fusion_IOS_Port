@@ -202,6 +202,40 @@ for path in config_paths:
     if report["truncated"]:
         break
 
+# Aggregate the bounded candidate edges into practical field and asset summaries.
+field_asset_counts = Counter()
+asset_match_config_counts = Counter()
+glb_model_node_counts = Counter()
+matched_config_files = set()
+matched_asset_paths = set()
+matched_glb_models = set()
+for edge in report["edges"]:
+    matched_config_files.add(edge["config"])
+    field_asset_counts[edge["field"] + " -> " + edge["kind"]] += 1
+    if edge["kind"] == "exact_asset_path_component":
+        for asset_path in edge.get("asset_paths", []):
+            matched_asset_paths.add(asset_path)
+            asset_match_config_counts[asset_path] += 1
+    elif edge["kind"] == "exact_glb_node_name":
+        for node in edge.get("glb_nodes", []):
+            matched_glb_models.add(node["model"])
+            glb_model_node_counts[node["model"]] += 1
+report["candidate_graph_summary"] = {
+    "matched_config_file_count": len(matched_config_files),
+    "distinct_asset_path_count": len(matched_asset_paths),
+    "distinct_glb_model_count": len(matched_glb_models),
+    "field_kind_edge_counts": field_asset_counts.most_common(100),
+    "asset_paths_matched_by_multiple_configs": [
+        {"asset_path": path, "config_match_count": count}
+        for path, count in asset_match_config_counts.most_common(100)
+    ],
+    "glb_models_with_most_node_matches": [
+        {"model": model, "matched_node_count": count}
+        for model, count in glb_model_node_counts.most_common(50)
+    ],
+    "interpretation": "Aggregated exact-name candidate links only; these do not prove serialized Unity references or runtime behavior."
+}
+
 report["match_kind_counts"] = dict(report["match_kind_counts"])
 report["field_frequency"] = report["field_frequency"].most_common(100)
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
