@@ -21,8 +21,10 @@ except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
 OUT.mkdir(parents=True,exist_ok=True)
 env=UnityPy.load(str(INPUT))
 disk_resource_inventory=[]
-for path in sorted(INPUT.rglob("*")):
-    if path.is_file() and path.suffix.lower() in {".ress", ".resource"}:
+# Companion files are extracted beside data.unity3d, which is a file rather
+# than a directory. Scan its parent tree (not INPUT.rglob, which is always empty).
+for path in sorted(INPUT.parent.rglob("*")):
+    if path.is_file() and path != INPUT and path.suffix.lower() in {".ress", ".resource"}:
         disk_resource_inventory.append({"path":str(path),
             "basename":path.name.lower(),"size_bytes":path.stat().st_size})
 disk_by_basename={}
@@ -137,8 +139,24 @@ for reader in env.objects:
         if resource_resolution.get("path"):
             import ntpath
             stream_basename=ntpath.basename(str(resource_resolution["path"])).lower()
-            resource_resolution["candidate_disk_matches"]=disk_by_basename.get(stream_basename,[])
+            stem,ext=ntpath.splitext(stream_basename)
+            lookup_names=[stream_basename,f"{stem}.resource",f"{stem}.assets.ress",f"{stem}.ress"]
+            disk_matches=[]
+            for lookup_name in lookup_names:
+                disk_matches.extend(disk_by_basename.get(lookup_name.lower(),[]))
+            resource_resolution["resource_reader_candidate_names"]=resource_resolution.get("resource_reader_candidate_names",lookup_names)
+            resource_resolution["candidate_disk_matches"]=sorted(set(disk_matches))
             resource_resolution["candidate_disk_match_count"]=len(resource_resolution["candidate_disk_matches"])
+            resource_resolution["disk_range_checks"]=[]
+            for candidate_path in resource_resolution["candidate_disk_matches"]:
+                candidate_size=Path(candidate_path).stat().st_size
+                offset=int(resource_resolution.get("offset",getattr(sd,"offset",0)) or 0)
+                requested=int(resource_resolution.get("requested_size",getattr(sd,"size",0)) or 0)
+                resource_resolution["disk_range_checks"].append({
+                    "path":candidate_path,"file_size":candidate_size,"offset":offset,
+                    "requested_size":requested,"range_end":offset+requested,
+                    "range_valid":offset>=0 and requested>=0 and offset+requested<=candidate_size})
+
         record["resource_resolution"]=resource_resolution
         stream_size=getattr(sd,"size",None) if sd is not None else None
         record["actual_byte_count"]=len(raw)
