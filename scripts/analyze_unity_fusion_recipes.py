@@ -44,6 +44,37 @@ def get_field(value, key, default=None):
     return getattr(value, key, default)
 
 
+DUMP_CS = Path("work/il2cpp-dump/dump.cs")
+
+
+def load_plant_type_enum():
+    """Parse PlantType enum members from Il2CppDumper dump.cs if available."""
+    if not DUMP_CS.is_file():
+        return {}, "dump.cs_missing"
+    lines = DUMP_CS.read_text(encoding="utf-8", errors="replace").splitlines()
+    enum_start = None
+    brace_depth = 0
+    enum_values = {}
+    next_value = 0
+    for line in lines:
+        if enum_start is None:
+            if re.match(r"^\\s*(?:(?:public|private|protected|internal|static|\\s)+)?enum\\s+PlantType\\b", line):
+                enum_start = True
+                brace_depth = line.count("{") - line.count("}")
+            continue
+        clean = re.sub(r"//.*$", "", line).strip()
+        if clean and clean not in ("{", "}"):
+            match = re.match(r"([A-Za-z_][\\w]*)\\s*(?:=\\s*(-?\\d+))?\\s*,?\\s*$", clean)
+            if match:
+                name, explicit = match.groups()
+                value = int(explicit) if explicit is not None else next_value
+                enum_values[value] = name
+                next_value = value + 1
+        brace_depth += line.count("{") - line.count("}")
+        if brace_depth <= 0:
+            break
+    return enum_values, ("parsed" if enum_values else "PlantType_enum_not_found_or_unparsed")
+
 if not all(p.is_file() for p in (UNITY_INPUT, IL2CPP, METADATA)):
     raise SystemExit("Unity bundle or matching Android IL2CPP inputs are missing")
 
@@ -123,6 +154,8 @@ for obj in env.objects:
         if str(getattr(obj, "path_id", "")) == "211268":
             errors.append({"path_id": str(obj.path_id), "error": type(exc).__name__ + ": " + str(exc)[:500]})
 
+plant_type_enum, plant_type_enum_status = load_plant_type_enum()
+
 # Add compact normalized recipe statistics alongside the raw decoded rows.
 recipe_summary = []
 for instance in matches:
@@ -162,7 +195,19 @@ for instance in matches:
              "unordered": row.get("unordered")}
             for row in rows
         ],
-        "enum_names_resolved": False
+        "enum_names_resolved": bool(plant_type_enum),
+        "enum_resolution_status": plant_type_enum_status,
+        "normalized_recipes_with_enum_names": [
+            {"index": row.get("index"),
+             "incoming": row.get("incoming"),
+             "incoming_name": plant_type_enum.get(row.get("incoming")) if isinstance(row.get("incoming"), int) else None,
+             "existing": row.get("existing"),
+             "existing_name": plant_type_enum.get(row.get("existing")) if isinstance(row.get("existing"), int) else None,
+             "result": row.get("result"),
+             "result_name": plant_type_enum.get(row.get("result")) if isinstance(row.get("result"), int) else None,
+             "unordered": row.get("unordered")}
+            for row in rows
+        ]
     })
 
 report = {
@@ -171,6 +216,10 @@ report = {
     "unity_version": unity_version,
     "typetree_generator": generator_source,
     "target_class": TARGET_CLASS,
+    "plant_type_enum_source": str(DUMP_CS),
+    "plant_type_enum_status": plant_type_enum_status,
+    "plant_type_enum_member_count": len(plant_type_enum),
+    "plant_type_enum": {str(value): name for value, name in sorted(plant_type_enum.items())},
     "instance_count": len(matches),
     "instances": matches,
     "recipe_summary": recipe_summary,
