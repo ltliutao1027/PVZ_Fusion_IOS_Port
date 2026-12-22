@@ -440,6 +440,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_fusion_asset_dependencies.py
           python3 scripts/analyze_unity_fusion_asset_dependencies.py
 
+      - name: Join fusion recipes to serialized plant animation state graphs
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_fusion_animation_dependencies.py
+          python3 scripts/analyze_unity_fusion_animation_dependencies.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -491,6 +497,7 @@ jobs:
             unity-raw-object-index-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
+            unity-fusion-animation-dependency-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
