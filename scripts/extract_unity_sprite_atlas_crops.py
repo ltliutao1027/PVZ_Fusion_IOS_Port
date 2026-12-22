@@ -265,12 +265,12 @@ report = {
     "deferred_uv_transform_count": statuses.get("requires_uv_transform_review", 0),
     "deferred_alpha_composite_count": statuses.get("requires_alpha_composite", 0),
     "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
-    "deferred_tight_mesh_count": statuses.get("requires_tight_mesh_render", 0),
     "sprite_records": rows,
     "limitations": [
         "UV transform is recorded but not separately applied, matching UnityPy SpriteHelper behavior; Sprite textureRect and settingsRaw drive cropping/rotation.",
         "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
-        "Packing rotation is applied from settingsRaw; non-empty UV transforms remain deferred for dedicated validation.",
+        "Packing rotation is applied from settingsRaw for rectangle-packed sprites; tight-packed sprites use their serialized UV mesh directly.",
+
         "Tight-packed sprites are reconstructed from SpriteRenderData vertices, UV0 and triangle indices using per-triangle affine texture mapping.",
         "Tight mesh output requires valid 2D geometry and pixelsToUnits; unsupported or incomplete meshes are reported rather than approximated.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
