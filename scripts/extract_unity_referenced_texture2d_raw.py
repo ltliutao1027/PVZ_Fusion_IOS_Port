@@ -28,6 +28,24 @@ for path in sorted(INPUT.rglob("*")):
 disk_by_basename={}
 for item in disk_resource_inventory:
     disk_by_basename.setdefault(item["basename"],[]).append(item["path"])
+# UnityPy.load(data.unity3d) loads the bundle itself, but does not automatically
+# register every neighboring loose .ress/.resource file. Register unambiguous
+# companions explicitly so ResourceReader.get_resource_data can resolve CAB names.
+preloaded_resource_files=[]
+for basename, paths in sorted(disk_by_basename.items()):
+    if len(paths) != 1:
+        preloaded_resource_files.append({"basename":basename,"paths":paths,
+            "status":"skipped_ambiguous_basename"})
+        continue
+    try:
+        loaded=env.load_file(paths[0],is_dependency=True)
+        preloaded_resource_files.append({"basename":basename,"path":paths[0],
+            "loaded_class":type(loaded).__name__ if loaded is not None else None,
+            "cab_registered":env.get_cab(basename) is not None,
+            "status":"loaded" if loaded is not None else "not_loaded"})
+    except Exception as exc:
+        preloaded_resource_files.append({"basename":basename,"path":paths[0],
+            "status":"load_error","error":f"{type(exc).__name__}: {str(exc)[:500]}"})
 results=[]; statuses=Counter()
 resource_reader_diagnostics=[]
 environment_file_inventory=[]
@@ -143,6 +161,7 @@ missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wan
 out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
  "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,"disk_resource_inventory":disk_resource_inventory,
+ "preloaded_resource_files":preloaded_resource_files,
  "environment_cab_inventory":environment_cab_inventory,"environment_file_inventory":environment_file_inventory,
  "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
