@@ -156,8 +156,10 @@ for reader in env.objects:
                 if range_status in {"invalid_negative_offset","invalid_negative_size","zero_size","out_of_bounds"}:
                     raise ValueError(f"StreamData range rejected before read: {range_status}")
                 raw=bytes(get_resource_data(sd.path, reader.assets_file, offset, requested))
+                if len(raw)!=requested:
+                    raise IOError(f"UnityPy resource reader returned {len(raw)} bytes; expected {requested}")
                 resource_resolution={**base_resolution,"resolved_byte_count":len(raw),
-                    "status":"resolved" if len(raw)==requested else "size_mismatch"}
+                    "status":"resolved"}
             except Exception as resource_exc:
                 # Independent fallback: if UnityPy's CAB lookup/reader fails, read
                 # the exact StreamData range from a uniquely matched extracted APK
