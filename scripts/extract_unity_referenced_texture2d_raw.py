@@ -45,8 +45,23 @@ for reader in env.objects:
       "complete_image_size":meta.get("complete_image_size"),"stream_data":meta.get("stream_data")}
     try:
         tex=reader.read()
-        raw=bytes(tex.image_data)
+        # Resolve StreamData explicitly: generated UnityPy typetree classes may
+        # expose image_data as a plain empty field without the lazy property.
         sd=getattr(tex,"m_StreamData",None)
+        raw=bytes(tex.image_data or b"")
+        resource_resolution={}
+        if not raw and sd is not None and getattr(sd,"path",None) and int(getattr(sd,"size",0) or 0)>0:
+            from UnityPy.helpers.ResourceReader import get_resource_data
+            try:
+                raw=bytes(get_resource_data(sd.path, reader.assets_file, int(sd.offset), int(sd.size)))
+                resource_resolution={"method":"UnityPy ResourceReader.get_resource_data",
+                    "path":str(sd.path),"offset":int(sd.offset),"requested_size":int(sd.size),
+                    "resolved_byte_count":len(raw),"status":"resolved" if len(raw)==int(sd.size) else "size_mismatch"}
+            except Exception as resource_exc:
+                resource_resolution={"method":"UnityPy ResourceReader.get_resource_data",
+                    "path":str(sd.path),"offset":int(sd.offset),"requested_size":int(sd.size),
+                    "status":"error","error":f"{type(resource_exc).__name__}: {str(resource_exc)[:500]}"}
+        record["resource_resolution"]=resource_resolution
         stream_size=getattr(sd,"size",None) if sd is not None else None
         record["actual_byte_count"]=len(raw)
         record["sha256"]=hashlib.sha256(raw).hexdigest()
