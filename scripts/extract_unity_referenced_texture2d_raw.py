@@ -92,5 +92,7 @@ print(json.dumps({"referenced_unique_texture_count":len(wanted),"processed_textu
  "missing_texture_object_count":len(missing),"status_counts":dict(statuses),
  "total_extracted_bytes":out["total_extracted_bytes"],"report":str(OUT_REPORT),"output_directory":str(OUT)},ensure_ascii=False,indent=2))
 if missing: raise SystemExit(f"{len(missing)} referenced Texture2D objects could not be located")
+if out["total_extracted_bytes"] == 0:
+    raise SystemExit("Texture2D raw extraction produced zero bytes across all referenced textures; inspect resource_resolution diagnostics")
 if any(s in statuses for s in ("extraction_error","extracted_stream_size_mismatch")):
     raise SystemExit("Texture2D raw extraction completed with hard validation errors")
