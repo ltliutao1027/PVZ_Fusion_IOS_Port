@@ -28,10 +28,14 @@ def has_reference(value):
     return path_id not in (None, 0, "0", "")
 
 
+def triangle_area2(points):
+    (x1, y1), (x2, y2), (x3, y3) = points
+    return x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2)
+
+
 def solve_affine(src_points, dst_points):
     """Return Pillow output-to-input affine coefficients for three point pairs."""
-    (x1, y1), (x2, y2), (x3, y3) = dst_points
-    det = x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2)
+    det = triangle_area2(dst_points)
     if abs(det) < 1e-10:
         raise ValueError("Degenerate destination triangle")
     def solve(values):
@@ -75,18 +79,29 @@ def render_tight_mesh(texture, mesh):
     src_points = [(float(uv[0]) * texture.width, float(uv[1]) * texture.height)
                   for uv in uv_values]
     output = Image.new("RGBA", output_size, (0, 0, 0, 0))
+    rendered_triangles = 0
+    skipped_degenerate_triangles = 0
     for triangle in triangles:
         if len(triangle) != 3 or any(int(index) < 0 or int(index) >= len(vertices) for index in triangle):
             raise ValueError(f"Invalid triangle indices: {triangle}")
         indices = [int(index) for index in triangle]
         source_triangle = [src_points[index] for index in indices]
         destination_triangle = [dst_points[index] for index in indices]
+        # Meshes can contain zero-area triangles, and rounding model-space
+        # vertices to output pixels can also collapse very small triangles.
+        # Such triangles cover no output pixels and must not abort the Sprite.
+        if abs(triangle_area2(destination_triangle)) < 1e-10 or abs(triangle_area2(source_triangle)) < 1e-10:
+            skipped_degenerate_triangles += 1
+            continue
         coefficients = solve_affine(source_triangle, destination_triangle)
         warped = texture.transform(output_size, Image.Transform.AFFINE, coefficients)
         mask = Image.new("L", output_size, 0)
         ImageDraw.Draw(mask).polygon(destination_triangle, fill=255)
         output.paste(warped, (0, 0), mask)
-    return output.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        rendered_triangles += 1
+    if rendered_triangles == 0:
+        raise ValueError("Tight Sprite mesh contains no non-degenerate renderable triangles")
+    return output.transpose(Image.Transpose.FLIP_TOP_BOTTOM), rendered_triangles, skipped_degenerate_triangles
 
 
 if not ATLAS_REPORT.exists() or not RAW_REPORT.exists():
@@ -174,7 +189,7 @@ for atlas in atlas_report.get("atlas_reports", []):
                             if alpha_image.size != image.size:
                                 raise ValueError("Alpha texture dimensions differ from color texture")
                             texture.putalpha(alpha_image.convert("RGBA").getchannel("R"))
-                    tight_crop = render_tight_mesh(texture, mesh)
+                    tight_crop, rendered_triangles, skipped_degenerate_triangles = render_tight_mesh(texture, mesh)
                 target_dir = OUT_DIR / atlas_name
                 target_dir.mkdir(parents=True, exist_ok=True)
                 filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
@@ -186,7 +201,9 @@ for atlas in atlas_report.get("atlas_reports", []):
                     alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
                     mesh_vertex_count=mesh.get("vertex_count"),
                     mesh_submesh_triangle_counts=mesh.get("submesh_triangle_counts"),
-                    mesh_render_method="per-triangle UV affine reconstruction")
+                    mesh_render_method="per-triangle UV affine reconstruction",
+                    mesh_rendered_triangle_count=rendered_triangles,
+                    mesh_skipped_degenerate_triangle_count=skipped_degenerate_triangles)
             except Exception as mesh_exc:
                 row.update(status="tight_mesh_error",
                     error=f"{type(mesh_exc).__name__}: {str(mesh_exc)[:400]}")
