@@ -254,6 +254,12 @@ jobs:
           python3 -m py_compile scripts/extract_unity_referenced_texture2d_raw.py
           python3 scripts/extract_unity_referenced_texture2d_raw.py
 
+      - name: Crop SpriteAtlas entries from decoded Texture2D images
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_sprite_atlas_crops.py
+          python3 scripts/extract_unity_sprite_atlas_crops.py
+
       - name: Index raw Unity animation clips and controllers
         if: success()
         run: |
@@ -478,6 +484,8 @@ jobs:
             unity-sprite-texture-validation-report.json
             unity-texture2d-raw-extraction-report.json
             work/texture2d-raw/
+            work/sprite-crops/
+            unity-sprite-crop-report.json
             unity-raw-object-index-report.json
             unity-fusion-recipes-report.json
             unity-raw-animation-index-report.json
