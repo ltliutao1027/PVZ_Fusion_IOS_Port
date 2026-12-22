@@ -48,30 +48,29 @@ DUMP_CS = Path("work/il2cpp-dump/dump.cs")
 
 
 def load_plant_type_enum():
-    """Parse PlantType enum members robustly from Il2CppDumper dump.cs."""
+    """Load the authoritative NewPVZ PlantType enum from the catalog report."""
+    catalog = Path("il2cpp-plant-runtime-catalog-report.json")
+    if catalog.is_file():
+        try:
+            data = json.loads(catalog.read_text(encoding="utf-8"))
+            values = data.get("plant_type_enum", {}).get("values", [])
+            enum_values = {}
+            for item in values:
+                name = item.get("name")
+                raw_value = item.get("value")
+                try:
+                    value = int(str(raw_value), 0)
+                except (TypeError, ValueError):
+                    continue
+                if name:
+                    enum_values[value] = str(name)
+            if enum_values:
+                return enum_values, "parsed_from_NewPVZ_TypeDefIndex_14315"
+        except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+            pass
     if not DUMP_CS.is_file():
-        return {}, "dump.cs_missing"
-    source = DUMP_CS.read_text(encoding="utf-8", errors="replace")
-    # Avoid line-anchored declaration matching: Il2CppDumper output can vary
-    # in modifiers, underlying enum type, and brace placement.
-    block = re.search(r"\benum\s+PlantType\b[^{]*\{([^}]*)\}", source, re.S)
-    if not block:
-        return {}, "PlantType_enum_not_found"
-    enum_values = {}
-    next_value = 0
-    for line in block.group(1).splitlines():
-        clean = re.sub(r"//.*$", "", line).strip()
-        clean = re.sub(r"/\*.*?\*/", "", clean).strip()
-        if not clean:
-            continue
-        match = re.match(r"([A-Za-z_][\w]*)\s*(?:=\s*(-?\d+))?\s*,?\s*$", clean)
-        if not match:
-            continue
-        name, explicit = match.groups()
-        value = int(explicit) if explicit is not None else next_value
-        enum_values[value] = name
-        next_value = value + 1
-    return enum_values, ("parsed" if enum_values else "PlantType_enum_empty_or_unparsed")
+        return {}, "plant_catalog_and_dump_cs_missing"
+    return {}, "plant_catalog_enum_missing_or_empty"
 
 if not all(p.is_file() for p in (UNITY_INPUT, IL2CPP, METADATA)):
     raise SystemExit("Unity bundle or matching Android IL2CPP inputs are missing")
