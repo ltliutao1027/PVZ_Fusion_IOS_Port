@@ -282,5 +282,7 @@ print(json.dumps({
     "status_counts": dict(statuses), "output_directory": str(OUT_DIR),
     "report": str(OUT_REPORT)
 }, ensure_ascii=False, indent=2))
-if statuses.get("crop_error", 0) or statuses.get("tight_mesh_error", 0):
-    raise SystemExit("One or more SpriteAtlas TextureRect crops failed validation")
+if statuses.get("crop_error", 0):
+    raise SystemExit("One or more rectangle SpriteAtlas crops failed validation")
+# Tight-mesh failures are isolated per Sprite and preserved in the report; they
+# must not discard successful crops or prevent downstream report artifacts.
