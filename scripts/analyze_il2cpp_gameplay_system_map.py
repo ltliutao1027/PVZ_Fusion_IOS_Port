@@ -141,31 +141,48 @@ for source, target, pattern, relation in relationship_specs:
         })
         continue
     evidence = []
-    # Inspect declarations on both endpoints. A relation may be visible as a
-    # source field pointing to target, or as a target field pointing back.
+    direct_field_refs = 0
+    direct_member_refs = 0
+    source_name_hits = 0
+    # Direct type references are collected from both endpoints. Keyword-only
+    # matches are restricted to source-side members to avoid inflating the
+    # relationship with unrelated target-side method names.
     for owner_name, peer_name, owner in ((source, target, src), (target, source, dst)):
         for entry in owner["fields"] + owner["members"]:
             text_value = entry.get("declaration", entry.get("signature", ""))
             refs = entry.get("type_references", [])
             direct = peer_name in refs
-            name_hit = bool(re.search(pattern, text_value, re.I))
+            is_field = "declaration" in entry
+            name_hit = owner_name == source and not is_field and bool(re.search(pattern, text_value, re.I))
             if direct or name_hit:
+                if direct and is_field:
+                    direct_field_refs += 1
+                elif direct:
+                    direct_member_refs += 1
+                if name_hit:
+                    source_name_hits += 1
                 evidence.append({
                     "owner_type": owner_name,
                     "peer_type": peer_name,
+                    "evidence_kind": ("direct_field_type_reference" if direct and is_field
+                                      else "direct_member_type_reference" if direct
+                                      else "source_member_name_pattern"),
                     "line": entry["line"],
                     "member": text_value[:240],
                     "direct_type_reference": direct,
                     "name_pattern_match": name_hit
                 })
-    direct_evidence = any(e["direct_type_reference"] for e in evidence)
+    direct_evidence = direct_field_refs + direct_member_refs > 0
     relationship_candidates.append({
         "source": source, "target": target, "relation": relation,
         "status": "candidate_with_signature_evidence" if evidence else "no_signature_evidence",
         "evidence_count": len(evidence),
+        "direct_field_reference_count": direct_field_refs,
+        "direct_member_reference_count": direct_member_refs,
+        "source_name_pattern_count": source_name_hits,
         "evidence": evidence[:60],
-        "confidence": ("strong_static_reference" if direct_evidence
-                       else "name_pattern_only" if evidence else "none"),
+        "confidence": ("static_type_reference" if direct_evidence
+                       else "source_name_pattern_only" if evidence else "none"),
         "runtime_call_order_verified": False
     })
 
