@@ -464,6 +464,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_combat_core_reference_map.py
           python3 scripts/analyze_il2cpp_combat_core_reference_map.py
 
+      - name: Rank combat core dependency hubs and connected components
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_dependency_centrality.py
+          python3 scripts/analyze_il2cpp_combat_core_dependency_centrality.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -519,6 +525,7 @@ jobs:
             il2cpp-fusion-gameplay-entrypoints-report.json
             il2cpp-fusion-combat-dependency-report.json
             il2cpp-combat-core-reference-map-report.json
+            il2cpp-combat-core-dependency-centrality-report.json
             unity-raw-animation-index-report.json
             unity-animation-nested-report.json
             unity-animation-curve-decode-report.json
