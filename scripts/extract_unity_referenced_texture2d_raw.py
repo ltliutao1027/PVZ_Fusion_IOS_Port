@@ -12,9 +12,14 @@ if not INPUT.is_file(): raise SystemExit(f"Missing Unity bundle: {INPUT}")
 if not REPORT.is_file(): raise SystemExit(f"Missing inventory report: {REPORT}")
 validation=json.loads(REPORT.read_text(encoding="utf-8"))
 wanted={}
+wanted_roles=Counter()
 for row in validation.get("atlas_sprite_validation",[]):
-    obj=row.get("texture_object") or {}
-    if obj: wanted[(str(obj.get("assets_file")),str(obj.get("path_id")))]=obj
+    for role, field in (("color","texture_object"),("alpha","alpha_texture_object")):
+        obj=row.get(field) or {}
+        if obj:
+            object_key=(str(obj.get("assets_file")),str(obj.get("path_id")))
+            wanted[object_key]=obj
+            wanted_roles[role]+=1
 if not wanted: raise SystemExit("No resolved Texture2D objects in SpriteAtlas report")
 try: import UnityPy
 except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
@@ -315,6 +320,7 @@ found={(r["assets_file"],r["path_id"]) for r in results}
 missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wanted.items() if k not in found]
 out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
+ "texture_role_reference_counts":dict(wanted_roles),
  "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,"disk_resource_inventory":disk_resource_inventory,
  "preloaded_resource_files":preloaded_resource_files,
  "environment_cab_inventory":environment_cab_inventory,"environment_file_inventory":environment_file_inventory,
