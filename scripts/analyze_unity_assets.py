@@ -28,17 +28,15 @@ if APK.exists():
                 h.update(chunk)
                 dst.write(chunk)
 
-        # Texture2D StreamingInfo commonly points into a companion .resS CAB.
-        # UnityPy resolves it by basename from the input directory; extract it
-        # alongside data.unity3d so the lazy image_data accessor can read ranges.
+        # Texture2D StreamingInfo may refer to any companion resource CAB,
+        # not only the conventional resources.assets.resS filename. Inventory and
+        # extract all APK members with resource-stream extensions beside data.unity3d.
         resource_candidates = [
             n for n in zf.namelist()
-            if not n.endswith("/") and Path(n).name.lower() == "resources.assets.ress"
+            if not n.endswith("/") and Path(n).suffix.lower() in {".ress", ".resource"}
         ]
-        resource_report = {"archive_members": resource_candidates, "extracted_file": None,
-                           "size_bytes": 0, "sha256": None, "status": "not_found"}
-        if len(resource_candidates) == 1:
-            resource_member = resource_candidates[0]
+        resource_reports = []
+        for resource_member in resource_candidates:
             resource_target = INPUT / Path(resource_member).name
             resource_hash = hashlib.sha256()
             with zf.open(resource_member) as src, resource_target.open("wb") as dst:
@@ -48,11 +46,14 @@ if APK.exists():
                         break
                     resource_hash.update(chunk)
                     dst.write(chunk)
-            resource_report = {"archive_members": resource_candidates,
+            resource_reports.append({"archive_member": resource_member,
                 "extracted_file": str(resource_target), "size_bytes": resource_target.stat().st_size,
-                "sha256": resource_hash.hexdigest(), "status": "extracted"}
-        elif len(resource_candidates) > 1:
-            resource_report["status"] = "ambiguous"
+                "sha256": resource_hash.hexdigest(), "status": "extracted"})
+        resource_report = {"archive_members": resource_candidates,
+            "extracted_files": [item["extracted_file"] for item in resource_reports],
+            "total_size_bytes": sum(item["size_bytes"] for item in resource_reports),
+            "resources": resource_reports,
+            "status": "extracted" if resource_reports else "not_found"}
 
     with target.open("rb") as f:
         head = f.read(256)
