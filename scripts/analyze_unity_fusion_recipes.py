@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decode PlantFusionRecipes MonoBehaviour data with an IL2CPP-generated typetree."""
 from pathlib import Path
-import json
+import json, re
 
 UNITY_INPUT = Path("work/unity-input/data.unity3d")
 IL2CPP = Path("work/il2cpp-input/libil2cpp.so")
@@ -195,6 +195,7 @@ for instance in matches:
              "unordered": row.get("unordered")}
             for row in rows
         ],
+        "unresolved_enum_values": sorted({value for row in rows for value in (row.get("incoming"), row.get("existing"), row.get("result")) if isinstance(value, int) and value not in plant_type_enum}),
         "enum_names_resolved": bool(plant_type_enum),
         "enum_resolution_status": plant_type_enum_status,
         "normalized_recipes_with_enum_names": [
