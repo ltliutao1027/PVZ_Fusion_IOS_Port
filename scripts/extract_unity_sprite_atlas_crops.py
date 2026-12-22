@@ -132,6 +132,78 @@ for atlas in atlas_report.get("atlas_reports", []):
             statuses[row["status"]] += 1
             rows.append(row)
             continue
+        try:
+            x, y = float(rect["m_X"]), float(rect["m_Y"])
+            width, height = float(rect["m_Width"]), float(rect["m_Height"])
+            if width <= 0 or height <= 0 or min(x, y) < 0:
+                raise ValueError("TextureRect has non-positive size or negative origin")
+            with Image.open(source["path"]) as image:
+                image.load()
+                image_width, image_height = image.size
+                left, right = round(x), round(x + width)
+                top, bottom = round(y), round(y + height)
+                if left < 0 or top < 0 or right > image_width or bottom > image_height:
+                    raise ValueError(
+                        f"TextureRect bounds {(left, top, right, bottom)} exceed source {(image_width, image_height)}"
+                    )
+                crop = image.crop((left, top, right, bottom)).convert("RGBA")
+                if alpha_source is not None:
+                    with Image.open(alpha_source["path"]) as alpha_image:
+                        alpha_image.load()
+                        if alpha_image.size != image.size:
+                            raise ValueError(
+                                f"Alpha texture size {alpha_image.size} differs from color texture {image.size}"
+                            )
+                        alpha_crop = alpha_image.crop((left, top, right, bottom)).convert("RGBA").getchannel("R")
+                        crop.putalpha(alpha_crop)
+                if rotation_code == 1:
+                    crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                elif rotation_code == 2:
+                    crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                elif rotation_code == 3:
+                    crop = crop.transpose(Image.Transpose.ROTATE_180)
+                elif rotation_code == 4:
+                    crop = crop.transpose(Image.Transpose.ROTATE_270)
+                mesh_stats = {}
+                if packing_mode == 0:
+                    mesh = sprite.get("packed_sprite_mesh") or {}
+                    if mesh.get("status") != "decoded":
+                        row.update(status="tight_mesh_unavailable",
+                            detail="Tight-packed Sprite mesh could not be decoded",
+                            mesh_status=mesh.get("status"), mesh_error=mesh.get("error"))
+                        statuses[row["status"]] += 1
+                        rows.append(row)
+                        continue
+                    crop = apply_tight_mesh_mask(crop, mesh)
+                    mesh_stats = {
+                        "mesh_vertex_count": mesh.get("vertex_count"),
+                        "mesh_submesh_triangle_counts": mesh.get("submesh_triangle_counts"),
+                        "mesh_render_method": "UnityPy-compatible triangle mask (UV0 absent)",
+                    }
+                crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                target_dir = OUT_DIR / atlas_name
+                target_dir.mkdir(parents=True, exist_ok=True)
+                filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
+                target = target_dir / filename
+                crop.save(target, format="PNG")
+                status = "cropped_tight_mesh" if packing_mode == 0 else "cropped"
+                row.update(status=status, output_file=str(target),
+                    output_width=crop.width, output_height=crop.height,
+                    source_width=image_width, source_height=image_height,
+                    crop_bounds_top_left=[left, top, right, bottom],
+                    alpha_composited=alpha_source is not None,
+                    alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
+                    settings_raw=settings_raw, packing_mode=("tight" if packing_mode == 0 else "rectangle"),
+                    packing_rotation=rotation_names.get(rotation_code),
+                    uv_transform=sprite.get("uv_transform"),
+                    coordinate_conversion="TextureRect crop -> packed rotation -> tight mesh mask when packingMode=Tight -> vertical flip",
+                    **mesh_stats)
+        except Exception as exc:
+            row.update(status="tight_mesh_error" if packing_mode == 0 else "crop_error",
+                error=f"{type(exc).__name__}: {str(exc)[:400]}")
+        statuses[row["status"]] += 1
+        rows.append(row)
+
 report = {
     "atlas_count": len(atlas_report.get("atlas_reports", [])),
     "decoded_texture_count": len(texture_images),
