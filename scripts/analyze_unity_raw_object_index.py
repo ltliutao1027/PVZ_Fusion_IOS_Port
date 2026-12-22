@@ -262,7 +262,7 @@ for obj in objects:
                 try:
                     from UnityPy.helpers.MeshHelper import MeshHandler
                     render_data = getattr(data, "m_RD", None)
-                    source_version = getattr(getattr(obj, "object_reader", None), "version", None)
+                    source_version = getattr(getattr(data, "object_reader", None), "version", None)
                     if render_data is not None and source_version is not None:
                         mesh_handler = MeshHandler(render_data, source_version)
                         mesh_handler.process()
