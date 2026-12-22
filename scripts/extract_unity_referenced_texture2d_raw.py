@@ -110,22 +110,54 @@ for reader in env.objects:
         resource_resolution={}
         if not raw and sd is not None and getattr(sd,"path",None) and int(getattr(sd,"size",0) or 0)>0:
             from UnityPy.helpers.ResourceReader import get_resource_data
+            import ntpath
+            stream_path=str(sd.path)
+            basename=ntpath.basename(stream_path)
+            stem,ext=ntpath.splitext(basename)
+            possible_names=[basename,f"{stem}.resource",f"{stem}.assets.resS",f"{stem}.resS"]
+            offset=int(sd.offset)
+            requested=int(sd.size)
+            matched_cab=None
+            matched_name=None
+            for candidate_name in possible_names:
+                candidate_cab=env.get_cab(candidate_name)
+                if candidate_cab is not None:
+                    matched_cab=candidate_cab
+                    matched_name=candidate_name
+                    break
+            def reader_length(candidate):
+                for target in (candidate,getattr(candidate,"reader",None),getattr(candidate,"_reader",None)):
+                    if target is None: continue
+                    for attr in ("Length","length","Size","size"):
+                        try:
+                            value=getattr(target,attr)
+                            if isinstance(value,(int,float)) and value>=0:
+                                return int(value)
+                        except Exception:
+                            pass
+                return None
+            cab_length=reader_length(matched_cab) if matched_cab is not None else None
+            range_status=("invalid_negative_offset" if offset<0 else
+                "invalid_negative_size" if requested<0 else
+                "zero_size" if requested==0 else
+                "out_of_bounds" if cab_length is not None and offset+requested>cab_length else
+                "valid_range" if cab_length is not None else "unknown_length")
+            base_resolution={"method":"UnityPy ResourceReader.get_resource_data",
+                "path":stream_path,"offset":offset,"requested_size":requested,
+                "range_end":offset+requested,"matched_cab_name":matched_name,
+                "matched_cab_class":type(matched_cab).__name__ if matched_cab is not None else None,
+                "cab_length_bytes":cab_length,"range_status":range_status}
             try:
-                raw=bytes(get_resource_data(sd.path, reader.assets_file, int(sd.offset), int(sd.size)))
-                resource_resolution={"method":"UnityPy ResourceReader.get_resource_data",
-                    "path":str(sd.path),"offset":int(sd.offset),"requested_size":int(sd.size),
-                    "resolved_byte_count":len(raw),"status":"resolved" if len(raw)==int(sd.size) else "size_mismatch"}
+                if range_status in {"invalid_negative_offset","invalid_negative_size","zero_size","out_of_bounds"}:
+                    raise ValueError(f"StreamData range rejected before read: {range_status}")
+                raw=bytes(get_resource_data(sd.path, reader.assets_file, offset, requested))
+                resource_resolution={**base_resolution,"resolved_byte_count":len(raw),
+                    "status":"resolved" if len(raw)==requested else "size_mismatch"}
             except Exception as resource_exc:
-                import ntpath
-                stream_path=str(sd.path)
-                basename=ntpath.basename(stream_path)
-                stem,ext=ntpath.splitext(basename)
-                possible_names=[basename,f"{stem}.resource",f"{stem}.assets.resS",f"{stem}.resS"]
                 cab_keys=[str(k) for k in getattr(env,"cabs",{}).keys()]
                 normalized={ntpath.basename(k).lower():k for k in cab_keys}
                 matched=[normalized[name.lower()] for name in possible_names if name.lower() in normalized]
-                resource_resolution={"method":"UnityPy ResourceReader.get_resource_data",
-                    "path":stream_path,"offset":int(sd.offset),"requested_size":int(sd.size),
+                resource_resolution={**base_resolution,
                     "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
                     "environment_cab_count":len(cab_keys),
                     "status":"error","error":f"{type(resource_exc).__name__}: {str(resource_exc)[:500]}"}
