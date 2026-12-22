@@ -67,8 +67,18 @@ for reader in env.objects:
                     "path":str(sd.path),"offset":int(sd.offset),"requested_size":int(sd.size),
                     "resolved_byte_count":len(raw),"status":"resolved" if len(raw)==int(sd.size) else "size_mismatch"}
             except Exception as resource_exc:
+                import ntpath
+                stream_path=str(sd.path)
+                basename=ntpath.basename(stream_path)
+                stem,ext=ntpath.splitext(basename)
+                possible_names=[basename,f"{stem}.resource",f"{stem}.assets.resS",f"{stem}.resS"]
+                cab_keys=[str(k) for k in getattr(env,"cabs",{}).keys()]
+                normalized={ntpath.basename(k).lower():k for k in cab_keys}
+                matched=[normalized[name.lower()] for name in possible_names if name.lower() in normalized]
                 resource_resolution={"method":"UnityPy ResourceReader.get_resource_data",
-                    "path":str(sd.path),"offset":int(sd.offset),"requested_size":int(sd.size),
+                    "path":stream_path,"offset":int(sd.offset),"requested_size":int(sd.size),
+                    "resource_reader_candidate_names":possible_names,"candidate_cab_matches":matched,
+                    "environment_cab_count":len(cab_keys),
                     "status":"error","error":f"{type(resource_exc).__name__}: {str(resource_exc)[:500]}"}
         if not raw and not resource_resolution:
             if sd is None:
