@@ -41,6 +41,11 @@ for basename, paths in sorted(disk_by_basename.items()):
         continue
     try:
         loaded=env.load_file(paths[0],is_dependency=True)
+        # ResourceReader expects an EndianBinaryReader (Position/read_bytes),
+        # while UnityPy may classify a resource-looking file as SerializedFile.
+        # In that case register its underlying reader as the CAB payload.
+        if loaded is not None and hasattr(loaded,"reader") and hasattr(loaded.reader,"read_bytes"):
+            env.register_cab(basename,loaded.reader)
         cab=env.get_cab(basename)
         cab_length=None
         if cab is not None:
