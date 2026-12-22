@@ -167,7 +167,8 @@ report = {
     "target_type_names": sorted(targets),
     "matched_target_type_count": len(selected),
     "systems": selected,
-    "type_reference_edges": edges,\n    "relationship_candidates": relationship_candidates,
+    "type_reference_edges": edges,
+    "relationship_candidates": relationship_candidates,
     "system_role_summary": {
         "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
         "board_types": [x["name"] for x in selected if x["name"] in {"Board", "BoardGrid", "GridSystem", "SpatialGrid2D", "BoardSpawner", "LawnMower", "Mower"}],
