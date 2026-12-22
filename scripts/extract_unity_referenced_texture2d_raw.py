@@ -300,14 +300,19 @@ for reader in env.objects:
         if raw:
             try:
                 tex.image_data=raw
-                decoded_image=tex.image
+                # Match UnityPy SpriteHelper.get_image(): atlas textures are decoded
+                # without the default vertical flip. SpriteHelper flips only the
+                # final extracted Sprite, after rect/rotation or tight-mesh rebuild.
+                from UnityPy.export.Texture2DConverter import get_image_from_texture2d
+                decoded_image=get_image_from_texture2d(tex, flip=False)
                 png_dir=OUT/"png"
                 png_dir.mkdir(parents=True,exist_ok=True)
                 png_path=png_dir/f"{safe_af}_path{pid}_{safe_nm}.png"
                 decoded_image.save(png_path,format="PNG")
                 record["decoded_image"]={"status":"decoded","path":str(png_path),
                     "width":decoded_image.width,"height":decoded_image.height,
-                    "mode":decoded_image.mode}
+                    "mode":decoded_image.mode,"vertical_flip":False,
+                    "orientation":"UnityPy SpriteHelper source texture orientation"}
             except Exception as decode_exc:
                 record["decoded_image"]={"status":"decode_error",
                     "error":f"{type(decode_exc).__name__}: {str(decode_exc)[:500]}"}
