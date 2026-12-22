@@ -54,17 +54,17 @@ def load_plant_type_enum():
     source = DUMP_CS.read_text(encoding="utf-8", errors="replace")
     # Avoid line-anchored declaration matching: Il2CppDumper output can vary
     # in modifiers, underlying enum type, and brace placement.
-    block = re.search(r"\\benum\\s+PlantType\\b[^\\{]*\\{([^}]*)\\}", source, re.S)
+    block = re.search(r"\benum\s+PlantType\b[^{]*\{([^}]*)\}", source, re.S)
     if not block:
         return {}, "PlantType_enum_not_found"
     enum_values = {}
     next_value = 0
     for line in block.group(1).splitlines():
         clean = re.sub(r"//.*$", "", line).strip()
-        clean = re.sub(r"/\\*.*?\\*/", "", clean).strip()
+        clean = re.sub(r"/\*.*?\*/", "", clean).strip()
         if not clean:
             continue
-        match = re.match(r"([A-Za-z_][\\w]*)\\s*(?:=\\s*(-?\\d+))?\\s*,?\\s*$", clean)
+        match = re.match(r"([A-Za-z_][\w]*)\s*(?:=\s*(-?\d+))?\s*,?\s*$", clean)
         if not match:
             continue
         name, explicit = match.groups()
