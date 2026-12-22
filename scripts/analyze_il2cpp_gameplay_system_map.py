@@ -15,7 +15,13 @@ targets = {
     "DrawCardManager", "Card", "Mower", "LawnMower", "BoardSpawner",
     "GameManager", "SpatialGrid2D", "PlantType", "ZombieType", "BulletType",
     "LevelType", "DamageType", "Layer", "BoxType", "SceneType", "GameMode",
-    "ArmorType", "Team"
+    "ArmorType", "Team", "Board", "BoardManager", "BoardEntity",
+    "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity",
+    "SpawnData", "Sun", "SunManager", "PlantManager", "ZombieManager",
+    "LevelManager", "SeedChooser", "SeedBank", "InGameUI", "HealthSlider",
+    "EffectManager", "PlantEffect", "ZombieEffect", "PlantData", "ZombieData",
+    "PlantFactory", "ZombieFactory", "DamageData", "Damageable",
+    "PlantSpawnData", "ZombieSpawnData", "GameModeManager", "BattleManager"
 }
 all_types = []
 active = None
@@ -73,10 +79,32 @@ for item in all_types:
             refs = sorted({token for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_.]*\b", s)
                            if token in type_names and token != name})
             members.append({"line": n, "signature": s[:600], "type_references": refs})
+    # Classify method signatures into gameplay responsibilities. These are
+    # evidence labels based on declared names, not inferred runtime call order.
+    method_groups = {
+        "lifecycle": r"Awake|Start|OnEnable|OnDisable|OnDestroy|Init|Initialize|Reset",
+        "update_loop": r"Update|Tick|FixedUpdate|LateUpdate|OnUpdate",
+        "movement": r"Move|Walk|Run|Jump|Track|Velocity|Speed|KnockBack|Push",
+        "combat": r"Attack|Shoot|Fire|Throw|Hit|Damage|TakeDamage|OnTakeDamage|CanAttack",
+        "health_death": r"Health|Heal|Recover|Die|Death|Alive|Dead|Revive",
+        "targeting_collision": r"Target|Nearest|Overlap|Trigger|Collision|CheckPlant|CheckZombie|Blocked",
+        "spawn_wave": r"Spawn|Summon|Wave|Create|Instantiate|Pool",
+        "grid_board": r"Grid|Cell|Row|Column|Board|Position|Place|Remove",
+        "economy_cards": r"Sun|Cost|Coin|Card|Pick|Draw|Cooldown|CD|Seed",
+        "fusion": r"Fusion|Recipe|Combine|Merge|Replace",
+        "animation_effect": r"Anim|Sprite|Effect|Particle|Sound"
+    }
+    grouped = {group: [] for group in method_groups}
+    for entry in members:
+        signature = entry["signature"]
+        for group, pattern in method_groups.items():
+            if re.search(pattern, signature, re.I):
+                grouped[group].append(entry)
     selected.append({
         "kind": item["kind"], "name": name, "line": item["line"],
         "declaration": item["declaration"], "fields": fields[:2000],
-        "members": members[:1200], "enum_values": enum_values
+        "members": members[:1200], "enum_values": enum_values,
+        "method_groups": {k: v[:250] for k, v in grouped.items() if v}
     })
 
 edges = []
@@ -96,6 +124,14 @@ report = {
     "matched_target_type_count": len(selected),
     "systems": selected,
     "type_reference_edges": edges,
+    "system_role_summary": {
+        "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
+        "board_types": [x["name"] for x in selected if x["name"] in {"Board", "BoardGrid", "GridSystem", "SpatialGrid2D", "BoardSpawner", "LawnMower", "Mower"}],
+        "spawn_types": [x["name"] for x in selected if x["name"] in {"BoardSpawner", "SpawnData", "ZombieSpawnData", "OrderedSpawn", "WaveManager"}],
+        "economy_types": [x["name"] for x in selected if x["name"] in {"Card", "DrawCardManager", "Sun", "SunManager", "SeedChooser", "SeedBank"}],
+        "fusion_types": [x["name"] for x in selected if "Fusion" in x["name"] or "Recipe" in x["name"]],
+        "effect_types": [x["name"] for x in selected if "Effect" in x["name"]]
+    },
     "limitations": [
         "This is a static map of Il2CppDumper declarations and visible signatures, not runtime call-flow reconstruction.",
         "Field declarations and offsets are static metadata; they do not by themselves provide runtime values or method bodies.",
