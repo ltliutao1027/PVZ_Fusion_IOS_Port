@@ -33,6 +33,23 @@ def sprite_render_data_key(sprite):
             "m_Data_2_":guid["data_2_"],"m_Data_3_":guid["data_3_"],
             "Value":key[1]}
 
+def render_data_key_tuple(entry_key):
+    if not isinstance(entry_key,dict) or not isinstance(entry_key.get("Key"),dict):
+        return None
+    guid=entry_key["Key"]
+    names=("m_Data_0_","m_Data_1_","m_Data_2_","m_Data_3_")
+    if not all(name in guid for name in names) or "Value" not in entry_key:
+        return None
+    return tuple(guid[name] for name in names)+(entry_key["Value"],)
+
+def sprite_key_tuple(identity_key):
+    if not isinstance(identity_key,dict):
+        return None
+    names=("m_Data_0_","m_Data_1_","m_Data_2_","m_Data_3_")
+    if not all(name in identity_key for name in names) or "Value" not in identity_key:
+        return None
+    return tuple(identity_key[name] for name in names)+(identity_key["Value"],)
+
 MAX_JSON=32*1024*1024
 
 def rel(p): return str(p.relative_to(ROOT)).replace("\\","/")
@@ -80,11 +97,39 @@ for p,d in atlas:
     names=names if isinstance(names,list) else []
     packed=packed if isinstance(packed,list) else []
     rdm=rdm if isinstance(rdm,list) else []
+    # SpriteAtlas.m_RenderDataMap is a key/value map, not a positional
+    # companion array to m_PackedSpriteNamesToIndex/m_PackedSprites. Resolve
+    # each packed Sprite through its complete m_RenderDataKey instead.
+    render_data_by_key={}
+    duplicate_render_keys=set()
+    for render_index, render_entry in enumerate(rdm):
+        if not isinstance(render_entry,dict):
+            continue
+        render_key=render_data_key_tuple(render_entry.get("Key"))
+        if render_key is None:
+            continue
+        if render_key in render_data_by_key:
+            duplicate_render_keys.add(render_key)
+        else:
+            render_data_by_key[render_key]=(render_index,render_entry)
     rows=[]
     for i,n in enumerate(names):
         n=n if isinstance(n,str) else str(n)
         pe=packed[i] if i<len(packed) else None
-        entry=rdm[i] if i<len(rdm) and isinstance(rdm[i],dict) else {}
+        packed_ref=ref(pe)
+        packed_obj=None
+        packed_identity_key=None
+        exact_key_match=None
+        if packed_ref and packed_ref.get("m_Collection") is not None and packed_ref.get("m_PathID") is not None:
+            packed_obj=sprite_object_by_ref.get((str(packed_ref["m_Collection"]).replace("\\\\","/").lower(),str(packed_ref["m_PathID"])))
+            packed_identity_key=sprite_render_data_key(packed_obj) if packed_obj else None
+            target_key=sprite_key_tuple(packed_identity_key)
+            if target_key is not None:
+                exact_key_match=(target_key in render_data_by_key and target_key not in duplicate_render_keys)
+        entry_index=None
+        entry={}
+        if exact_key_match is True:
+            entry_index,entry=render_data_by_key[sprite_key_tuple(packed_identity_key)]
         value=entry.get("Value") if isinstance(entry.get("Value"),dict) else {}
         t=ref(value.get("m_Texture")); a=ref(value.get("m_AlphaTexture"))
         if t: tex_counts[(str(t.get("m_Collection")),str(t.get("m_PathID")))]+=1
@@ -95,25 +140,6 @@ for p,d in atlas:
         if len(png_candidates)==1: match_one+=1
         elif len(png_candidates)>1: match_multi+=1
         else: match_none+=1
-        packed_ref=ref(pe)
-        packed_obj=None
-        packed_identity_key=None
-        exact_key_match=None
-        if packed_ref and packed_ref.get("m_Collection") is not None and packed_ref.get("m_PathID") is not None:
-            packed_obj=sprite_object_by_ref.get((str(packed_ref["m_Collection"]).replace("\\\\","/").lower(),str(packed_ref["m_PathID"])))
-            packed_identity_key=sprite_render_data_key(packed_obj) if packed_obj else None
-            serialized_key=entry.get("Key")
-            if (packed_identity_key is not None and isinstance(serialized_key,dict)
-                    and isinstance(serialized_key.get("Key"),dict)):
-                render_guid=serialized_key["Key"]
-                render_value=serialized_key.get("Value")
-                exact_key_match=(
-                    packed_identity_key.get("m_Data_0_")==render_guid.get("m_Data_0_")
-                    and packed_identity_key.get("m_Data_1_")==render_guid.get("m_Data_1_")
-                    and packed_identity_key.get("m_Data_2_")==render_guid.get("m_Data_2_")
-                    and packed_identity_key.get("m_Data_3_")==render_guid.get("m_Data_3_")
-                    and packed_identity_key.get("Value")==render_value
-                )
         rows.append({
             "index":i,"sprite_name":n,"packed_sprite_entry":packed_ref,
             "packed_sprite_render_data_key":packed_identity_key,
@@ -122,12 +148,16 @@ for p,d in atlas:
             "packed_sprite_mesh_mapping_status": ("exact_key_match" if exact_key_match is True else
                 "key_mismatch" if exact_key_match is False else "key_unverified"),
             "render_map_key":entry.get("Key"),"render_map_value":entry.get("Value"),
+            "render_map_original_index":entry_index,
+            "render_map_lookup_status":("exact_full_key_match" if exact_key_match is True else
+                "duplicate_full_key" if sprite_key_tuple(packed_identity_key) in duplicate_render_keys else
+                "full_key_not_found" if exact_key_match is False else "sprite_key_unavailable"),
             "texture_ref":t,"alpha_texture_ref":a,"texture_rect":rect(value.get("m_TextureRect")),
             "texture_rect_offset":value.get("m_TextureRectOffset"),
             "atlas_rect_offset":value.get("m_AtlasRectOffset"),"uv_transform":value.get("m_UvTransform"),
             "png_candidates":png_candidates[:10],"same_stem_json_candidates":json_candidates[:10],
-            "mapping_basis":"packed Sprite m_RenderDataKey exact match" if exact_key_match is True else
-                            "parallel array index; packed Sprite key not verified"
+            "mapping_basis":"packed Sprite m_RenderDataKey full-key lookup" if exact_key_match is True else
+                            "render data omitted because full key could not be verified"
         })
     atlas_name=d.get("m_Name")
     atlas_object_ref=atlas_object_by_name.get(("resources.assets", str(atlas_name or "").casefold()))
