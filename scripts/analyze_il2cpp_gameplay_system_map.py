@@ -208,6 +208,14 @@ for source, target, pattern, relation in relationship_specs:
                     "name_pattern_match": name_hit
                 })
     direct_evidence = direct_field_refs + direct_member_refs > 0
+    owner_evidence_counts = Counter(item["owner_type"] for item in evidence)
+    peer_direction_counts = Counter(
+        "source_to_target" if item["owner_type"] == source else "target_to_source"
+        for item in evidence
+    )
+    direct_owner_counts = Counter(
+        item["owner_type"] for item in evidence if item["direct_type_reference"]
+    )
     relationship_candidates.append({
         "source": source, "target": target, "relation": relation,
         "status": "candidate_with_signature_evidence" if evidence else "no_signature_evidence",
@@ -218,8 +226,29 @@ for source, target, pattern, relation in relationship_specs:
         "evidence": evidence[:60],
         "confidence": ("static_type_reference" if direct_evidence
                        else "source_name_pattern_only" if evidence else "none"),
-        "runtime_call_order_verified": False
+        "runtime_call_order_verified": False,
+        "evidence_direction_counts": dict(peer_direction_counts),
+        "evidence_owner_type_counts": dict(owner_evidence_counts),
+        "direct_reference_owner_type_counts": dict(direct_owner_counts),
+        "evidence_quality_summary": {
+            "direct_type_reference_evidence": direct_field_refs + direct_member_refs,
+            "source_member_name_only_evidence": source_name_hits,
+            "tier": ("direct_static_type_link" if direct_evidence
+                     else "keyword_name_candidate" if evidence else "no_evidence")
+        }
     })
+
+relationship_candidate_summary = {
+    "candidate_relation_count": sum(1 for item in relationship_candidates if item["evidence_count"]),
+    "relations_with_direct_static_type_links": sum(1 for item in relationship_candidates if item.get("confidence") == "static_type_reference"),
+    "keyword_only_relation_count": sum(1 for item in relationship_candidates if item.get("confidence") == "source_name_pattern_only"),
+    "relations_without_signature_evidence": sum(1 for item in relationship_candidates if item.get("confidence") == "none"),
+    "total_direct_field_reference_evidence": sum(item.get("direct_field_reference_count", 0) for item in relationship_candidates),
+    "total_direct_member_reference_evidence": sum(item.get("direct_member_reference_count", 0) for item in relationship_candidates),
+    "total_keyword_name_evidence": sum(item.get("source_name_pattern_count", 0) for item in relationship_candidates),
+    "runtime_call_order_verified": False,
+    "note": "Counts summarize static declaration-level links and name-pattern candidates; they do not represent runtime invocation counts."
+}
 
 report = {
     "source": "work/il2cpp-dump/dump.cs",
@@ -247,6 +276,7 @@ report = {
         )[:15]
     },
     "relationship_candidates": relationship_candidates,
+    "relationship_candidate_summary": relationship_candidate_summary,
     "system_role_summary": {
         "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
         "board_types": [x["name"] for x in selected if x["name"] in {"Board", "BoardGrid", "GridSystem", "SpatialGrid2D", "BoardSpawner", "LawnMower", "Mower"}],
