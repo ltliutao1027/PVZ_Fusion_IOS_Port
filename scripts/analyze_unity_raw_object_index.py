@@ -256,6 +256,37 @@ for obj in objects:
                     "fields": render_fields
                 }
             if typ == "Sprite":
+                # Decode the actual SpriteRenderData mesh through UnityPy's
+                # MeshHandler so vertex layout, index width and submesh topology
+                # are interpreted using the source asset version.
+                try:
+                    from UnityPy.helpers.MeshHelper import MeshHandler
+                    render_data = getattr(data, "m_RD", None)
+                    source_version = getattr(getattr(obj, "object_reader", None), "version", None)
+                    if render_data is not None and source_version is not None:
+                        mesh_handler = MeshHandler(render_data, source_version)
+                        mesh_handler.process()
+                        mesh_vertices = mesh_handler.m_Vertices or []
+                        mesh_uv = mesh_handler.m_UV0 or []
+                        mesh_triangles = mesh_handler.get_triangles()
+                        row["sprite_mesh"] = {
+                            "status": "decoded",
+                            "unity_version": list(source_version),
+                            "vertex_count": len(mesh_vertices),
+                            "uv_count": len(mesh_uv),
+                            "submesh_triangle_counts": [len(items) for items in mesh_triangles],
+                            "vertices": [list(vertex) for vertex in mesh_vertices],
+                            "uv0": [list(uv) for uv in mesh_uv],
+                            "triangles": [[list(triangle) for triangle in items] for items in mesh_triangles],
+                            "pixels_to_units": getattr(data, "m_PixelsToUnits", None),
+                            "rect": structured_value(getattr(data, "m_Rect", None)),
+                        }
+                    else:
+                        row["sprite_mesh"] = {"status": "unavailable",
+                            "reason": "SpriteRenderData or source Unity version is missing"}
+                except Exception as mesh_exc:
+                    row["sprite_mesh"] = {"status": "decode_error",
+                        "error": f"{type(mesh_exc).__name__}: {safe_name(mesh_exc)[:400]}"}
                 identity_fields = {}
                 for field_name in ("m_RenderDataKey", "m_Rect", "m_Pivot", "m_Offset", "m_SpriteAtlas", "m_AtlasTags"):
                     try:
