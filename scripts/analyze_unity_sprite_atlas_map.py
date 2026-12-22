@@ -146,13 +146,15 @@ for p,d in atlas:
             "packed_sprite_render_data_key_exact_match":exact_key_match,
             "packed_sprite_mesh": (packed_obj.get("sprite_mesh") if packed_obj and exact_key_match is True else None),
             "packed_sprite_mesh_mapping_status": ("exact_key_match" if exact_key_match is True else
-                "key_mismatch" if exact_key_match is False else "key_unverified"),
+                "duplicate_full_key" if sprite_key_tuple(packed_identity_key) in duplicate_render_keys else
+                "full_key_not_found" if exact_key_match is False else "sprite_key_unavailable"),
             "render_map_key":entry.get("Key"),"render_map_value":entry.get("Value"),
             "render_map_original_index":entry_index,
             "render_map_lookup_status":("exact_full_key_match" if exact_key_match is True else
                 "duplicate_full_key" if sprite_key_tuple(packed_identity_key) in duplicate_render_keys else
                 "full_key_not_found" if exact_key_match is False else "sprite_key_unavailable"),
-            "texture_ref":t,"alpha_texture_ref":a,"texture_rect":rect(value.get("m_TextureRect")),
+            "texture_ref":t,"alpha_texture_ref":a,"settings_raw":value.get("m_SettingsRaw", value.get("settingsRaw")),
+            "texture_rect":rect(value.get("m_TextureRect")),
             "texture_rect_offset":value.get("m_TextureRectOffset"),
             "atlas_rect_offset":value.get("m_AtlasRectOffset"),"uv_transform":value.get("m_UvTransform"),
             "png_candidates":png_candidates[:10],"same_stem_json_candidates":json_candidates[:10],
@@ -193,7 +195,7 @@ report={"export_file_count":len(files),"json_file_count":len(jsons),"json_parsed
  "alpha_texture_reference_counts":[{"collection":k[0],"path_id":k[1],"count":v} for k,v in alpha_counts.most_common(100)],
  "atlas_sprite_png_match_counts":{"exactly_one_png_candidate":match_one,"multiple_png_candidates":match_multi,"no_png_candidate":match_none},
  "reanim_png_dimension_samples":png_dims,
- "limitations":["Atlas arrays are reported by positional index; serialized key/value semantics must be verified before treating that position as definitive.",
+ "SpriteAtlas RenderData entries are resolved by the complete Sprite m_RenderDataKey (GUID plus Value), not by array position.",
  "m_Collection and m_PathID are preserved as exported; zero or unresolved IDs are not resolved object links.",
  "Atlas object references are joined by exact SpriteAtlas m_Name plus serialized object type and collection; they enable Sprite.m_SpriteAtlas PPtr correlation.",
  "Same-stem PNG/JSON matches are filename candidates, not proof of runtime references.",
