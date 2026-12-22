@@ -123,6 +123,48 @@ for obj in env.objects:
         if str(getattr(obj, "path_id", "")) == "211268":
             errors.append({"path_id": str(obj.path_id), "error": type(exc).__name__ + ": " + str(exc)[:500]})
 
+# Add compact normalized recipe statistics alongside the raw decoded rows.
+recipe_summary = []
+for instance in matches:
+    rows = instance.get("recipes", [])
+    unordered_counts = {}
+    incoming_counts = {}
+    existing_counts = {}
+    result_counts = {}
+    unique_recipe_keys = set()
+    duplicate_recipe_count = 0
+    for row in rows:
+        incoming = row.get("incoming")
+        existing = row.get("existing")
+        result = row.get("result")
+        unordered = row.get("unordered")
+        key = (incoming, existing, result, unordered)
+        if key in unique_recipe_keys:
+            duplicate_recipe_count += 1
+        unique_recipe_keys.add(key)
+        for counts, value in ((unordered_counts, unordered),
+                              (incoming_counts, incoming),
+                              (existing_counts, existing),
+                              (result_counts, result)):
+            counts[str(value)] = counts.get(str(value), 0) + 1
+    recipe_summary.append({
+        "path_id": instance.get("path_id"),
+        "recipe_count": len(rows),
+        "unique_recipe_tuple_count": len(unique_recipe_keys),
+        "duplicate_recipe_tuple_count": duplicate_recipe_count,
+        "unordered_flag_frequency": unordered_counts,
+        "incoming_plant_type_numeric_frequency": incoming_counts,
+        "existing_plant_type_numeric_frequency": existing_counts,
+        "result_plant_type_numeric_frequency": result_counts,
+        "normalized_recipes": [
+            {"index": row.get("index"), "incoming": row.get("incoming"),
+             "existing": row.get("existing"), "result": row.get("result"),
+             "unordered": row.get("unordered")}
+            for row in rows
+        ],
+        "enum_names_resolved": False
+    })
+
 report = {
     "input": str(UNITY_INPUT),
     "unitypy_version": getattr(UnityPy, "__version__", "unknown"),
@@ -131,6 +173,7 @@ report = {
     "target_class": TARGET_CLASS,
     "instance_count": len(matches),
     "instances": matches,
+    "recipe_summary": recipe_summary,
     "target_instance_errors": errors,
     "limitations": [
         "Enum values may be numeric; map them to PlantType names using the IL2CPP enum report.",
