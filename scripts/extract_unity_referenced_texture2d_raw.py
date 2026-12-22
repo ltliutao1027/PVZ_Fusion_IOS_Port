@@ -22,6 +22,15 @@ OUT.mkdir(parents=True,exist_ok=True)
 env=UnityPy.load(str(INPUT))
 results=[]; statuses=Counter()
 resource_reader_diagnostics=[]
+environment_cab_inventory=[]
+for cab_key, cab_obj in getattr(env, "cabs", {}).items():
+    cab_info={"key":str(cab_key),"class":type(cab_obj).__name__}
+    for attr in ("Length","length","Size","size"):
+        try:
+            val=getattr(cab_obj,attr)
+            if isinstance(val,(int,float,str)): cab_info[attr]=val
+        except Exception: pass
+    environment_cab_inventory.append(cab_info)
 for file_key, file_obj in getattr(env, "files", {}).items():
     key_text=str(file_key)
     if "ress" in key_text.lower() or "resource" in key_text.lower():
@@ -82,7 +91,7 @@ found={(r["assets_file"],r["path_id"]) for r in results}
 missing=[{"assets_file":k[0],"path_id":k[1],"name":v.get("name")} for k,v in wanted.items() if k not in found]
 out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
- "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,
+ "missing_texture_objects":missing,"status_counts":dict(statuses),"resource_reader_diagnostics":resource_reader_diagnostics,\n "environment_cab_inventory":environment_cab_inventory,
  "total_extracted_bytes":sum(r.get("actual_byte_count",0) for r in results),"texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
  "Stream size and CompleteImageSize checks are distinct because their meanings may differ for mip-chain layouts.",
