@@ -80,9 +80,11 @@ for atlas in atlas_report.get("atlas_reports", []):
             statuses[row["status"]] += 1
             rows.append(row)
             continue
-        if has_reference(sprite.get("alpha_texture_ref")):
-            row.update(status="requires_alpha_composite",
-                detail="Sprite references a separate alpha Texture2D; alpha channel has not yet been composited")
+        alpha_ref = sprite.get("alpha_texture_ref") or {}
+        alpha_source = texture_images.get(key(alpha_ref.get("m_Collection"), alpha_ref.get("m_PathID"))) if has_reference(alpha_ref) else None
+        if has_reference(alpha_ref) and alpha_source is None:
+            row.update(status="missing_decoded_alpha_texture",
+                detail="Separate alpha Texture2D is referenced but has no decoded PNG")
             statuses[row["status"]] += 1
             rows.append(row)
             continue
@@ -105,6 +107,30 @@ for atlas in atlas_report.get("atlas_reports", []):
                 expected = (round(width), round(height))
                 if crop.size != expected:
                     raise ValueError(f"Rounded crop size {crop.size} differs from expected {expected}")
+                if alpha_source is not None:
+                    with Image.open(alpha_source["path"]) as alpha_image:
+                        alpha_image.load()
+                        if alpha_image.size != image.size:
+                            raise ValueError(
+                                f"Alpha texture size {alpha_image.size} differs from color texture {image.size}"
+                            )
+                        alpha_crop = alpha_image.crop((left, top, right, bottom)).convert("RGBA").getchannel("R")
+                        crop = crop.convert("RGBA")
+                        crop.putalpha(alpha_crop)
+                settings_raw = (sprite.get("render_map_value") or {}).get("settingsRaw")
+                rotation_code = (int(settings_raw) >> 2) & 0xF if settings_raw is not None else 0
+                rotation_names = {0: "none", 1: "flip_horizontal", 2: "flip_vertical",
+                                  3: "rotate_180", 4: "rotate_90"}
+                if rotation_code == 1:
+                    crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                elif rotation_code == 2:
+                    crop = crop.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                elif rotation_code == 3:
+                    crop = crop.transpose(Image.Transpose.ROTATE_180)
+                elif rotation_code == 4:
+                    crop = crop.transpose(Image.Transpose.ROTATE_270)
+                elif rotation_code not in rotation_names:
+                    raise ValueError(f"Unsupported SpritePackingRotation value: {rotation_code}")
                 target_dir = OUT_DIR / atlas_name
                 target_dir.mkdir(parents=True, exist_ok=True)
                 filename = f"{int(sprite.get('index', 0)):05d}_{safe(sprite.get('sprite_name'))}.png"
@@ -114,6 +140,9 @@ for atlas in atlas_report.get("atlas_reports", []):
                     output_width=crop.width, output_height=crop.height,
                     source_width=image_width, source_height=image_height,
                     crop_bounds_top_left=[left, top, right, bottom],
+                    alpha_composited=alpha_source is not None,
+                    alpha_source_texture_png=str(alpha_source["path"]) if alpha_source else None,
+                    settings_raw=settings_raw, packing_rotation=rotation_names.get(rotation_code),
                     coordinate_conversion="Unity bottom-left TextureRect -> Pillow top-left")
         except Exception as exc:
             row.update(status="crop_error", error=f"{type(exc).__name__}: {str(exc)[:400]}")
@@ -128,10 +157,12 @@ report = {
     "cropped_sprite_count": statuses.get("cropped", 0),
     "deferred_uv_transform_count": statuses.get("requires_uv_transform_review", 0),
     "deferred_alpha_composite_count": statuses.get("requires_alpha_composite", 0),
+    "missing_decoded_alpha_texture_count": statuses.get("missing_decoded_alpha_texture", 0),
     "sprite_records": rows,
     "limitations": [
         "Sprites with a non-empty UV transform are deferred rather than cropped with a potentially incorrect orientation.",
-        "Sprites with a non-null separate alpha texture are deferred rather than exported with missing transparency.",
+        "Separate alpha textures are composited from their red channel; color/alpha dimensions must match.",
+        "Packing rotation is applied from settingsRaw; non-empty UV transforms remain deferred for dedicated validation.",
         "TextureRect geometry and pixel bounds are checked; visual correctness still requires image inspection."
     ]
 }
