@@ -51,6 +51,19 @@ for atlas in report.get("atlas_reports",[]):
         rw=rect.get("m_Width"); rh=rect.get("m_Height")
         try: rwf=float(rw); rhf=float(rh)
         except (TypeError,ValueError): rwf=rhf=None
+        alpha_ref=sprite.get("alpha_texture_ref") or {}
+        alpha_path_id=str(alpha_ref.get("m_PathID","0"))
+        alpha_collection=alpha_ref.get("m_Collection")
+        alpha_texture_object=texture_object_index.get((alpha_collection,alpha_path_id))
+        alpha_texture_fields=(alpha_texture_object or {}).get("top_level_fields",{})
+        alpha_texture_summary=None
+        if alpha_texture_object:
+            alpha_texture_summary={"type":alpha_texture_object.get("type"),
+              "assets_file":alpha_texture_object.get("assets_file"),"path_id":alpha_texture_object.get("path_id"),
+              "name":alpha_texture_fields.get("m_Name"),"width":alpha_texture_fields.get("m_Width"),
+              "height":alpha_texture_fields.get("m_Height"),"texture_format":alpha_texture_fields.get("m_TextureFormat"),
+              "complete_image_size":alpha_texture_fields.get("m_CompleteImageSize"),
+              "stream_data":alpha_texture_fields.get("m_StreamData")}
         texture_fields=(texture_object or {}).get("top_level_fields",{})
         texture_width=texture_fields.get("m_Width")
         texture_height=texture_fields.get("m_Height")
@@ -117,6 +130,7 @@ for atlas in report.get("atlas_reports",[]):
             stream_range_status_counts["invalid_offset_or_size"]+=1
         rows.append({"atlas":atlas.get("file"),"sprite_name":sprite.get("sprite_name"),
           "texture_ref":sprite.get("texture_ref"),"texture_object":texture_object_summary,
+          "alpha_texture_ref":alpha_ref,"alpha_texture_object":alpha_texture_summary,
           "texture_rect":rect,"texture_rect_fits_referenced_texture":texture_rect_fits,
           "stream_range":{"path":stream_path,"offset":stream_offset,"size":stream_size,
                           "end_offset_exclusive":stream_range_end,"range_metadata_valid":stream_range_valid},
