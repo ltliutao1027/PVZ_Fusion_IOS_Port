@@ -41,10 +41,23 @@ for basename, paths in sorted(disk_by_basename.items()):
         continue
     try:
         loaded=env.load_file(paths[0],is_dependency=True)
+        cab=env.get_cab(basename)
+        cab_length=None
+        if cab is not None:
+            for attr in ("Length","length","Size","size"):
+                try:
+                    value=getattr(cab,attr)
+                    if isinstance(value,(int,float)) and value>=0:
+                        cab_length=int(value)
+                        break
+                except Exception:
+                    pass
         preloaded_resource_files.append({"basename":basename,"path":paths[0],
             "loaded_class":type(loaded).__name__ if loaded is not None else None,
-            "cab_registered":env.get_cab(basename) is not None,
-            "status":"loaded" if loaded is not None else "not_loaded"})
+            "cab_registered":cab is not None,"cab_class":type(cab).__name__ if cab is not None else None,
+            "cab_length_bytes":cab_length,
+            "status":"loaded" if loaded is not None and cab is not None else
+                ("loaded_not_registered" if loaded is not None else "not_loaded")})
     except Exception as exc:
         preloaded_resource_files.append({"basename":basename,"path":paths[0],
             "status":"load_error","error":f"{type(exc).__name__}: {str(exc)[:500]}"})
@@ -152,10 +165,19 @@ for reader in env.objects:
                 candidate_size=Path(candidate_path).stat().st_size
                 offset=int(resource_resolution.get("offset",getattr(sd,"offset",0)) or 0)
                 requested=int(resource_resolution.get("requested_size",getattr(sd,"size",0)) or 0)
-                resource_resolution["disk_range_checks"].append({
-                    "path":candidate_path,"file_size":candidate_size,"offset":offset,
+                disk_check={"path":candidate_path,"file_size":candidate_size,"offset":offset,
                     "requested_size":requested,"range_end":offset+requested,
-                    "range_valid":offset>=0 and requested>=0 and offset+requested<=candidate_size})
+                    "range_valid":offset>=0 and requested>=0 and offset+requested<=candidate_size}
+                try:
+                    candidate_cab=env.get_cab(Path(candidate_path).name)
+                    candidate_length=getattr(candidate_cab,"Length",None) if candidate_cab is not None else None
+                    if isinstance(candidate_length,(int,float)):
+                        disk_check["registered_cab_length"]=int(candidate_length)
+                        disk_check["cab_length_matches_file"]=(int(candidate_length)==candidate_size)
+                        disk_check["cab_range_valid"]=offset>=0 and requested>=0 and offset+requested<=int(candidate_length)
+                except Exception as length_exc:
+                    disk_check["cab_length_error"]=f"{type(length_exc).__name__}: {str(length_exc)[:200]}"
+                resource_resolution["disk_range_checks"].append(disk_check)
 
         record["resource_resolution"]=resource_resolution
         stream_size=getattr(sd,"size",None) if sd is not None else None
