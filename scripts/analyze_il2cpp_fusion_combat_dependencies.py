@@ -69,23 +69,26 @@ for item in method_candidates:
     dedup[(item["owner_type"], item["line"], item["signature"])] = item
 method_candidates = list(dedup.values())
 
-enum_names = {x.get("name") for x in catalog.get("plant_type_enum", {}).get("values", [])}
+enum_map = {str(key): value for key, value in recipes.get("plant_type_enum", {}).items()}
+enum_names = set(enum_map.values())
 recipe_rows = []
 plant_occurrences = {}
 for group in recipes.get("instances", []):
     for recipe in group.get("recipes", []):
-        in_name = recipe.get("incoming_plant_name") or recipe.get("incoming_name") or recipe.get("plant_a_name")
-        ex_name = recipe.get("existing_plant_name") or recipe.get("existing_name") or recipe.get("plant_b_name")
-        out_name = recipe.get("result_plant_name") or recipe.get("result_name") or recipe.get("fusion_plant_name")
+        in_name = enum_map.get(str(recipe.get("incoming")))
+        ex_name = enum_map.get(str(recipe.get("existing")))
+        out_name = enum_map.get(str(recipe.get("result")))
         raw = dict(recipe)
-        # Collect the recipe record as emitted by the parser; names are resolved
-        # against the authoritative enum map below where available.
+        raw["incoming_plant_name"] = in_name
+        raw["existing_plant_name"] = ex_name
+        raw["result_plant_name"] = out_name
+        raw["unordered"] = recipe.get("unordered")
         for side, name in (("incoming", in_name), ("existing", ex_name), ("result", out_name)):
             if name:
                 plant_occurrences.setdefault(name, []).append({"recipe": raw, "side": side})
-        recipe_rows.append({"source_group": group.get("name"), "recipe": raw,
+        recipe_rows.append({"source_group": group.get("object_name"), "recipe": raw,
                             "incoming_plant_name": in_name, "existing_plant_name": ex_name,
-                            "result_plant_name": out_name})
+                            "result_plant_name": out_name, "recipe_index": recipe.get("index")})
 
 # Prefer exact owner matches; then identify relevant system signatures by method
 # names and reference evidence. Per-plant class matching is conservative because
@@ -127,7 +130,7 @@ for index, item in enumerate(recipe_rows, 1):
         names[side] = {"plant_name": name, "combat_evidence": candidates_for_plant(name) if name else
                        {"match_status": "plant_name_unresolved", "methods": []}}
     enriched_recipes.append({
-        "recipe_index": index, "recipe": item["recipe"],
+        "recipe_index": item.get("recipe_index", index - 1), "recipe": item["recipe"],
         "plant_combat_dependencies": names,
         "animation_dependency_record": anim_by_recipe.get(index),
     })
