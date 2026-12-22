@@ -263,7 +263,12 @@ for obj in objects:
                     from UnityPy.helpers.MeshHelper import MeshHandler
                     render_data = getattr(data, "m_RD", None)
                     source_version = getattr(getattr(data, "object_reader", None), "version", None)
-                    if render_data is not None and source_version is not None:
+                    render_settings = getattr(render_data, "settingsRaw", None) if render_data is not None else None
+                    is_tight_packed = render_settings is None or ((int(render_settings) >> 1) & 1) == 1
+                    if not is_tight_packed:
+                        row["sprite_mesh"] = {"status": "not_required",
+                            "settings_raw": render_settings}
+                    elif render_data is not None and source_version is not None:
                         mesh_handler = MeshHandler(render_data, source_version)
                         mesh_handler.process()
                         mesh_vertices = mesh_handler.m_Vertices or []
@@ -271,6 +276,7 @@ for obj in objects:
                         mesh_triangles = mesh_handler.get_triangles()
                         row["sprite_mesh"] = {
                             "status": "decoded",
+                            "settings_raw": render_settings,
                             "unity_version": list(source_version),
                             "vertex_count": len(mesh_vertices),
                             "uv_count": len(mesh_uv),
