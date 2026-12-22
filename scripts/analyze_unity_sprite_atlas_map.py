@@ -195,11 +195,13 @@ report={"export_file_count":len(files),"json_file_count":len(jsons),"json_parsed
  "alpha_texture_reference_counts":[{"collection":k[0],"path_id":k[1],"count":v} for k,v in alpha_counts.most_common(100)],
  "atlas_sprite_png_match_counts":{"exactly_one_png_candidate":match_one,"multiple_png_candidates":match_multi,"no_png_candidate":match_none},
  "reanim_png_dimension_samples":png_dims,
- "SpriteAtlas RenderData entries are resolved by the complete Sprite m_RenderDataKey (GUID plus Value), not by array position.",
- "m_Collection and m_PathID are preserved as exported; zero or unresolved IDs are not resolved object links.",
- "Atlas object references are joined by exact SpriteAtlas m_Name plus serialized object type and collection; they enable Sprite.m_SpriteAtlas PPtr correlation.",
- "Same-stem PNG/JSON matches are filename candidates, not proof of runtime references.",
- "TextureRect coordinates are atlas regions, not animation timing data."]}
+ "notes":[
+  "SpriteAtlas RenderData entries are resolved by the complete Sprite m_RenderDataKey (GUID plus Value), not by array position.",
+  "m_Collection and m_PathID are preserved as exported; zero or unresolved IDs are not resolved object links.",
+  "Atlas object references are joined by exact SpriteAtlas m_Name plus serialized object type and collection; they enable Sprite.m_SpriteAtlas PPtr correlation.",
+  "Same-stem PNG/JSON matches are filename candidates, not proof of runtime references.",
+  "TextureRect coordinates are atlas regions, not animation timing data."
+ ]}
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"export_files":len(files),"json_parsed":parsed,"png_files":len(pngs),
  "atlas_count":len(atlas_reports),"atlas_lengths":[{"file":x["file"],"names":x["sprite_name_count"],
