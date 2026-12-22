@@ -48,32 +48,30 @@ DUMP_CS = Path("work/il2cpp-dump/dump.cs")
 
 
 def load_plant_type_enum():
-    """Parse PlantType enum members from Il2CppDumper dump.cs if available."""
+    """Parse PlantType enum members robustly from Il2CppDumper dump.cs."""
     if not DUMP_CS.is_file():
         return {}, "dump.cs_missing"
-    lines = DUMP_CS.read_text(encoding="utf-8", errors="replace").splitlines()
-    enum_start = None
-    brace_depth = 0
+    source = DUMP_CS.read_text(encoding="utf-8", errors="replace")
+    # Avoid line-anchored declaration matching: Il2CppDumper output can vary
+    # in modifiers, underlying enum type, and brace placement.
+    block = re.search(r"\\benum\\s+PlantType\\b[^\\{]*\\{([^}]*)\\}", source, re.S)
+    if not block:
+        return {}, "PlantType_enum_not_found"
     enum_values = {}
     next_value = 0
-    for line in lines:
-        if enum_start is None:
-            if re.match(r"^\s*(?:(?:public|private|protected|internal|static|\s)+)?enum\s+PlantType\b", line):
-                enum_start = True
-                brace_depth = line.count("{") - line.count("}")
-            continue
+    for line in block.group(1).splitlines():
         clean = re.sub(r"//.*$", "", line).strip()
-        if clean and clean not in ("{", "}"):
-            match = re.match(r"([A-Za-z_][\w]*)\s*(?:=\s*(-?\d+))?\s*,?\s*$", clean)
-            if match:
-                name, explicit = match.groups()
-                value = int(explicit) if explicit is not None else next_value
-                enum_values[value] = name
-                next_value = value + 1
-        brace_depth += line.count("{") - line.count("}")
-        if brace_depth <= 0:
-            break
-    return enum_values, ("parsed" if enum_values else "PlantType_enum_not_found_or_unparsed")
+        clean = re.sub(r"/\\*.*?\\*/", "", clean).strip()
+        if not clean:
+            continue
+        match = re.match(r"([A-Za-z_][\\w]*)\\s*(?:=\\s*(-?\\d+))?\\s*,?\\s*$", clean)
+        if not match:
+            continue
+        name, explicit = match.groups()
+        value = int(explicit) if explicit is not None else next_value
+        enum_values[value] = name
+        next_value = value + 1
+    return enum_values, ("parsed" if enum_values else "PlantType_enum_empty_or_unparsed")
 
 if not all(p.is_file() for p in (UNITY_INPUT, IL2CPP, METADATA)):
     raise SystemExit("Unity bundle or matching Android IL2CPP inputs are missing")
