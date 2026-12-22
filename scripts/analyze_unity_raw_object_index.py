@@ -264,7 +264,15 @@ for obj in objects:
                     render_data = getattr(data, "m_RD", None)
                     source_version = getattr(getattr(data, "object_reader", None), "version", None)
                     render_settings = getattr(render_data, "settingsRaw", None) if render_data is not None else None
-                    is_tight_packed = render_settings is None or ((int(render_settings) >> 1) & 1) == 1
+                    atlas_tags = getattr(data, "m_AtlasTags", None) or []
+                    atlas_ptr = getattr(data, "m_SpriteAtlas", None)
+                    atlas_path_id = getattr(atlas_ptr, "path_id", 0) if atlas_ptr is not None else 0
+                    has_atlas_reference = bool(atlas_tags) or bool(atlas_path_id)
+                    is_tight_packed = (
+                        render_settings is None
+                        or ((int(render_settings) >> 1) & 1) == 1
+                        or has_atlas_reference
+                    )
                     if not is_tight_packed:
                         row["sprite_mesh"] = {"status": "not_required",
                             "settings_raw": render_settings}
@@ -277,6 +285,7 @@ for obj in objects:
                         row["sprite_mesh"] = {
                             "status": "decoded",
                             "settings_raw": render_settings,
+                            "mesh_decode_reason": ("atlas_referenced_sprite" if has_atlas_reference else "tight_packing_mode"),
                             "unity_version": list(source_version),
                             "vertex_count": len(mesh_vertices),
                             "uv_count": len(mesh_uv),
