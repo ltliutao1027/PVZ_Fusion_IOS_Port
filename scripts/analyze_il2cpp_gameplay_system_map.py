@@ -114,6 +114,50 @@ for item in selected:
             label = entry.get("declaration", entry.get("signature", ""))
             edges.append({"from": item["name"], "to": ref,
                           "member": label[:240], "line": entry["line"]})
+# Cross-system relationship candidates are built from concrete field/member
+# references and method-name evidence. They are hypotheses, not runtime call flow.
+system_nodes = {x["name"]: x for x in selected}
+relationship_specs = [
+    ("Plant", "Bullet", r"Shoot|Fire|Attack|Bullet|Projectile", "plant_attack_projectile"),
+    ("Bullet", "Zombie", r"Hit|Damage|Target|Collision|Zombie", "projectile_hit_zombie"),
+    ("Zombie", "Plant", r"Attack|Damage|Target|Plant|Eat", "zombie_attack_plant"),
+    ("Plant", "BoardGrid", r"Grid|Cell|Place|Row|Column|Board", "plant_board_placement"),
+    ("Zombie", "SpatialGrid2D", r"Grid|Nearest|Overlap|Target|Position", "zombie_spatial_lookup"),
+    ("BoardSpawner", "Zombie", r"Spawn|Summon|Create|Wave|Zombie", "wave_spawn_zombie"),
+    ("Card", "Plant", r"Plant|Seed|Pick|Place|Cost|Card", "card_select_plant"),
+    ("DrawCardManager", "Card", r"Draw|Card|Seed|Pick|Cooldown", "draw_card_flow"),
+    ("PlantFusionRecipes", "Plant", r"Fusion|Recipe|Combine|Merge|Plant", "plant_fusion_recipe"),
+    ("Sun", "Card", r"Sun|Cost|Coin|Buy|Card", "sun_card_cost"),
+]
+relationship_candidates = []
+for source, target, pattern, relation in relationship_specs:
+    src = system_nodes.get(source)
+    dst = system_nodes.get(target)
+    if not src or not dst:
+        relationship_candidates.append({
+            "source": source, "target": target, "relation": relation,
+            "status": "endpoint_type_unmatched",
+            "evidence": [], "confidence": "unavailable"
+        })
+        continue
+    evidence = []
+    for entry in src["fields"] + src["members"]:
+        text_value = entry.get("declaration", entry.get("signature", ""))
+        refs = entry.get("type_references", [])
+        if target in refs or re.search(pattern, text_value, re.I):
+            evidence.append({
+                "line": entry["line"],
+                "member": text_value[:240],
+                "direct_type_reference": target in refs
+            })
+    relationship_candidates.append({
+        "source": source, "target": target, "relation": relation,
+        "status": "candidate_with_signature_evidence" if evidence else "no_signature_evidence",
+        "evidence": evidence[:40],
+        "confidence": ("strong_static_reference" if any(e["direct_type_reference"] for e in evidence)
+                       else "name_pattern_only" if evidence else "none")
+    })
+
 report = {
     "source": "work/il2cpp-dump/dump.cs",
     "dump_cs_bytes": dump.stat().st_size,
@@ -123,7 +167,7 @@ report = {
     "target_type_names": sorted(targets),
     "matched_target_type_count": len(selected),
     "systems": selected,
-    "type_reference_edges": edges,
+    "type_reference_edges": edges,\n    "relationship_candidates": relationship_candidates,
     "system_role_summary": {
         "combat_types": [x["name"] for x in selected if x["name"] in {"Plant", "Zombie", "Bullet", "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity"}],
         "board_types": [x["name"] for x in selected if x["name"] in {"Board", "BoardGrid", "GridSystem", "SpatialGrid2D", "BoardSpawner", "LawnMower", "Mower"}],
