@@ -268,10 +268,32 @@ with BINARY.open("rb") as stream:
             register = item["register"].strip()
             nearby = [x for x in local_instruction_trace
                       if callsite - 0x60 <= x["address"] < callsite]
-            item["preceding_instruction_context"] = [
-                {k: v for k, v in x.items() if k != "address"}
-                for x in nearby[-12:]
-            ]
+            context_rows = []
+            for trace_item in nearby[-12:]:
+                row = {k: v for k, v in trace_item.items() if k != "address"}
+                enriched_memory = []
+                for mem in trace_item.get("memory_operands", []):
+                    enriched = dict(mem)
+                    base_reg = mem.get("base_register")
+                    if base_reg:
+                        enriched["base_register_definition_slice"] = backward_register_slice(
+                            local_instruction_trace, trace_item["address"],
+                            base_reg, md, seg_data, seg_va, max_nodes=10
+                        )
+                    index_reg = mem.get("index_register")
+                    if index_reg:
+                        enriched["index_register_definition_slice"] = backward_register_slice(
+                            local_instruction_trace, trace_item["address"],
+                            index_reg, md, seg_data, seg_va, max_nodes=8
+                        )
+                    enriched_memory.append(enriched)
+                row["memory_operands"] = enriched_memory
+                context_rows.append(row)
+            item["preceding_instruction_context"] = context_rows
+            item["memory_operand_provenance_interpretation"] = (
+                "bounded address-ordered definitions for memory base/index registers; "
+                "may mix CFG paths and does not prove object identity or dereference runtime memory"
+            )
             # Find the nearest decoded instruction that writes the branch register.
             # This is a local clue only; it is not full path-sensitive dataflow.
             definition = None
