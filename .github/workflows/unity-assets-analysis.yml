@@ -445,6 +445,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
           python3 scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
 
+      - name: Map fusion indirect calls to IL2CPP class vtable methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_vtable_targets.py
+          python3 scripts/analyze_il2cpp_fusion_vtable_targets.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -613,6 +619,7 @@ jobs:
             work/il2cpp-input/global-metadata.dat
             work/il2cpp-input/libil2cpp.so
             il2cpp-fusion-interface-dispatch-layout-report.json
+            il2cpp-fusion-vtable-target-map-report.json
             work/il2cpp-dump/il2cpp.h
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
