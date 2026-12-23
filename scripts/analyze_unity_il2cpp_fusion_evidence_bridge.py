@@ -9,6 +9,7 @@ FILES = {
     "animations": "unity-fusion-animation-dependency-report.json",
     "entrypoints": "il2cpp-fusion-gameplay-entrypoints-report.json",
     "combat": "il2cpp-fusion-combat-dependency-report.json",
+    "reference_map": "il2cpp-combat-core-reference-map-report.json",
     "plant_assets": "unity-plant-asset-correlation-report.json",
     "plant_runtime": "unity-plant-animation-runtime-logic-report.json",
 }
@@ -50,6 +51,7 @@ assets = load("assets")
 animations = load("animations")
 entrypoints = load("entrypoints")
 combat = load("combat")
+reference_map = load("reference_map")
 plant_assets = load("plant_assets")
 plant_runtime = load("plant_runtime")
 
@@ -146,6 +148,16 @@ report = {
     "recipe_enum": recipes.get("plant_type_enum"),
     "recipes": joined,
     "il2cpp_fusion_entrypoint_evidence": entrypoints,
+    "il2cpp_fusion_method_groups": {
+        "explicit_fusion": entrypoints.get("category_summary", {}).get("explicit_fusion", []),
+        "plant_type_resolution": entrypoints.get("category_summary", {}).get("plant_type_resolution", []),
+        "card_to_plant_flow": entrypoints.get("category_summary", {}).get("card_to_plant_flow", []),
+    },
+    "il2cpp_fusion_related_static_reference_edges": [
+        edge for edge in reference_map.get("static_reference_edges", [])
+        if edge.get("source_type") in {"InGameUI", "Card", "Plant", "PlantFusionRecipes", "PlantFusionRecipes.Recipe"}
+        or edge.get("target_type") in {"InGameUI", "Card", "Plant", "PlantType", "PlantFusionRecipes", "PlantFusionRecipes.Recipe"}
+    ],
     "il2cpp_combat_dependency_evidence": combat,
     "plant_asset_correlation_summary": {
         "plant_count": plant_assets.get("plant_count"),
