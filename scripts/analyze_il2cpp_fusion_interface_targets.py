@@ -313,7 +313,11 @@ summary = {
             "List.Enumerator<__Il2CppFullySharedGenericType>.Dispose": "0x36A3784",
             "List.Enumerator<__Il2CppFullySharedGenericType>.MoveNext": "0x36A3788",
             "List.Enumerator<__Il2CppFullySharedGenericType>.get_Current": "0x36A3B98",
-            "interpretation": "These ScriptMethod addresses are generic-shared implementation candidates for the Plant collection path; actual runtime vtable contents are not read."
+            "observed_code_shape": [
+                "ReadOnlyCollection<__Il2CppFullySharedGenericType>.GetEnumerator loads its wrapped IList<T> field at offset 0x10, performs IEnumerable<T>.GetEnumerator interface dispatch on that list, and tail-branches to the loaded method pointer.",
+                "List<__Il2CppFullySharedGenericType>.IEnumerable<T>.GetEnumerator constructs a List.Enumerator<T> value and boxes it as IEnumerator<T>."
+            ],
+            "interpretation": "These ScriptMethod addresses and instruction shapes are generic-shared implementation candidates for the Plant collection path; actual runtime vtable contents are not read."
         }
     },
     "concrete_receiver_candidates": [
