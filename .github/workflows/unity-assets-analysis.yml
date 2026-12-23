@@ -415,6 +415,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_native_cross_references.py
           python3 scripts/analyze_il2cpp_fusion_native_cross_references.py
 
+      - name: Map fusion indirect-call memory operands to IL2CPP fields
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_memory_access_map.py
+          python3 scripts/analyze_il2cpp_fusion_memory_access_map.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -574,6 +580,7 @@ jobs:
             unity-il2cpp-fusion-evidence-bridge-report.json
             il2cpp-fusion-execution-chain-candidates-report.json
             il2cpp-fusion-native-cross-reference-report.json
+            il2cpp-fusion-memory-access-map-report.json
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
