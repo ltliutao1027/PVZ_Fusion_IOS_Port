@@ -41,7 +41,14 @@ combat = load("combat")
 plant_assets = load("plant_assets")
 plant_runtime = load("plant_runtime")
 
-recipe_rows = []\nfor instance in recipes.get("instances", []):\n    recipe_rows.extend(instance.get("recipes", []) or [])\nif not recipe_rows:\n    for summary_row in recipes.get("recipe_summary", []):\n        recipe_rows.extend(summary_row.get("normalized_recipes", []) or [])\nif not recipe_rows:\n    raise SystemExit("No normalized fusion recipes found in serialized recipe report")
+recipe_rows = []
+for instance in recipes.get("instances", []):
+    recipe_rows.extend(instance.get("recipes", []) or [])
+if not recipe_rows:
+    for summary_row in recipes.get("recipe_summary", []):
+        recipe_rows.extend(summary_row.get("normalized_recipes", []) or [])
+if not recipe_rows:
+    raise SystemExit("No normalized fusion recipes found in serialized recipe report")
 asset_rows = index_by_recipe(assets)
 animation_rows = index_by_recipe(animations)
 joined = []
