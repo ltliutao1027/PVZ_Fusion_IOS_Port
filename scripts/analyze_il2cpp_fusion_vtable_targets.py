@@ -19,10 +19,10 @@ def read_json(path):
 lines = DUMP.read_text(encoding="utf-8", errors="replace").splitlines()
 types = {}
 for i, line in enumerate(lines):
-    if "TypeDefIndex:" not in line or not re.search(r"\\b(class|interface|struct)\\s+", line):
+    if "TypeDefIndex:" not in line or not re.search(r"\b(class|interface|struct)\s+", line):
         continue
     match = re.search(
-        r"\\b(class|interface|struct)\\s+([^ :<{]+)(?:<[^>]*>)?\\s*(?::\\s*(.*?))?\\s*// TypeDefIndex: (\\d+)",
+        r"\b(class|interface|struct)\s+([^ :<{]+)(?:<[^>]*>)?\s*(?::\s*(.*?))?\s*// TypeDefIndex: (\d+)",
         line,
     )
     if not match:
@@ -43,7 +43,7 @@ for i, line in enumerate(lines):
     fields, methods = [], []
     for j, item in enumerate(block):
         field_match = re.search(
-            r"^\\s*(?:public|private|protected|internal)\\s+(?:static\\s+)?(.+?)\\s+(\\w+)\\s*;\\s*//\\s*(0x[0-9A-Fa-f]+)",
+            r"^\s*(?:public|private|protected|internal)\s+(?:static\s+)?(.+?)\s+(\w+)\s*;\s*//\s*(0x[0-9A-Fa-f]+)",
             item,
         )
         if field_match:
@@ -52,7 +52,7 @@ for i, line in enumerate(lines):
                 "name": field_match.group(2),
                 "offset": field_match.group(3).lower(),
             })
-        method_match = re.search(r"// RVA: (0x[0-9A-Fa-f]+).*?Slot: (\\d+)", item)
+        method_match = re.search(r"// RVA: (0x[0-9A-Fa-f]+).*?Slot: (\d+)", item)
         if method_match and j + 1 < len(block):
             methods.append({
                 "rva": method_match.group(1).lower(),
@@ -108,7 +108,7 @@ for call in cfg.get("indirect_call_sites", []):
         continue
     caller = call.get("caller", {})
     definition = call.get("reaching_target_definitions", [{}])[0].get("instruction", "")
-    match = re.search(r"\\[x\\d+,\\s*#(0x[0-9a-fA-F]+)\\]", definition)
+    match = re.search(r"\[x\d+,\s*#(0x[0-9a-fA-F]+)\]", definition)
     displacement = int(match.group(1), 16) if match else None
     slot = ((displacement - 0x138) // 0x10
             if displacement is not None and displacement >= 0x138
@@ -181,7 +181,7 @@ report = {
         "The 14 interface-offset dispatch sites are not assigned interface identities or final targets by this report.",
     ],
 }
-OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(json.dumps({
     "output": str(OUT), "parsed_type_count": len(types),
     "resolved_non_interface_callsite_count": len(rows),
