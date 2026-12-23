@@ -28,6 +28,55 @@ MAX_FUNCTION_SPAN = 0x20000
 MAX_INSTRUCTIONS_PER_METHOD = 20000
 
 
+def register_aliases(name):
+    if name.startswith("x") and name[1:].isdigit():
+        return {name, "w" + name[1:]}
+    if name.startswith("w") and name[1:].isdigit():
+        return {name, "x" + name[1:]}
+    return {name}
+
+
+def backward_register_slice(trace, callsite, initial_register, md, seg_data, seg_va, max_nodes=16):
+    """Build a bounded, address-ordered register-definition slice (not path-sensitive)."""
+    pending = [(initial_register, callsite, 0)]
+    visited = set()
+    result = []
+    while pending and len(result) < max_nodes:
+        wanted, before, depth = pending.pop(0)
+        aliases = register_aliases(wanted)
+        key = (wanted, before)
+        if key in visited:
+            continue
+        visited.add(key)
+        candidates = [item for item in trace if item["address"] < before]
+        for item in reversed(candidates):
+            off = item["address"] - seg_va
+            ins = next(iter(md.disasm(seg_data[off:off + 4], item["address"], count=1)), None)
+            if ins is None:
+                continue
+            try:
+                read_ids, write_ids = ins.regs_access()
+                reads = sorted({md.reg_name(reg) for reg in read_ids})
+                writes = sorted({md.reg_name(reg) for reg in write_ids})
+            except Exception:
+                reads, writes = [], []
+            if aliases.intersection(writes):
+                node = {
+                    "register": wanted,
+                    "depth": depth,
+                    "address": item["address_hex"],
+                    "instruction": ins.mnemonic + " " + ins.op_str,
+                    "registers_read": reads,
+                    "registers_written": writes,
+                }
+                result.append(node)
+                for reg in reads:
+                    if reg.startswith(("x", "w")) and reg[1:].isdigit():
+                        pending.append((reg, item["address"], depth + 1))
+                break
+    return result
+
+
 def parse_methods(text):
     methods, owner, pending_rva = [], "", None
     for line_no, line in enumerate(text.splitlines(), 1):
@@ -225,6 +274,13 @@ with BINARY.open("rb") as stream:
                     }
                     break
             item["nearest_register_definition_candidate"] = definition
+            item["backward_register_definition_slice"] = backward_register_slice(
+                local_instruction_trace, callsite, register, md, seg_data, seg_va
+            )
+            item["backward_slice_interpretation"] = (
+                "bounded address-ordered register-definition candidates; may mix CFG paths and "
+                "does not resolve memory contents, virtual slots, or runtime targets"
+            )
             item["register_definition_interpretation"] = (
                 "nearest decoded write to branch register; not path-sensitive and not a resolved call target"
             )
@@ -235,10 +291,20 @@ with BINARY.open("rb") as stream:
             item["caller_attribution_status"] = "bounded_control_flow_reachable_from_method_rva"
             indirect.append(item)
 
+        first_instruction = local_instruction_trace[0] if local_instruction_trace else None
+        short_scan_kind = "not_short_scan"
+        if decoded_count <= 2 and first_instruction:
+            short_scan_kind = (
+                "direct_branch_thunk_candidate" if first_instruction["mnemonic"].lower() == "b"
+                else "return_or_terminal_stub_candidate" if first_instruction["mnemonic"].lower() in ("ret", "br")
+                else "short_body_or_boundary_unresolved"
+            )
         scanned.append({
             "owner": method["owner"], "name": method["name"],
             "rva": hex(method["rva"]), "decoded_instruction_count": decoded_count,
             "reachable_code_span_bytes": max(0, max_reached - start_va + 4),
+            "first_instruction": first_instruction,
+            "short_scan_interpretation": short_scan_kind,
             "direct_target_calls_found": len(local_direct),
             "indirect_call_sites_found": len(local_indirect),
             "status": "control_flow_scanned",
@@ -278,6 +344,12 @@ report = {
         "indirect_sites_with_nearest_register_definition": sum(
             bool(x.get("nearest_register_definition_candidate")) for x in indirect
         ),
+        "indirect_sites_with_backward_slice": sum(
+            bool(x.get("backward_register_definition_slice")) for x in indirect
+        ),
+        "backward_slice_definition_node_count": sum(
+            len(x.get("backward_register_definition_slice", [])) for x in indirect
+        ),
         "unique_target_methods_reached": len({
             (t["owner"], t["name"], t["rva"])
             for x in direct for t in x["target_methods"]
@@ -286,6 +358,7 @@ report = {
     "limitations": [
         "Control-flow traversal follows statically decoded direct branches and fall-through paths; indirect branch destinations are recorded but not resolved.",
         "Indirect-call context includes nearby decoded instructions and the nearest local write to the branch register; this is not path-sensitive dataflow and does not resolve the function pointer target.",
+        "Backward register slices recursively follow registers read by nearby definitions in address order; they are bounded heuristics, may mix control-flow paths, and do not dereference runtime memory or resolve indirect targets.",
         "Methods decoded at two or fewer instructions are explicitly reported for follow-up; short scans do not establish that the method body is empty or complete.",
         "Method entry RVAs come from Il2CppDumper dump.cs and are normalized against the lowest PT_LOAD virtual address.",
         "Traversal stops at other known method entry RVAs, return instructions, unresolved indirect tail branches, segment bounds, or configured instruction/span limits.",
