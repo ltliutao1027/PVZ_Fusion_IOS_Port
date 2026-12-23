@@ -130,7 +130,6 @@ with BINARY.open("rb") as stream:
         register_addresses = {}
         register_metadata = {}
         pending_interface = None
-        active_interface = None
 
         for insn in md.disasm(code, start):
             ops = insn.operands
@@ -177,13 +176,13 @@ with BINARY.open("rb") as stream:
                 else:
                     register_addresses.pop(dest, None)
 
-            if (mnemonic == "ldrh" and len(ops) >= 2
-                    and ops[0].type == ARM64_OP_REG and ops[1].type == ARM64_OP_MEM):
-                if insn.reg_name(ops[0].reg) == "w9" and ops[1].mem.disp == 0x12e:
-                    active_interface = pending_interface
-            if insn.address == site:
+            if (insn.address == site):
                 break
 
+        # The generated code may load the interface TypeInfo immediately before
+        # or immediately after the ldrh interface-count read. The latest LDR x1
+        # from a tracked TypeInfo cell before BLR is the dispatch interface.
+        active_interface = pending_interface
         metadata_slot = active_interface.get("metadata_slot_va") if active_interface else None
         metadata = metadata_by_address.get(metadata_slot) if metadata_slot is not None else None
         token = read_u64(metadata_slot) if metadata_slot is not None else None
