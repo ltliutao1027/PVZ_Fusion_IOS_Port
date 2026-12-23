@@ -73,6 +73,8 @@ for call in native.get("indirect_call_sites", []):
                 "base_register": mem.get("base_register"),
                 "index_register": mem.get("index_register"),
                 "index_shift": mem.get("index_shift", 0),
+                "base_register_definition_slice": mem.get("base_register_definition_slice", []),
+                "index_register_definition_slice": mem.get("index_register_definition_slice", []),
                 "displacement": displacement,
                 "displacement_hex": mem.get("displacement_hex", hex(displacement)),
                 "zero_displacement": displacement == 0,
@@ -120,6 +122,12 @@ report = {
     ),
     "accesses_with_same_caller_owner_nonstatic_candidate": sum(
         bool(a["same_caller_owner_nonstatic_field_candidates"]) for a in all_accesses
+    ),
+    "accesses_with_base_register_definition_slice": sum(
+        bool(a["base_register_definition_slice"]) for a in all_accesses
+    ),
+    "accesses_with_index_register_definition_slice": sum(
+        bool(a["index_register_definition_slice"]) for a in all_accesses
     ),
     "distinct_nonzero_memory_displacements": [
         hex(x) for x in sorted(nonzero_access_offsets)
