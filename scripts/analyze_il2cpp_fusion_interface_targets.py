@@ -226,6 +226,23 @@ summary = {
     "unique_interface_types": sorted({
         row["interface_type"] for row in rows if row.get("interface_type")
     }),
+    "concrete_receiver_candidates": [{
+        "caller": "InGameUI.InitUnlockedFusions",
+        "candidate_type": "DaytimeProgress.<GetRecipes>d__44",
+        "typedef_index": 14443,
+        "supporting_chain": [
+            "InitUnlockedFusions calls DaytimeProgress.GetUnlockedRecipes (RVA 0x3F4F7C8) before the IEnumerable<PlantFusionRecipes.Recipe> dispatch at 0x3F2F408.",
+            "GetUnlockedRecipes calls GetRecipes (RVA 0x3F4F898), whose dump.cs declaration carries IteratorStateMachine(typeof(DaytimeProgress.<GetRecipes>d__44)).",
+            "The generated state-machine type explicitly implements IEnumerable<PlantFusionRecipes.Recipe>, IEnumerator<PlantFusionRecipes.Recipe>, IEnumerator, and IDisposable."
+        ],
+        "class_implementation_methods_from_dump": [
+            {"method": "IEnumerable<PlantFusionRecipes.Recipe>.GetEnumerator", "class_vtable_slot": 4, "rva": "0x3F51EE4"},
+            {"method": "IEnumerator<PlantFusionRecipes.Recipe>.get_Current", "class_vtable_slot": 6, "rva": "0x3F51E40"},
+            {"method": "IDisposable.Dispose", "class_vtable_slot": 7, "rva": "0x3F51BD8"},
+            {"method": "IEnumerator.MoveNext", "class_vtable_slot": 8, "rva": "0x3F51BF4"}
+        ],
+        "confidence": "strong_static_candidate_not_runtime_receiver_proof"
+    }],
     "call_sites": rows,
     "interpretation": [
         "Interface identities are recovered from ScriptMetadata TypeInfo names and cross-checked through ELF R_AARCH64_RELATIVE relocations.",
