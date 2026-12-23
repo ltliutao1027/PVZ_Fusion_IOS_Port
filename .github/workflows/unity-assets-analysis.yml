@@ -470,6 +470,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
           python3 scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
 
+      - name: Correlate fusion UI, recipe, card and plant lifecycle evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_execution_chain_candidates.py
+          python3 scripts/analyze_il2cpp_fusion_execution_chain_candidates.py
+
       - name: Rank combat core dependency hubs and connected components
         if: success()
         run: |
@@ -555,6 +561,7 @@ jobs:
             il2cpp-fusion-gameplay-entrypoints-report.json
             il2cpp-fusion-combat-dependency-report.json
             unity-il2cpp-fusion-evidence-bridge-report.json
+            il2cpp-fusion-execution-chain-candidates-report.json
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
