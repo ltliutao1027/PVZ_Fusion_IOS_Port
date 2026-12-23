@@ -61,6 +61,7 @@ methods = parse_methods(DUMP.read_text(encoding="utf-8", errors="replace"))
 selected = [
     m for m in methods
     if m["name"] in TARGETS and any(h in m["owner"] for h in OWNER_HINTS)
+    and (m["name"] != ".ctor" or m["owner"] == "PlantFusionRecipes")
 ]
 selected.sort(key=lambda m: (m["rva"], m["owner"], m["name"]))
 if not selected:
