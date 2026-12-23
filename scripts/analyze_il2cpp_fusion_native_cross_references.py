@@ -109,6 +109,7 @@ with BINARY.open("rb") as stream:
         pending = deque([start_va])
         visited = set()
         local_direct, local_indirect = [], []
+        local_instruction_trace = []
         decoded_count = 0
         max_reached = start_va
 
@@ -128,6 +129,10 @@ with BINARY.open("rb") as stream:
                 max_reached = max(max_reached, pc)
                 next_pc = ins.address + ins.size
                 mnemonic = ins.mnemonic.lower()
+                local_instruction_trace.append({
+                    "address": ins.address, "address_hex": hex(ins.address),
+                    "mnemonic": ins.mnemonic, "operands": ins.op_str,
+                })
                 immediate = None
                 if ins.operands and ins.operands[0].type == ARM64_OP_IMM:
                     immediate = int(ins.operands[0].imm)
@@ -189,6 +194,40 @@ with BINARY.open("rb") as stream:
             item["caller_attribution_status"] = "bounded_control_flow_reachable_from_method_rva"
             direct.append(item)
         for item in local_indirect:
+            callsite = int(item["callsite_va"], 16)
+            register = item["register"].strip()
+            nearby = [x for x in local_instruction_trace
+                      if callsite - 0x60 <= x["address"] < callsite]
+            item["preceding_instruction_context"] = [
+                {k: v for k, v in x.items() if k != "address"}
+                for x in nearby[-12:]
+            ]
+            # Find the nearest decoded instruction that writes the branch register.
+            # This is a local clue only; it is not full path-sensitive dataflow.
+            definition = None
+            for trace_item in reversed(nearby):
+                ins_obj = next((obj for obj in md.disasm(
+                    seg_data[trace_item["address"] - seg_va:
+                             trace_item["address"] - seg_va + 4],
+                    trace_item["address"], count=1)), None)
+                if ins_obj is None:
+                    continue
+                try:
+                    _, written = ins_obj.regs_access()
+                    written_names = {md.reg_name(reg) for reg in written}
+                except Exception:
+                    written_names = set()
+                if register in written_names or register.replace("x", "w", 1) in written_names:
+                    definition = {
+                        "address": trace_item["address_hex"],
+                        "instruction": trace_item["mnemonic"] + " " + trace_item["operands"],
+                        "written_registers": sorted(written_names),
+                    }
+                    break
+            item["nearest_register_definition_candidate"] = definition
+            item["register_definition_interpretation"] = (
+                "nearest decoded write to branch register; not path-sensitive and not a resolved call target"
+            )
             item["caller_method_candidate"] = {
                 "owner": method["owner"], "name": method["name"],
                 "rva": hex(method["rva"]), "declaration": method["declaration"],
@@ -216,6 +255,14 @@ report = {
     "scanned_method_windows": scanned,
     "direct_bl_between_selected_methods": direct,
     "indirect_call_sites": indirect,
+    "short_scan_methods": [
+        { "owner": x["owner"], "name": x["name"],
+          "decoded_instruction_count": x.get("decoded_instruction_count", 0),
+          "rva": x["rva"] }
+        for x in scanned
+        if x.get("status") == "control_flow_scanned"
+        and x.get("decoded_instruction_count", 0) <= 2
+    ],
     "summary": {
         "selected_target_method_count": len(selected),
         "control_flow_scanned_method_count": sum(
@@ -224,6 +271,13 @@ report = {
         "decoded_instruction_count": sum(x.get("decoded_instruction_count", 0) for x in scanned),
         "direct_bl_cross_reference_count": len(direct),
         "indirect_call_site_count": len(indirect),
+        "short_scan_method_count": sum(
+            x.get("status") == "control_flow_scanned"
+            and x.get("decoded_instruction_count", 0) <= 2 for x in scanned
+        ),
+        "indirect_sites_with_nearest_register_definition": sum(
+            bool(x.get("nearest_register_definition_candidate")) for x in indirect
+        ),
         "unique_target_methods_reached": len({
             (t["owner"], t["name"], t["rva"])
             for x in direct for t in x["target_methods"]
@@ -231,6 +285,8 @@ report = {
     },
     "limitations": [
         "Control-flow traversal follows statically decoded direct branches and fall-through paths; indirect branch destinations are recorded but not resolved.",
+        "Indirect-call context includes nearby decoded instructions and the nearest local write to the branch register; this is not path-sensitive dataflow and does not resolve the function pointer target.",
+        "Methods decoded at two or fewer instructions are explicitly reported for follow-up; short scans do not establish that the method body is empty or complete.",
         "Method entry RVAs come from Il2CppDumper dump.cs and are normalized against the lowest PT_LOAD virtual address.",
         "Traversal stops at other known method entry RVAs, return instructions, unresolved indirect tail branches, segment bounds, or configured instruction/span limits.",
         "A direct BL reference is static machine-code evidence, not proof that the call executes in a particular gameplay session.",
