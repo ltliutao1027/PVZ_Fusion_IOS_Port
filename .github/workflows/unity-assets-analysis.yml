@@ -451,6 +451,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_vtable_targets.py
           python3 scripts/analyze_il2cpp_fusion_vtable_targets.py
 
+      - name: Resolve fusion interface-dispatch TypeInfo cells and contract methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_interface_targets.py
+          python3 scripts/analyze_il2cpp_fusion_interface_targets.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -620,6 +626,7 @@ jobs:
             work/il2cpp-input/libil2cpp.so
             il2cpp-fusion-interface-dispatch-layout-report.json
             il2cpp-fusion-vtable-target-map-report.json
+            il2cpp-fusion-interface-target-map-report.json
             work/il2cpp-dump/il2cpp.h
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
