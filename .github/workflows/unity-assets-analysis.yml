@@ -602,6 +602,8 @@ jobs:
             il2cpp-fusion-register-provenance-report.json
             il2cpp-fusion-cfg-dataflow-report.json
             il2cpp-fusion-indirect-dispatch-shapes-report.json
+            work/il2cpp-dump/script.json
+            work/il2cpp-dump/il2cpp.h
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
