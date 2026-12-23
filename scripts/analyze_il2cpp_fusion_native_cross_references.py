@@ -77,6 +77,25 @@ def backward_register_slice(trace, callsite, initial_register, md, seg_data, seg
     return result
 
 
+def memory_operands(ins, md):
+    """Describe explicit ARM64 memory operands without dereferencing runtime memory."""
+    result = []
+    for index, operand in enumerate(ins.operands):
+        if operand.type != 3:  # ARM64_OP_MEM
+            continue
+        mem = operand.mem
+        result.append({
+            "operand_index": index,
+            "base_register": md.reg_name(mem.base) if mem.base else None,
+            "index_register": md.reg_name(mem.index) if mem.index else None,
+            "scale": int(mem.scale),
+            "displacement": int(mem.disp),
+            "displacement_hex": hex(int(mem.disp)),
+            "operand_access": int(getattr(operand, "access", 0)),
+        })
+    return result
+
+
 def parse_methods(text):
     methods, owner, pending_rva = [], "", None
     for line_no, line in enumerate(text.splitlines(), 1):
@@ -181,6 +200,7 @@ with BINARY.open("rb") as stream:
                 local_instruction_trace.append({
                     "address": ins.address, "address_hex": hex(ins.address),
                     "mnemonic": ins.mnemonic, "operands": ins.op_str,
+                    "memory_operands": memory_operands(ins, md),
                 })
                 immediate = None
                 if ins.operands and ins.operands[0].type == ARM64_OP_IMM:
