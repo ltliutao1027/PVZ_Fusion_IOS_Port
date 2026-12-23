@@ -594,7 +594,7 @@ jobs:
             il2cpp-fusion-native-cross-reference-report.json
             il2cpp-fusion-memory-access-map-report.json
             il2cpp-fusion-register-provenance-report.json
-          il2cpp-fusion-cfg-dataflow-report.json
+            il2cpp-fusion-cfg-dataflow-report.json
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
