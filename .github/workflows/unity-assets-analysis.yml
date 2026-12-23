@@ -439,6 +439,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_indirect_dispatch_shapes.py
           python3 scripts/analyze_il2cpp_fusion_indirect_dispatch_shapes.py
 
+      - name: Verify IL2CPP interface dispatch layout against fusion callsites
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
+          python3 scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -604,6 +610,9 @@ jobs:
             il2cpp-fusion-indirect-dispatch-shapes-report.json
             work/il2cpp-dump/script.json
             work/il2cpp-dump/dump.cs
+            work/il2cpp-input/global-metadata.dat
+            work/il2cpp-input/libil2cpp.so
+            il2cpp-fusion-interface-dispatch-layout-report.json
             work/il2cpp-dump/il2cpp.h
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
