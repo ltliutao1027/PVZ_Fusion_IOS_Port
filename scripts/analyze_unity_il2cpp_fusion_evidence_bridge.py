@@ -24,20 +24,28 @@ def index_by_recipe(data):
     rows = data.get("recipes", [])
     return {row.get("recipe_index"): row for row in rows if isinstance(row, dict)}
 
-def plant_names(row):
+def plant_names(row, plant_enum):
     found = []
     for slot in ("incoming", "existing", "result"):
         value = row.get(slot)
         if isinstance(value, dict):
-            name = value.get("plant_name") or value.get("name")
             pid = value.get("plant_id", value.get("id"))
+            raw_name = value.get("plant_name") or value.get("name")
         else:
-            name = None
             pid = value
-        found.append({"slot": slot, "plant_id": pid, "plant_name": name})
+            raw_name = None
+        enum_name = plant_enum.get(str(pid)) if pid is not None else None
+        found.append({
+            "slot": slot,
+            "plant_id": pid,
+            "plant_name": raw_name or enum_name,
+            "enum_plant_name": enum_name,
+            "name_source": "serialized_slot" if raw_name else ("plant_type_enum" if enum_name else "unresolved"),
+        })
     return found
 
 recipes = load("recipes")
+plant_enum = {str(k): v for k, v in (recipes.get("plant_type_enum", {}) or {}).items()}
 assets = load("assets")
 animations = load("animations")
 entrypoints = load("entrypoints")
@@ -66,6 +74,7 @@ for recipe in recipe_rows:
         asset_slots[slot] = {
             "asset_match_status": obj.get("asset_match_status"),
             "exact_preview_count": len(obj.get("exact_preview_candidates", []) or []),
+            "exact_preview_candidates": obj.get("exact_preview_candidates", []) or [],
             "preferred_asset_candidates": obj.get("preferred_asset_candidates", []) or [],
         }
     animation_slots = {}
@@ -75,6 +84,7 @@ for recipe in recipe_rows:
         animation_slots[slot] = {
             "animation_match_status": obj.get("animation_match_status"),
             "exact_controller_count": obj.get("exact_controller_count", len(controllers)),
+            "controller_names": [c.get("name") for c in controllers],
             "controllers": [{
                 "name": c.get("name"),
                 "parameters": c.get("parameters", []),
@@ -93,7 +103,7 @@ for recipe in recipe_rows:
         "existing": recipe.get("existing"),
         "result": recipe.get("result"),
         "unordered": recipe.get("unordered"),
-        "plant_slots": plant_names(recipe),
+        "plant_slots": plant_names(recipe, plant_enum),
         "asset_evidence": asset_slots,
         "animation_evidence": animation_slots,
         "evidence_level": "serialized recipe plus serialized asset/controller candidates",
