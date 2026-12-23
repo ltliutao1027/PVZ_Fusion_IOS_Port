@@ -137,7 +137,7 @@ report = {
         "Recipe serialization and matching assets/controllers do not prove that a particular fusion was executed.",
     ],
 }
-OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(json.dumps({"output": str(OUT), "summary": report["summary"],
                   "stage_candidate_counts": {x["stage_id"]: x["candidate_method_count"] for x in stage_results},
                   "shared_types": {x["from_stage"] + "->" + x["to_stage"]: x["shared_signature_type_names"] for x in links}},
