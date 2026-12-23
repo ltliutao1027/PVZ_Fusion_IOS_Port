@@ -324,6 +324,8 @@ report = {
     "short_scan_methods": [
         { "owner": x["owner"], "name": x["name"],
           "decoded_instruction_count": x.get("decoded_instruction_count", 0),
+          "first_instruction": x.get("first_instruction"),
+          "short_scan_interpretation": x.get("short_scan_interpretation"),
           "rva": x["rva"] }
         for x in scanned
         if x.get("status") == "control_flow_scanned"
