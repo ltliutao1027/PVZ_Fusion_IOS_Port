@@ -14,7 +14,6 @@ def load(path):
         raise SystemExit(f"Required evidence report missing: {path}")
     return json.loads(path.read_text(encoding="utf-8"))
 
-dump = load if False else None
 if not DUMP.is_file():
     raise SystemExit(f"Required IL2CPP dump missing: {DUMP}")
 native = json.loads(NATIVE.read_text(encoding="utf-8")) if NATIVE.is_file() else None
