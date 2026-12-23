@@ -158,12 +158,39 @@ for call in native.get("indirect_call_sites", []):
             "definition_status": "unique_reaching_definition" if len(base_defs) == 1 else
                 "multiple_reaching_definitions" if len(base_defs) > 1 else "no_reaching_definition_or_entry_value",
         })
+    target_load_rows = []
+    for definition in target_defs:
+        matching_accesses = [
+            access for access in mapped.get("memory_accesses", [])
+            if access.get("instruction_address") == definition.get("address")
+        ]
+        instruction_text = definition.get("instruction", "")
+        if instruction_text.startswith("ldp "):
+            load_kind = "paired_memory_load_candidate"
+        elif instruction_text.startswith("ldr "):
+            load_kind = "single_memory_load_candidate"
+        elif instruction_text.startswith(("mov ", "adrp ", "add ")):
+            load_kind = "register_or_address_computation"
+        else:
+            load_kind = "other_register_definition"
+        target_load_rows.append({
+            "definition_address": definition.get("address"),
+            "definition_instruction": instruction_text,
+            "load_kind": load_kind,
+            "matching_memory_operand_records": matching_accesses,
+            "interpretation": (
+                "The unique reaching definition is a load instruction; its loaded runtime value and final branch destination remain unresolved."
+                if load_kind in ("paired_memory_load_candidate", "single_memory_load_candidate")
+                else "This is a register definition, not proof of the final indirect-call destination."
+            ),
+        })
     rows.append({
         "caller": caller,
         "callsite_va": call.get("callsite_va"),
         "indirect_instruction": call.get("instruction"),
         "target_register": target_reg,
         "reaching_target_definitions": target_defs,
+        "target_load_analysis": target_load_rows,
         "target_provenance_slice": target_slice,
         "target_definition_status": "unique_reaching_definition" if len(target_defs) == 1 else
             "multiple_reaching_definitions" if len(target_defs) > 1 else "no_reaching_definition_or_entry_value",
@@ -186,6 +213,16 @@ report = {
     "calls_with_unique_target_definition": sum(x["target_definition_status"] == "unique_reaching_definition" for x in rows),
     "calls_with_multiple_target_definitions": sum(x["target_definition_status"] == "multiple_reaching_definitions" for x in rows),
     "calls_without_recovered_target_definition": sum(x["target_definition_status"] == "no_reaching_definition_or_entry_value" for x in rows),
+    "calls_whose_unique_definition_is_memory_load": sum(
+        x["target_definition_status"] == "unique_reaching_definition" and
+        bool(x.get("target_load_analysis")) and
+        x["target_load_analysis"][0]["load_kind"] in ("paired_memory_load_candidate", "single_memory_load_candidate")
+        for x in rows
+    ),
+    "calls_with_target_load_memory_operand_context": sum(
+        any(x.get("matching_memory_operand_records") for x in row.get("target_load_analysis", []))
+        for row in rows
+    ),
     "indirect_call_sites": rows,
     "limitations": [
         "The CFG is reconstructed from decoded instructions reachable in the existing bounded method traversal; missing or unresolved edges can make the graph incomplete.",
