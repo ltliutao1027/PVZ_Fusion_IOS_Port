@@ -67,6 +67,7 @@ with BINARY.open("rb") as stream:
         by_va.setdefault(m["va"], []).append(m)
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     md.detail = True
+    segment_data = {int(seg["p_vaddr"]): seg.data() for seg in executable}
 
     # Only inspect the small windows belonging to selected fusion/plant methods.
     # This avoids linear disassembly of the entire 85 MB native library.
@@ -83,7 +84,7 @@ with BINARY.open("rb") as stream:
         next_starts = [x for x in all_starts if x > va and x < va + MAX_METHOD_WINDOW]
         window = min(next_starts) - va if next_starts else MAX_METHOD_WINDOW
         window = max(4, min(window, MAX_METHOD_WINDOW, int(segment["p_filesz"]) - offset))
-        data = segment.data()[offset:offset + window]
+        data = segment_data[seg_va][offset:offset + window]
         found = 0
         for ins in md.disasm(data, va):
             if ins.mnemonic == "bl" and ins.operands and ins.operands[0].type == ARM64_OP_IMM:
