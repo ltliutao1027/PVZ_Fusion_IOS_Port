@@ -86,7 +86,7 @@ for m in methods:
 by_va = {}
 for m in selected:
     by_va.setdefault(m["va"], []).append(m)
-all_method_starts = sorted((m["va"], m) for m in methods if m.get("rva") is not None)
+all_method_starts = sorted(((m["va"], m) for m in methods if m.get("rva") is not None), key=lambda item: item[0])
 direct = []
 for call in calls:
     targets = by_va.get(call["target_va"], [])
