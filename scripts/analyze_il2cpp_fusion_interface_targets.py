@@ -14,8 +14,8 @@ LAYOUT = Path("il2cpp-fusion-interface-dispatch-layout-report.json")
 OUT = Path("il2cpp-fusion-interface-target-map-report.json")
 RELATIVE_RELOC_TYPE = 1027  # R_AARCH64_RELATIVE
 
-# This additional call has the same complete interface-offset lookup shape but
-# was not among the 18 previously inventoried indirect-call sites.
+# These additional calls have the same complete interface-offset lookup shape but
+# were not among the 18 previously inventoried indirect-call sites.
 SUPPLEMENTAL_CALLS = [
     {
         "caller": {"owner": "Plant", "name": "get_PotType", "rva": "0x21e4778"},
