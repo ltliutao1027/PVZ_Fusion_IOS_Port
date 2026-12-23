@@ -68,23 +68,34 @@ for recipe in recipe_rows:
     idx = recipe.get("index", recipe.get("recipe_index"))
     a = asset_rows.get(idx, {})
     anim = animation_rows.get(idx, {})
+    slot_identities = {row["slot"]: row for row in plant_names(recipe, plant_enum)}
     asset_slots = {}
     for slot in ("incoming", "existing", "result"):
         obj = a.get(slot) or {}
+        identity = slot_identities[slot]
+        exact_candidates = obj.get("exact_preview_candidates", []) or []
         asset_slots[slot] = {
+            "plant_id": identity["plant_id"],
+            "plant_name": identity["plant_name"],
             "asset_match_status": obj.get("asset_match_status"),
-            "exact_preview_count": len(obj.get("exact_preview_candidates", []) or []),
-            "exact_preview_candidates": obj.get("exact_preview_candidates", []) or [],
+            "exact_preview_count": len(exact_candidates),
+            "exact_preview_name_match": bool(identity["plant_name"] and any(c.get("name") == identity["plant_name"] for c in exact_candidates)),
+            "exact_preview_candidates": exact_candidates,
             "preferred_asset_candidates": obj.get("preferred_asset_candidates", []) or [],
         }
     animation_slots = {}
     for slot in ("incoming", "existing", "result"):
         obj = anim.get(slot) or {}
         controllers = obj.get("exact_controllers", []) or []
+        identity = slot_identities[slot]
+        controller_names = [c.get("name") for c in controllers]
         animation_slots[slot] = {
+            "plant_id": identity["plant_id"],
+            "plant_name": identity["plant_name"],
             "animation_match_status": obj.get("animation_match_status"),
             "exact_controller_count": obj.get("exact_controller_count", len(controllers)),
-            "controller_names": [c.get("name") for c in controllers],
+            "controller_names": controller_names,
+            "exact_controller_name_match": bool(identity["plant_name"] and identity["plant_name"] in controller_names),
             "controllers": [{
                 "name": c.get("name"),
                 "parameters": c.get("parameters", []),
@@ -103,7 +114,7 @@ for recipe in recipe_rows:
         "existing": recipe.get("existing"),
         "result": recipe.get("result"),
         "unordered": recipe.get("unordered"),
-        "plant_slots": plant_names(recipe, plant_enum),
+        "plant_slots": list(slot_identities.values()),
         "asset_evidence": asset_slots,
         "animation_evidence": animation_slots,
         "evidence_level": "serialized recipe plus serialized asset/controller candidates",
@@ -111,8 +122,15 @@ for recipe in recipe_rows:
 
 animators = plant_runtime.get("unique_serialized_runtime_animators", []) or []
 controllers = plant_runtime.get("controllers", []) or []
+slot_rows = [slot for row in joined for slot in row["plant_slots"]]
+asset_slot_rows = [slot for row in joined for slot in row["asset_evidence"].values()]
+animation_slot_rows = [slot for row in joined for slot in row["animation_evidence"].values()]
 summary = {
     "recipe_count": len(joined),
+    "recipe_slot_count": len(slot_rows),
+    "recipe_slots_with_resolved_plant_name": sum(bool(slot.get("plant_name")) for slot in slot_rows),
+    "recipe_slots_with_exact_preview_name_match": sum(bool(slot.get("exact_preview_name_match")) for slot in asset_slot_rows),
+    "recipe_slots_with_exact_controller_name_match": sum(bool(slot.get("exact_controller_name_match")) for slot in animation_slot_rows),
     "unique_recipe_count": len({(r["incoming"], r["existing"], r["result"]) for r in joined}),
     "recipes_with_any_exact_asset_preview": sum(any(v["exact_preview_count"] for v in r["asset_evidence"].values()) for r in joined),
     "recipes_with_any_exact_animation_controller": sum(any(v["exact_controller_count"] for v in r["animation_evidence"].values()) for r in joined),
