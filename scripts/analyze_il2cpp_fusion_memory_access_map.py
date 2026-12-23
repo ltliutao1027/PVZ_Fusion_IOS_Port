@@ -138,6 +138,7 @@ report = {
         "Memory operands are decoded from bounded instruction context preceding selected indirect calls.",
         "Zero-displacement operands are retained as access evidence but excluded from field-offset matching because they do not discriminate a field offset.",
         "Same-caller-owner, nonstatic field candidates are stronger correlations, not proof that the base register points to that caller type's instance.",
+        "Base/index register definition slices are bounded address-ordered heuristics, may mix CFG paths, and do not prove the runtime value or object identity.",
         "Different declaring types may share the same numeric field offset; broad candidates are capped in each access record.",
         "The report does not read process memory, resolve object identities, reconstruct complete runtime layouts, or prove indirect-call targets.",
         "Displacements may refer to object fields, stack slots, static data, array elements, or other addressing structures.",
