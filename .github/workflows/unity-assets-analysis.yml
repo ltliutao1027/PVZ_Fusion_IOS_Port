@@ -458,17 +458,17 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_combat_dependencies.py
           python3 scripts/analyze_il2cpp_fusion_combat_dependencies.py
 
-      - name: Bridge serialized fusion recipes, assets, animation graphs and IL2CPP evidence
-        if: success()
-        run: |
-          python3 -m py_compile scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
-          python3 scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
-
       - name: Map static references around combat core types
         if: success()
         run: |
           python3 -m py_compile scripts/analyze_il2cpp_combat_core_reference_map.py
           python3 scripts/analyze_il2cpp_combat_core_reference_map.py
+
+      - name: Bridge serialized fusion recipes, assets, animation graphs and IL2CPP evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
+          python3 scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
 
       - name: Rank combat core dependency hubs and connected components
         if: success()
