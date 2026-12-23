@@ -22,10 +22,10 @@ MAX_METHOD_WINDOW = 0x10000
 def parse_methods(text):
     methods, owner, pending_rva = [], "", None
     for line_no, line in enumerate(text.splitlines(), 1):
-        cls = re.search(r"\\b(?:class|struct)\\s+(\\w+)", line)
+        cls = re.search(r"\b(?:class|struct)\s+(\w+)", line)
         if cls:
             owner = cls.group(1)
-        rva = re.search(r"//\\s*RVA:\\s*0x([0-9a-fA-F]+)", line)
+        rva = re.search(r"//\s*RVA:\s*0x([0-9a-fA-F]+)", line)
         if rva:
             pending_rva = int(rva.group(1), 16)
             continue
@@ -33,7 +33,7 @@ def parse_methods(text):
             continue
         declaration = line.strip()
         if "(" in declaration and ")" in declaration and not declaration.startswith("//"):
-            match = re.search(r"([~\\w]+)\\s*\\(", declaration)
+            match = re.search(r"([~\w]+)\s*\(", declaration)
             if match:
                 methods.append({"owner": owner, "name": match.group(1), "rva": pending_rva,
                                 "declaration": declaration, "dump_line": line_no})
