@@ -195,16 +195,23 @@ with BINARY.open("rb") as stream:
         caller_name = (call.get("caller") or {}).get("name")
         receiver_candidate = None
         implementation_slot_candidate = None
+        implementation_method_rva_candidate = None
         if caller_name in {"get_PotType", "get_PumpkinType"}:
             if interface_type and interface_type.startswith("System.Collections.Generic.IEnumerable<Plant>"):
                 receiver_candidate = "System.Collections.ObjectModel.ReadOnlyCollection<Plant>"
                 implementation_slot_candidate = 16
+                implementation_method_rva_candidate = "0x2EA0E58"
             else:
                 receiver_candidate = "System.Collections.Generic.List.Enumerator<Plant>"
                 implementation_slot_candidate = {
                     "System.Collections.IEnumerator": 6,
                     "System.Collections.Generic.IEnumerator<Plant>": 4,
                     "System.IDisposable": 5,
+                }.get(interface_type)
+                implementation_method_rva_candidate = {
+                    "System.Collections.IEnumerator": "0x36A3788",
+                    "System.Collections.Generic.IEnumerator<Plant>": "0x36A3B98",
+                    "System.IDisposable": "0x36A3784",
                 }.get(interface_type)
         elif caller_name == "InitUnlockedFusions":
             receiver_candidate = "DaytimeProgress.<GetRecipes>d__44"
@@ -213,6 +220,12 @@ with BINARY.open("rb") as stream:
                 "System.Collections.IEnumerator": 8,
                 "System.Collections.Generic.IEnumerator<PlantFusionRecipes.Recipe>": 6,
                 "System.IDisposable": 7,
+            }.get(interface_type)
+            implementation_method_rva_candidate = {
+                "System.Collections.Generic.IEnumerable<PlantFusionRecipes.Recipe>": "0x3F51EE4",
+                "System.Collections.IEnumerator": "0x3F51BF4",
+                "System.Collections.Generic.IEnumerator<PlantFusionRecipes.Recipe>": "0x3F51E40",
+                "System.IDisposable": "0x3F51BD8",
             }.get(interface_type)
 
         rows.append({
@@ -231,6 +244,7 @@ with BINARY.open("rb") as stream:
             "interface_contract_method": contract,
             "receiver_type_candidate": receiver_candidate,
             "class_vtable_slot_candidate": implementation_slot_candidate,
+            "implementation_method_rva_candidate": implementation_method_rva_candidate,
             "receiver_candidate_status": (
                 "static_type_and_method_slot_candidate"
                 if receiver_candidate and implementation_slot_candidate is not None
@@ -292,6 +306,16 @@ summary = {
             "all_blr_callsites": ["0x3f2f408", "0x3f2f490", "0x3f2f4f4", "0x3f2f6c8", "0x3f2f860"]
         }
     ],
+    "generic_shared_method_candidates": {
+        "plant_collection_path": {
+            "ReadOnlyCollection<__Il2CppFullySharedGenericType>.GetEnumerator": "0x2EA0E58",
+            "List<__Il2CppFullySharedGenericType>.System.Collections.Generic.IEnumerable<T>.GetEnumerator": "0x3B5FD50",
+            "List.Enumerator<__Il2CppFullySharedGenericType>.Dispose": "0x36A3784",
+            "List.Enumerator<__Il2CppFullySharedGenericType>.MoveNext": "0x36A3788",
+            "List.Enumerator<__Il2CppFullySharedGenericType>.get_Current": "0x36A3B98",
+            "interpretation": "These ScriptMethod addresses are generic-shared implementation candidates for the Plant collection path; actual runtime vtable contents are not read."
+        }
+    },
     "concrete_receiver_candidates": [
         {
             "caller_family": ["Plant.get_PotType", "Plant.get_PumpkinType"],
