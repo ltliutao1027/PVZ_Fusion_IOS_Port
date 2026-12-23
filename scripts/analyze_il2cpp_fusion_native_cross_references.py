@@ -81,7 +81,7 @@ with BINARY.open("rb") as stream:
                           "instruction": ins.mnemonic + " " + ins.op_str})
 
 # Il2CppDumper RVAs are relative to the ELF image base. Normalize once.
-for m in selected:
+for m in methods:
     m["va"] = image_base + m["rva"]
 by_va = {}
 for m in selected:
