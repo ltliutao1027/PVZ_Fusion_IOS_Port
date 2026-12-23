@@ -27,9 +27,13 @@ def index_by_recipe(data):
 def plant_names(row):
     found = []
     for slot in ("incoming", "existing", "result"):
-        obj = row.get(slot) or {}
-        name = obj.get("plant_name") or obj.get("name")
-        pid = obj.get("plant_id", obj.get("id"))
+        value = row.get(slot)
+        if isinstance(value, dict):
+            name = value.get("plant_name") or value.get("name")
+            pid = value.get("plant_id", value.get("id"))
+        else:
+            name = None
+            pid = value
         found.append({"slot": slot, "plant_id": pid, "plant_name": name})
     return found
 
