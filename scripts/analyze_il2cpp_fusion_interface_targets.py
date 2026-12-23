@@ -269,6 +269,29 @@ summary = {
     "unique_interface_types": sorted({
         row["interface_type"] for row in rows if row.get("interface_type")
     }),
+    "full_function_indirect_call_audit": [
+        {
+            "caller": "Plant.get_PotType",
+            "full_body_blr_count": 4,
+            "previously_in_layout_report": 3,
+            "newly_added_callsite": "0x21e49f0",
+            "all_blr_callsites": ["0x21e4874", "0x21e48ec", "0x21e4948", "0x21e49f0"]
+        },
+        {
+            "caller": "Plant.get_PumpkinType",
+            "full_body_blr_count": 8,
+            "previously_in_layout_report": 6,
+            "newly_added_callsites": ["0x21ed0b4", "0x21ed2e4"],
+            "all_blr_callsites": ["0x21ecf30", "0x21ecfa8", "0x21ed004", "0x21ed0b4", "0x21ed160", "0x21ed1d8", "0x21ed238", "0x21ed2e4"]
+        },
+        {
+            "caller": "InGameUI.InitUnlockedFusions",
+            "full_body_blr_count": 5,
+            "previously_in_layout_report": 5,
+            "newly_added_callsites": [],
+            "all_blr_callsites": ["0x3f2f408", "0x3f2f490", "0x3f2f4f4", "0x3f2f6c8", "0x3f2f860"]
+        }
+    ],
     "concrete_receiver_candidates": [
         {
             "caller_family": ["Plant.get_PotType", "Plant.get_PumpkinType"],
