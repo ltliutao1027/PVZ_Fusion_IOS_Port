@@ -421,6 +421,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_memory_access_map.py
           python3 scripts/analyze_il2cpp_fusion_memory_access_map.py
 
+      - name: Analyze fusion indirect-call register provenance
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_register_provenance.py
+          python3 scripts/analyze_il2cpp_fusion_register_provenance.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
