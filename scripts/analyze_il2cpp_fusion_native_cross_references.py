@@ -136,7 +136,7 @@ selected.sort(key=lambda m: (m["rva"], m["owner"], m["name"]))
 if not selected:
     raise SystemExit("No target fusion/plant methods with RVA annotations found in dump.cs")
 
-direct, indirect, scanned = [], [], []
+direct, indirect, scanned, method_traces = [], [], [], []
 with BINARY.open("rb") as stream:
     elf = ELFFile(stream)
     if elf.elfclass != 64 or elf["e_machine"] != "EM_AARCH64":
@@ -198,9 +198,28 @@ with BINARY.open("rb") as stream:
                 max_reached = max(max_reached, pc)
                 next_pc = ins.address + ins.size
                 mnemonic = ins.mnemonic.lower()
+                branch_target = None
+                if ins.operands and ins.operands[0].type == ARM64_OP_IMM:
+                    branch_target = int(ins.operands[0].imm)
+                flow_kind = (
+                    "conditional_branch" if mnemonic.startswith("b.") or mnemonic in ("cbz", "cbnz", "tbz", "tbnz")
+                    else "direct_branch" if mnemonic == "b"
+                    else "return" if ins.group(CS_GRP_RET)
+                    else "indirect_branch" if mnemonic in ("br", "braa", "brab")
+                    else "call" if mnemonic in ("bl", "blr")
+                    else "normal"
+                )
+                try:
+                    read_ids, write_ids = ins.regs_access()
+                    registers_read = sorted({md.reg_name(reg) for reg in read_ids})
+                    registers_written = sorted({md.reg_name(reg) for reg in write_ids})
+                except Exception:
+                    registers_read, registers_written = [], []
                 local_instruction_trace.append({
                     "address": ins.address, "address_hex": hex(ins.address),
                     "mnemonic": ins.mnemonic, "operands": ins.op_str,
+                    "branch_target": branch_target, "flow_kind": flow_kind,
+                    "registers_read": registers_read, "registers_written": registers_written,
                     "memory_operands": memory_operands(ins, md),
                 })
                 immediate = None
@@ -334,6 +353,10 @@ with BINARY.open("rb") as stream:
             item["caller_attribution_status"] = "bounded_control_flow_reachable_from_method_rva"
             indirect.append(item)
 
+        method_traces.append({
+            "owner": method["owner"], "name": method["name"],
+            "rva": hex(method["rva"]), "instructions": local_instruction_trace,
+        })
         first_instruction = local_instruction_trace[0] if local_instruction_trace else None
         short_scan_kind = "not_short_scan"
         if decoded_count <= 2 and first_instruction:
@@ -362,6 +385,7 @@ report = {
         {**m, "rva": hex(m["rva"]), "va": hex(m["va"])} for m in selected
     ],
     "scanned_method_windows": scanned,
+    "method_instruction_traces": method_traces,
     "direct_bl_between_selected_methods": direct,
     "indirect_call_sites": indirect,
     "short_scan_methods": [
