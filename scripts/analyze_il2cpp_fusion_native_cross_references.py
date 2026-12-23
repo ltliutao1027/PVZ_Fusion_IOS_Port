@@ -380,7 +380,7 @@ with BINARY.open("rb") as stream:
 report = {
     "title": "IL2CPP fusion native control-flow cross references",
     "binary": str(BINARY), "metadata_dump": str(DUMP), "architecture": "AArch64",
-    "analysis_scope": "bounded recursive control-flow traversal from selected method RVAs; no whole-library linear disassembly",
+    "analysis_scope": "bounded recursive control-flow traversal from selected fusion UI, card, plant/board lifecycle, grid access, and recipe-provider method RVAs; no whole-library linear disassembly",
     "selected_target_method_count": len(selected),
     "selected_target_methods": [
         {**m, "rva": hex(m["rva"]), "va": hex(m["va"])} for m in selected
@@ -433,7 +433,7 @@ report = {
         "Method entry RVAs come from Il2CppDumper dump.cs and are normalized against the lowest PT_LOAD virtual address.",
         "Traversal stops at other known method entry RVAs, return instructions, unresolved indirect tail branches, segment bounds, or configured instruction/span limits.",
         "A direct BL reference is static machine-code evidence, not proof that the call executes in a particular gameplay session.",
-        "The scan is limited to selected fusion/card/plant/board methods and does not enumerate every caller in the binary.",
+        "The scan is limited to selected fusion UI/card/plant/board/grid/recipe-provider methods and does not enumerate every caller in the binary.",
     ],
 }
 OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
