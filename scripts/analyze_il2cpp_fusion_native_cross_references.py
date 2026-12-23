@@ -131,5 +131,5 @@ report = {
         "The scan is intentionally scoped to selected fusion/plant methods and does not claim to enumerate every caller in the binary.",
     ],
 }
-OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(json.dumps({"output": str(OUT), "summary": report["summary"]}, ensure_ascii=False, indent=2))
