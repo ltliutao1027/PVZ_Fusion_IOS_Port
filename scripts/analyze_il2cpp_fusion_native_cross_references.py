@@ -21,9 +21,10 @@ TARGETS = {
     "ShowFusionDetails", "HideFusionDetails", "UsesMaterial", "TryUseCard",
     "OnMix", "OnCreate", "OnPlantCreate", "OnPlantDie", "RegisterPlant",
     "UnregisterPlant", "get_PreviewType", "get_PotType", "get_PumpkinType",
-    ".ctor",
+    "GetGrid", "get_plants", "GetUnlockedRecipes", "GetRecipes",
+    "GetRecipeRoutes", "IsRecipeUnlocked", ".ctor",
 }
-OWNER_HINTS = ("InGameUI", "Card", "PlantFusionRecipes", "Plant", "Board", "PlantEntity")
+OWNER_HINTS = ("InGameUI", "Card", "PlantFusionRecipes", "Plant", "Board", "PlantEntity",\n               "DaytimeProgress", "GridSystem", "BoardGrid", "FusionRecipeDisplay", "PlantMixTreeManager")
 MAX_FUNCTION_SPAN = 0x20000
 MAX_INSTRUCTIONS_PER_METHOD = 20000
 
