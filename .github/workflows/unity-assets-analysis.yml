@@ -427,6 +427,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_register_provenance.py
           python3 scripts/analyze_il2cpp_fusion_register_provenance.py
 
+      - name: Analyze fusion indirect calls with CFG-aware reaching definitions
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_cfg_dataflow.py
+          python3 scripts/analyze_il2cpp_fusion_cfg_dataflow.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -588,6 +594,7 @@ jobs:
             il2cpp-fusion-native-cross-reference-report.json
             il2cpp-fusion-memory-access-map-report.json
             il2cpp-fusion-register-provenance-report.json
+          il2cpp-fusion-cfg-dataflow-report.json
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
             il2cpp-combat-core-pairwise-interaction-report.json
