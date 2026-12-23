@@ -178,6 +178,28 @@ with BINARY.open("rb") as stream:
                           if metadata_name and metadata_name.endswith("_TypeInfo")
                           else metadata_name)
         contract = contract_for(interface_type)
+        caller_name = (call.get("caller") or {}).get("name")
+        receiver_candidate = None
+        implementation_slot_candidate = None
+        if caller_name in {"get_PotType", "get_PumpkinType"}:
+            if interface_type and interface_type.startswith("System.Collections.Generic.IEnumerable<Plant>"):
+                receiver_candidate = "System.Collections.ObjectModel.ReadOnlyCollection<Plant>"
+                implementation_slot_candidate = 16
+            else:
+                receiver_candidate = "System.Collections.Generic.List.Enumerator<Plant>"
+                implementation_slot_candidate = {
+                    "System.Collections.IEnumerator": 6,
+                    "System.Collections.Generic.IEnumerator<Plant>": 4,
+                    "System.IDisposable": 5,
+                }.get(interface_type)
+        elif caller_name == "InitUnlockedFusions":
+            receiver_candidate = "DaytimeProgress.<GetRecipes>d__44"
+            implementation_slot_candidate = {
+                "System.Collections.Generic.IEnumerable<PlantFusionRecipes.Recipe>": 4,
+                "System.Collections.IEnumerator": 8,
+                "System.Collections.Generic.IEnumerator<PlantFusionRecipes.Recipe>": 6,
+                "System.IDisposable": 7,
+            }.get(interface_type)
 
         rows.append({
             "caller": call.get("caller"),
@@ -193,6 +215,13 @@ with BINARY.open("rb") as stream:
             "interface_type": interface_type,
             "pre_runtime_metadata_handle": hex(token) if token is not None else None,
             "interface_contract_method": contract,
+            "receiver_type_candidate": receiver_candidate,
+            "class_vtable_slot_candidate": implementation_slot_candidate,
+            "receiver_candidate_status": (
+                "static_type_and_method_slot_candidate"
+                if receiver_candidate and implementation_slot_candidate is not None
+                else "not_resolved"
+            ),
             "resolution_status": (
                 "interface_type_and_contract_method_resolved"
                 if metadata and contract else "interface_type_or_contract_unresolved"
