@@ -226,23 +226,43 @@ summary = {
     "unique_interface_types": sorted({
         row["interface_type"] for row in rows if row.get("interface_type")
     }),
-    "concrete_receiver_candidates": [{
-        "caller": "InGameUI.InitUnlockedFusions",
-        "candidate_type": "DaytimeProgress.<GetRecipes>d__44",
-        "typedef_index": 14443,
-        "supporting_chain": [
-            "InitUnlockedFusions calls DaytimeProgress.GetUnlockedRecipes (RVA 0x3F4F7C8) before the IEnumerable<PlantFusionRecipes.Recipe> dispatch at 0x3F2F408.",
-            "GetUnlockedRecipes calls GetRecipes (RVA 0x3F4F898), whose dump.cs declaration carries IteratorStateMachine(typeof(DaytimeProgress.<GetRecipes>d__44)).",
-            "The generated state-machine type explicitly implements IEnumerable<PlantFusionRecipes.Recipe>, IEnumerator<PlantFusionRecipes.Recipe>, IEnumerator, and IDisposable."
-        ],
-        "class_implementation_methods_from_dump": [
-            {"method": "IEnumerable<PlantFusionRecipes.Recipe>.GetEnumerator", "class_vtable_slot": 4, "rva": "0x3F51EE4"},
-            {"method": "IEnumerator<PlantFusionRecipes.Recipe>.get_Current", "class_vtable_slot": 6, "rva": "0x3F51E40"},
-            {"method": "IDisposable.Dispose", "class_vtable_slot": 7, "rva": "0x3F51BD8"},
-            {"method": "IEnumerator.MoveNext", "class_vtable_slot": 8, "rva": "0x3F51BF4"}
-        ],
-        "confidence": "strong_static_candidate_not_runtime_receiver_proof"
-    }],
+    "concrete_receiver_candidates": [
+        {
+            "caller_family": ["Plant.get_PotType", "Plant.get_PumpkinType"],
+            "candidate_type": "System.Collections.ObjectModel.ReadOnlyCollection<Plant>",
+            "typedef_index": 6420,
+            "supporting_chain": [
+                "Both getters call GridSystem.GetGrid and then BoardGrid.get_plants before the IEnumerable<Plant> interface dispatch.",
+                "BoardGrid declares plantListView as ReadOnlyCollection<Plant> at field offset 0x58 and plantList as List<Plant> at offset 0x48.",
+                "Native BoardGrid.get_plants (RVA 0x21784C4) returns plantListView when present; otherwise it calls List<T>.AsReadOnly on plantList, stores the resulting wrapper at offset 0x58, and returns it."
+            ],
+            "interface_implementation_method": {"method": "IEnumerable<Plant>.GetEnumerator", "class_vtable_slot": 16},
+            "returned_enumerator_candidate": "System.Collections.Generic.List.Enumerator<Plant>",
+            "enumerator_implementation_methods_from_dump": [
+                {"method": "IEnumerator<Plant>.get_Current", "class_vtable_slot": 4},
+                {"method": "IDisposable.Dispose", "class_vtable_slot": 5},
+                {"method": "IEnumerator.MoveNext", "class_vtable_slot": 6}
+            ],
+            "confidence": "strong_static_receiver_type_candidate; enumerator implementation remains a candidate"
+        },
+        {
+            "caller": "InGameUI.InitUnlockedFusions",
+            "candidate_type": "DaytimeProgress.<GetRecipes>d__44",
+            "typedef_index": 14443,
+            "supporting_chain": [
+                "InitUnlockedFusions calls DaytimeProgress.GetUnlockedRecipes (RVA 0x3F4F7C8) before the IEnumerable<PlantFusionRecipes.Recipe> dispatch at 0x3F2F408.",
+                "GetUnlockedRecipes calls GetRecipes (RVA 0x3F4F898), whose dump.cs declaration carries IteratorStateMachine(typeof(DaytimeProgress.<GetRecipes>d__44)).",
+                "The generated state-machine type explicitly implements IEnumerable<PlantFusionRecipes.Recipe>, IEnumerator<PlantFusionRecipes.Recipe>, IEnumerator, and IDisposable."
+            ],
+            "class_implementation_methods_from_dump": [
+                {"method": "IEnumerable<PlantFusionRecipes.Recipe>.GetEnumerator", "class_vtable_slot": 4, "rva": "0x3F51EE4"},
+                {"method": "IEnumerator<PlantFusionRecipes.Recipe>.get_Current", "class_vtable_slot": 6, "rva": "0x3F51E40"},
+                {"method": "IDisposable.Dispose", "class_vtable_slot": 7, "rva": "0x3F51BD8"},
+                {"method": "IEnumerator.MoveNext", "class_vtable_slot": 8, "rva": "0x3F51BF4"}
+            ],
+            "confidence": "strong_static_candidate_not_runtime_receiver_proof"
+        }
+    ],
     "call_sites": rows,
     "interpretation": [
         "Interface identities are recovered from ScriptMetadata TypeInfo names and cross-checked through ELF R_AARCH64_RELATIVE relocations.",
