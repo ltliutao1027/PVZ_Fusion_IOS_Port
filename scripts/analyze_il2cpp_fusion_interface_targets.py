@@ -16,12 +16,26 @@ RELATIVE_RELOC_TYPE = 1027  # R_AARCH64_RELATIVE
 
 # This additional call has the same complete interface-offset lookup shape but
 # was not among the 18 previously inventoried indirect-call sites.
-SUPPLEMENTAL_CALLS = [{
-    "caller": {"owner": "Plant", "name": "get_PumpkinType", "rva": "0x21ece30"},
-    "caller_native_address": "0x21ece30",
-    "callsite_va": "0x21ed0b4",
-    "supplemental_reason": "Full method disassembly reveals another interface-offset lookup and blr x8 sequence omitted from the prior callsite inventory."
-}]
+SUPPLEMENTAL_CALLS = [
+    {
+        "caller": {"owner": "Plant", "name": "get_PotType", "rva": "0x21e4778"},
+        "caller_native_address": "0x21e4778",
+        "callsite_va": "0x21e49f0",
+        "supplemental_reason": "Full method disassembly reveals an additional IDisposable interface-offset lookup and blr x8 sequence omitted from the prior callsite inventory."
+    },
+    {
+        "caller": {"owner": "Plant", "name": "get_PumpkinType", "rva": "0x21ece30"},
+        "caller_native_address": "0x21ece30",
+        "callsite_va": "0x21ed0b4",
+        "supplemental_reason": "Full method disassembly reveals an additional IDisposable interface-offset lookup and blr x8 sequence omitted from the prior callsite inventory."
+    },
+    {
+        "caller": {"owner": "Plant", "name": "get_PumpkinType", "rva": "0x21ece30"},
+        "caller_native_address": "0x21ece30",
+        "callsite_va": "0x21ed2e4",
+        "supplemental_reason": "Full method disassembly reveals an additional IDisposable interface-offset lookup and blr x8 sequence omitted from the prior callsite inventory."
+    }
+]
 
 
 def load_json(path):
@@ -297,7 +311,7 @@ summary = {
         "Interface identities are recovered from ScriptMetadata TypeInfo names and cross-checked through ELF R_AARCH64_RELATIVE relocations.",
         "The pre-runtime values in TypeInfo cells are encoded metadata handles; they are not treated as direct Il2CppClass pointers.",
         "The resolved method is the interface contract member for the dispatch sequence, not proof of the concrete runtime implementation target.",
-        "A further interface-shaped callsite at 0x21ed0b4 was found in the full Plant.get_PumpkinType body although it was absent from the previous 18-callsite inventory.",
+        "Three further interface-shaped callsites at 0x21e49f0, 0x21ed0b4, and 0x21ed2e4 were found in full Plant getter bodies although they were absent from the previous 18-callsite inventory.",
     ],
 }
 OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
