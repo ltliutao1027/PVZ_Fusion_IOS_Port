@@ -594,6 +594,12 @@ jobs:
           python3 -m py_compile scripts/audit_unity_project_reconstruction.py
           python3 scripts/audit_unity_project_reconstruction.py
 
+      - name: Reconstruct serialized Unity scene hierarchies and inspect startup metadata
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_scene_reconstruction.py
+          python3 scripts/analyze_unity_scene_reconstruction.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -689,6 +695,7 @@ jobs:
             unity-runtime-summary.txt
             ios-port-feasibility-audit-report.json
             unity-project-reconstruction-audit-report.json
+            unity-scene-reconstruction-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
