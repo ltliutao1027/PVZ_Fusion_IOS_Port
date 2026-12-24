@@ -8,7 +8,8 @@ from elftools.elf.elffile import ELFFile
 REPORT=Path("unity-startup-native-call-report.json")
 BINARY=Path("work/il2cpp-input/libil2cpp.so")
 OUT=Path("unity-startup-argument-flow-report.json")
-TARGET_NAMES={"LoadScene","LoadSceneAsync","MoveGameObjectToScene","GetComponent","CreateDelegate"}
+TARGET_NAMES={"LoadScene","LoadSceneAsync","MoveGameObjectToScene","GetComponent","CreateDelegate",
+              "add_sceneLoaded","remove_sceneLoaded","add_quitting","remove_quitting"}
 if not REPORT.is_file() or not BINARY.is_file():
     raise SystemExit("Missing startup native-call report or Android ARM64 binary")
 trace=json.loads(REPORT.read_text(encoding="utf-8"))
