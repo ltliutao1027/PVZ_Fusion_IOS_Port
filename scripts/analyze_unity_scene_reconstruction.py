@@ -113,8 +113,12 @@ for candidate in objects:
     candidate_type=typ(candidate)
     if candidate_type not in ("BuildSettings","SceneAsset"):
         continue
-    data=read(candidate)
-    if data is None: continue
+    data=read(candidate,mono_fallback=True)
+    if data is None:
+        build_settings_objects.append({"serialized_file":file_name(candidate),
+            "path_id":int(get(candidate,"path_id",0)),"type":candidate_type,
+            "read_status":"unreadable","note":"UnityPy normal and check_read=False reads both failed; inspect read_errors."})
+        continue
     fields=bounded_value(data)
     row={"serialized_file":file_name(candidate),"path_id":int(get(candidate,"path_id",0)),
          "type":candidate_type,"data":fields}
