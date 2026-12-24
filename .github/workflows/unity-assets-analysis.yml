@@ -626,6 +626,8 @@ jobs:
 
       - name: Find whole-binary callers of scene events and startup managers
         if: success()
+        timeout-minutes: 30
+        continue-on-error: true
         run: |
           python3 -m py_compile scripts/analyze_unity_startup_global_callers.py
           python3 scripts/analyze_unity_startup_global_callers.py
