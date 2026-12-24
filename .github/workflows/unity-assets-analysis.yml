@@ -624,6 +624,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_startup_native_calls.py
           python3 scripts/analyze_unity_startup_native_calls.py
 
+      - name: Inspect argument-register setup for scene and manager calls
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_argument_flow.py
+          python3 scripts/analyze_unity_startup_argument_flow.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -724,6 +730,7 @@ jobs:
             unity-startup-lifecycle-report.json
             unity-startup-chain-report.json
             unity-startup-native-call-report.json
+            unity-startup-argument-flow-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
