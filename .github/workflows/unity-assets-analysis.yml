@@ -612,6 +612,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_startup_lifecycle.py
           python3 scripts/analyze_unity_startup_lifecycle.py
 
+      - name: Decode Android manifest and map Unity startup scene-transition candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_chain.py
+          python3 scripts/analyze_unity_startup_chain.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -710,6 +716,7 @@ jobs:
             unity-scene-reconstruction-report.json
             unity-scene-il2cpp-bridge-report.json
             unity-startup-lifecycle-report.json
+            unity-startup-chain-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
