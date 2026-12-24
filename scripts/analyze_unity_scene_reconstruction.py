@@ -95,6 +95,32 @@ def read(o, mono_fallback=False):
 def typ(o):
     return safe(get(get(o,"type"),"name",get(o,"type","unknown")))
 
+# Inspect build-scene metadata objects without assuming every Unity version exposes the same fields.
+def bounded_value(value, depth=0):
+    if depth > 3: return safe(value)[:240]
+    if value is None or isinstance(value,(str,int,float,bool)): return value
+    if isinstance(value,dict):
+        return {str(k):bounded_value(v,depth+1) for k,v in list(value.items())[:80]}
+    if isinstance(value,(list,tuple)):
+        return [bounded_value(v,depth+1) for v in list(value)[:100]]
+    if hasattr(value,"__dict__"):
+        return {str(k):bounded_value(v,depth+1) for k,v in list(vars(value).items())[:80] if not str(k).startswith("_")}
+    return safe(value)[:240]
+
+build_settings_objects=[]
+scene_asset_objects=[]
+for candidate in objects:
+    candidate_type=typ(candidate)
+    if candidate_type not in ("BuildSettings","SceneAsset"):
+        continue
+    data=read(candidate)
+    if data is None: continue
+    fields=bounded_value(data)
+    row={"serialized_file":file_name(candidate),"path_id":int(get(candidate,"path_id",0)),
+         "type":candidate_type,"data":fields}
+    if candidate_type=="BuildSettings": build_settings_objects.append(row)
+    else: scene_asset_objects.append(row)
+
 # Resolve MonoScript metadata where available, even when custom MonoBehaviour typetrees are absent.
 script_info={}
 for o in objects:
@@ -215,7 +241,7 @@ report={"title":"Unity scene hierarchy and startup metadata reconstruction",
  "serialized_files":[{"name":k,"object_count":v} for k,v in files.most_common()],
  "object_type_counts":dict(types.most_common()),
  "scene_summaries":{k:{a:b for a,b in v.items() if a!="hierarchy"} for k,v in scene_reports.items()},
- "scenes":scene_reports,"startup_metadata":startup,
+ "scenes":scene_reports,"build_settings_objects":build_settings_objects[:30],\n "scene_asset_objects":scene_asset_objects[:100],"startup_metadata":startup,
  "read_errors":dict(read_errors),
  "pptr_resolution_diagnostics":dict(pptr_diagnostics),
  "limitations":["Only objects in the supplied data.unity3d archive are represented; external resource files may hold additional content.",
