@@ -51,6 +51,6 @@ out={"title":"Startup call argument-register context","architecture":"Android AR
      "limitations":["Only a 16-instruction window before each selected callsite is inspected.",
                     "Register writes are context, not a full reaching-definitions proof.",
                     "Android ARM64 evidence does not provide iOS machine code."]}
-OUT.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+OUT.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps({"report":str(OUT),"inspected_call_count":len(rows),
                   "arg0_write_windows":sum(bool(x.get("arg0_register_writes_in_window")) for x in rows)},ensure_ascii=False,indent=2))
