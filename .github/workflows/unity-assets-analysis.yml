@@ -588,6 +588,12 @@ jobs:
           python3 -m py_compile scripts/audit_ios_port_feasibility.py
           python3 scripts/audit_ios_port_feasibility.py
 
+      - name: Audit Unity project reconstruction inputs and Android plugin dependencies
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_unity_project_reconstruction.py
+          python3 scripts/audit_unity_project_reconstruction.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -682,6 +688,7 @@ jobs:
             unity-plant-animation-runtime-logic-report.json
             unity-runtime-summary.txt
             ios-port-feasibility-audit-report.json
+            unity-project-reconstruction-audit-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
