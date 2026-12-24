@@ -463,6 +463,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_fusion_lifecycle_ui_refinement.py
           python3 scripts/analyze_il2cpp_fusion_lifecycle_ui_refinement.py
 
+      - name: Disassemble concrete Plant lifecycle override implementations
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_plant_lifecycle_override_native.py
+          python3 scripts/analyze_il2cpp_plant_lifecycle_override_native.py
+
       - name: Index IL2CPP runtime and animation logic
         if: success()
         run: |
@@ -634,6 +640,7 @@ jobs:
             il2cpp-fusion-vtable-target-map-report.json
             il2cpp-fusion-interface-target-map-report.json
             il2cpp-fusion-lifecycle-ui-refinement-report.json
+            il2cpp-plant-lifecycle-override-native-report.json
             work/il2cpp-dump/il2cpp.h
             il2cpp-combat-core-reference-map-report.json
             il2cpp-combat-core-dependency-centrality-report.json
