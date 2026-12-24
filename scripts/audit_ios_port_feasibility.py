@@ -51,7 +51,7 @@ def apk_inventory():
                 result["unity_entries"].append({"path": n, "size_bytes": z.getinfo(n).file_size})
             if low.endswith((".xcframework", ".framework", ".a", ".dylib")) and ("ios" in low or "iphone" in low):
                 result["ios_native_payloads"].append(n)
-        result["abis"] = sorted({n.split("/")[1] for n in result["native_libraries"] if n.startswith("lib/") and len(n.split("/")) > 2})
+        result["abis"] = sorted({entry["path"].split("/")[1] for entry in result["native_libraries"] if isinstance(entry, dict) and entry.get("path", "").startswith("lib/") and len(entry["path"].split("/")) > 2})
     return result
 
 def main():
