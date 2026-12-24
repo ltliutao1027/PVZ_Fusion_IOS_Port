@@ -37,6 +37,39 @@ counts = Counter(m["name"] for s in scripts for m in s["lifecycle_methods"])
 startup = scene.get("startup_metadata", {}).get("entries", {})
 runtime_init = startup.get("assets/bin/Data/RuntimeInitializeOnLoads.json", {}).get("parsed", [])
 assemblies = startup.get("assets/bin/Data/ScriptingAssemblies.json", {}).get("parsed", [])
+# BuildSettings may be unreadable to UnityPy while its raw serialized payload is intact.
+# Decode the leading Unity string-array (scene path list) directly from the captured bytes.
+build_scene_paths = []
+build_scene_decode = {"status": "unavailable"}
+for candidate in scene.get("build_settings_objects", []):
+    raw_hex = candidate.get("raw_diagnostics", {}).get("raw_prefix_hex")
+    if not raw_hex:
+        continue
+    try:
+        import struct
+        raw = bytes.fromhex(raw_hex)
+        offset = 0
+        count = struct.unpack_from("<i", raw, offset)[0]
+        offset += 4
+        if count < 0 or count > 512:
+            raise ValueError(f"implausible scene count: {count}")
+        decoded = []
+        for index in range(count):
+            length = struct.unpack_from("<i", raw, offset)[0]
+            offset += 4
+            if length < 0 or length > 16384 or offset + length > len(raw):
+                raise ValueError(f"invalid string length at scene {index}: {length}")
+            decoded.append(raw[offset:offset + length].decode("utf-8"))
+            offset += length
+        build_scene_paths = [{"build_index": i, "path": path} for i, path in enumerate(decoded)]
+        build_scene_decode = {"status": "decoded_from_raw_serialized_payload",
+                              "scene_count": count, "bytes_consumed": offset,
+                              "serialized_file": candidate.get("serialized_file"),
+                              "path_id": candidate.get("path_id")}
+        break
+    except Exception as exc:
+        build_scene_decode = {"status": "decode_failed", "error": type(exc).__name__ + ": " + str(exc)}
+
 report = {
     "title": "Unity startup and scene lifecycle evidence map",
     "scene_script_count": len(scripts),
@@ -47,6 +80,8 @@ report = {
     "runtime_initialize_on_loads": runtime_init,
     "scripting_assemblies_metadata": assemblies,
     "build_settings_status": scene.get("build_settings_objects", []),
+    "build_scene_decode": build_scene_decode,
+    "build_scene_paths": build_scene_paths,
     "scene_asset_status": scene.get("scene_asset_objects", []),
     "evidence_limits": [
         "Lifecycle methods are inferred from IL2CPP metadata signatures, not observed runtime execution.",
