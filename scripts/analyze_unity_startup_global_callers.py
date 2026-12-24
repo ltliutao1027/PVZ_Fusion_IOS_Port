@@ -3,7 +3,8 @@
 import bisect, json, re
 from collections import Counter, defaultdict
 from pathlib import Path
-from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM, ARM64_OP_IMM
+from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+from capstone.arm64 import ARM64_OP_IMM
 from elftools.elf.elffile import ELFFile
 
 DUMP=Path("work/il2cpp-dump/dump.cs")
