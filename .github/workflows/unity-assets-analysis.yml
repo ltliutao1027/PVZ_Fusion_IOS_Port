@@ -624,6 +624,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_startup_native_calls.py
           python3 scripts/analyze_unity_startup_native_calls.py
 
+      - name: Find whole-binary callers of scene events and startup managers
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_global_callers.py
+          python3 scripts/analyze_unity_startup_global_callers.py
+
       - name: Inspect argument-register setup for scene and manager calls
         if: success()
         run: |
@@ -731,6 +737,7 @@ jobs:
             unity-startup-chain-report.json
             unity-startup-native-call-report.json
             unity-startup-argument-flow-report.json
+            unity-startup-global-callers-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
