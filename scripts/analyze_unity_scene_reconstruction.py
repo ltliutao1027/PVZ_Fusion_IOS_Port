@@ -25,18 +25,40 @@ def seq(v):
 def file_name(obj):
     return safe(get(get(obj, "assets_file"), "name", "<unknown>"))
 
+pptr_diagnostics=Counter()
+
 def ptr(v):
     if v is None: return None
     cls=type(v).__name__
     pid=get(v,"m_PathID",get(v,"path_id"))
     fid=get(v,"m_FileID",get(v,"file_id",0))
     if pid is None or ("PPtr" not in cls and not hasattr(v,"m_PathID")): return None
-    try: return {"file_id":int(fid or 0),"path_id":int(pid)}
-    except Exception: return None
+    try:
+        result={"file_id":int(fid or 0),"path_id":int(pid)}
+        if result["path_id"] == 0:
+            pptr_diagnostics["null"] += 1
+            return result
+        # UnityPy implements Unity's external-reference convention (fileID - 1)
+        # and resolves the target SerializedFile through the owning file/container.
+        try:
+            target=v.deref()
+            target_key=(file_name(target),int(get(target,"path_id",0)))
+            result["target_key"]=target_key
+            pptr_diagnostics["resolved_local" if result["file_id"]==0 else "resolved_external"] += 1
+        except Exception as exc:
+            result["deref_error"]=type(exc).__name__+": "+safe(exc)[:240]
+            pptr_diagnostics["unresolved_local" if result["file_id"]==0 else "unresolved_external"] += 1
+        return result
+    except Exception:
+        return None
 
 def resolve(p, owner, object_map):
     if not p: return None
-    if p["file_id"] == 0: return object_map.get((owner,p["path_id"]))
+    target_key=p.get("target_key")
+    if target_key:
+        return object_map.get(tuple(target_key))
+    if p["file_id"] == 0:
+        return object_map.get((owner,p["path_id"]))
     return None
 
 if not INPUT.is_file(): raise SystemExit(f"Missing {INPUT}")
@@ -195,11 +217,12 @@ report={"title":"Unity scene hierarchy and startup metadata reconstruction",
  "scene_summaries":{k:{a:b for a,b in v.items() if a!="hierarchy"} for k,v in scene_reports.items()},
  "scenes":scene_reports,"startup_metadata":startup,
  "read_errors":dict(read_errors),
+ "pptr_resolution_diagnostics":dict(pptr_diagnostics),
  "limitations":["Only objects in the supplied data.unity3d archive are represented; external resource files may hold additional content.",
- "Cross-file PPtr file_id values are retained but not resolved in this pass.",
- "MonoBehaviour script names are recovered only where the serialized m_Script pointer resolves to a MonoScript object.",
+ "PPtr references are dereferenced with UnityPy using each owner SerializedFile external-reference table; unresolved pointers are counted with bounded exception diagnostics.",
+ "MonoBehaviour script names are recovered only where m_Script resolves to a MonoScript object; unresolved cases may still reflect missing external files or absent typetrees.",
  "The report reconstructs object hierarchy and metadata; it does not yet emit valid Unity .unity YAML scenes or prove runtime scene-loading order."]}
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps({"report":str(OUT),"object_count":len(objects),"serialized_file_count":len(files),
  "scene_summaries":report["scene_summaries"],"startup_metadata_present":{k:v["present"] for k,v in startup["entries"].items()},
- "read_errors":dict(read_errors)},ensure_ascii=False,indent=2))
+ "read_errors":dict(read_errors),"pptr_resolution_diagnostics":dict(pptr_diagnostics)},ensure_ascii=False,indent=2))
