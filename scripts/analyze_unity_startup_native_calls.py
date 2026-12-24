@@ -29,6 +29,19 @@ FOCUS={
 }
 MAX_INS=2500
 MAX_SPAN=0x10000
+# Expand from a hand-picked entry list to the complete bounded method surface
+# of startup/lifetime/manager classes, so constructor callers and cleanup paths
+# are not missed merely because their method names were unknown in advance.
+FOCUS_OWNERS={
+ ("NewPVZ","LegacySceneLifetime"),
+ ("NewPVZ","GameAPP"),
+ ("NewPVZ","UIManager"),
+ ("NewPVZ","AudioManager"),
+ ("","CursorManager"),
+ ("NewPVZ.GameLevel","LevelManager"),
+ ("GameLevel","LevelManager"),
+}
+MAX_SELECTED_METHODS=140
 
 def parse_methods(text):
     methods=[]; owner=""; namespace=""; pending=None
@@ -53,7 +66,11 @@ def parse_methods(text):
 if not DUMP.is_file() or not BINARY.is_file():
     raise SystemExit("Missing IL2CPP dump or Android ARM64 libil2cpp.so")
 all_methods=parse_methods(DUMP.read_text(encoding="utf-8",errors="replace"))
-selected=[m for m in all_methods if (m["namespace"],m["owner"],m["name"]) in FOCUS]
+selected=[m for m in all_methods if
+          (m["namespace"],m["owner"],m["name"]) in FOCUS or
+          (m["namespace"],m["owner"]) in FOCUS_OWNERS]
+# Keep deterministic metadata order and a hard upper bound on work per run.
+selected=selected[:MAX_SELECTED_METHODS]
 if not selected: raise SystemExit("No selected startup methods with RVA annotations")
 with BINARY.open("rb") as stream:
     elf=ELFFile(stream)
@@ -115,6 +132,7 @@ report={
  "title":"Unity startup and scene-transition native call trace",
  "architecture":"Android ARM64 IL2CPP",
  "selected_method_count":len(selected),
+ "selected_owner_method_counts":{owner:sum(1 for m in selected if (m["namespace"],m["owner"])==owner) for owner in sorted({(m["namespace"],m["owner"]) for m in selected})},
  "methods":reports,
  "summary":{
   "methods_scanned":sum(x["status"]=="bounded_cfg_scanned" for x in reports),
