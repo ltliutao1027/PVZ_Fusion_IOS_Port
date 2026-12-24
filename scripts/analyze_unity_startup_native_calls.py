@@ -132,7 +132,7 @@ report={
  "title":"Unity startup and scene-transition native call trace",
  "architecture":"Android ARM64 IL2CPP",
  "selected_method_count":len(selected),
- "selected_owner_method_counts":{owner:sum(1 for m in selected if (m["namespace"],m["owner"])==owner) for owner in sorted({(m["namespace"],m["owner"]) for m in selected})},
+ "selected_owner_method_counts":{namespace+"::"+owner:sum(1 for m in selected if (m["namespace"],m["owner"])==(namespace,owner)) for namespace,owner in sorted({(m["namespace"],m["owner"]) for m in selected})},
  "methods":reports,
  "summary":{
   "methods_scanned":sum(x["status"]=="bounded_cfg_scanned" for x in reports),
