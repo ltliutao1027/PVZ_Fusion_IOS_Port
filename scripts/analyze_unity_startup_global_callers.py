@@ -16,16 +16,16 @@ LIFECYCLE_NAMES={"RegisterSceneLoaded","OnSceneLoaded","BindLegacyApp","OnDestro
 def parse_methods(text):
     methods=[]; owner=""; namespace=""; pending=None
     for line_no,line in enumerate(text.splitlines(),1):
-        m=re.match(r"// Namespace:\\s*(.*)",line)
+        m=re.match(r"// Namespace:\s*(.*)",line)
         if m: namespace=m.group(1).strip()
-        m=re.search(r"\\b(?:class|struct)\\s+([\\w.<>]+)",line)
+        m=re.search(r"\b(?:class|struct)\s+([\w.<>]+)",line)
         if m: owner=m.group(1)
-        m=re.search(r"//\\s*RVA:\\s*0x([0-9a-fA-F]+)",line)
+        m=re.search(r"//\s*RVA:\s*0x([0-9a-fA-F]+)",line)
         if m: pending=int(m.group(1),16); continue
         if pending is None: continue
         decl=line.strip()
         if "(" in decl and ")" in decl and not decl.startswith("//"):
-            mm=re.search(r"([~\\w.<>]+)\\s*\\(",decl)
+            mm=re.search(r"([~\w.<>]+)\s*\(",decl)
             if mm: methods.append({"namespace":namespace,"owner":owner,"name":mm.group(1),"rva":pending,"declaration":decl,"dump_line":line_no})
             pending=None
         elif decl and not decl.startswith("//"): pending=None
@@ -80,5 +80,5 @@ report={"title":"Whole-binary startup event and manager caller cross-reference",
  "manager_to_manager_edges":[{"edge":k,"call_count":v} for k,v in sorted(owner_edges.items())],
  "all_hits":hits,
  "limitations":["Only direct ARM64 BL instructions with exact metadata method-start targets are resolved.","Caller attribution uses nearest preceding metadata RVA within 0x20000 bytes; it is a candidate, not proof of method ownership.","Indirect calls, runtime thunks, generic sharing, delegates and vtables are not resolved.","A static callsite does not prove execution in every play session.","All addresses/instructions are Android ARM64 and cannot be reused as iOS code."]}
-OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps({"scan":report["scan"],"target_call_counts":report["target_call_counts"],"manager_to_manager_edges":len(report["manager_to_manager_edges"])},ensure_ascii=False,indent=2))
