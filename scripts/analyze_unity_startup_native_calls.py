@@ -26,16 +26,16 @@ MAX_SPAN=0x10000
 def parse_methods(text):
     methods=[]; owner=""; namespace=""; pending=None
     for line_no,line in enumerate(text.splitlines(),1):
-        m=re.match(r"// Namespace:\\s*(.*)",line)
+        m=re.match(r"// Namespace:\s*(.*)",line)
         if m: namespace=m.group(1).strip()
-        m=re.search(r"\\b(?:class|struct)\\s+([\\w.<>]+)",line)
+        m=re.search(r"\b(?:class|struct)\s+([\w.<>]+)",line)
         if m: owner=m.group(1)
-        m=re.search(r"//\\s*RVA:\\s*0x([0-9a-fA-F]+)",line)
+        m=re.search(r"//\s*RVA:\s*0x([0-9a-fA-F]+)",line)
         if m: pending=int(m.group(1),16); continue
         if pending is None: continue
         decl=line.strip()
         if "(" in decl and ")" in decl and not decl.startswith("//"):
-            mm=re.search(r"([~\\w.<>]+)\\s*\\(",decl)
+            mm=re.search(r"([~\w.<>]+)\s*\(",decl)
             if mm:
                 methods.append({"namespace":namespace,"owner":owner,"name":mm.group(1),
                                 "rva":pending,"declaration":decl,"dump_line":line_no})
@@ -131,5 +131,5 @@ report={
   "RVA and machine code are from Android ARM64 and cannot be reused as iOS executable code."
  ]
 }
-OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps(report["summary"],ensure_ascii=False,indent=2))
