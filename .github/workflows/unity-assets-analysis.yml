@@ -600,6 +600,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_scene_reconstruction.py
           python3 scripts/analyze_unity_scene_reconstruction.py
 
+      - name: Bridge scene MonoBehaviours to IL2CPP types and method RVAs
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_scene_il2cpp_bridge.py
+          python3 scripts/analyze_unity_scene_il2cpp_bridge.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -696,6 +702,7 @@ jobs:
             ios-port-feasibility-audit-report.json
             unity-project-reconstruction-audit-report.json
             unity-scene-reconstruction-report.json
+            unity-scene-il2cpp-bridge-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
