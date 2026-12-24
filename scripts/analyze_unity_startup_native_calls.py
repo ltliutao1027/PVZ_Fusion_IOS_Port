@@ -18,9 +18,14 @@ FOCUS={
  ("NewPVZ","LegacySceneLifetime","BindLegacyApp"),
  ("NewPVZ","LegacySceneLifetime","OnDestroy"),
  ("NewPVZ","LegacySceneLifetime","SaveOnce"),
+ ("NewPVZ","LegacySceneLifetime","OnApplicationQuit"),
+ ("NewPVZ","LegacySceneLifetime",".ctor"),
  ("NewPVZ","GameAPP","Awake"),("NewPVZ","GameAPP","InitManagers"),("NewPVZ","GameAPP","Start"),
- ("NewPVZ","UIManager",".ctor"),("NewPVZ","CursorManager",".ctor"),
- ("NewPVZ","LevelManager",".ctor"),("NewPVZ","AudioManager",".ctor"),
+ ("NewPVZ","UIManager",".ctor"),("NewPVZ","AudioManager",".ctor"),
+ ("","CursorManager",".ctor"),
+ ("NewPVZ.GameLevel","LevelManager",".ctor"),
+ ("GameLevel","LevelManager",".cctor"),("GameLevel","LevelManager","Initialize"),
+ ("GameLevel","LevelManager","Active"),("GameLevel","LevelManager","Clear"),
 }
 MAX_INS=2500
 MAX_SPAN=0x10000
