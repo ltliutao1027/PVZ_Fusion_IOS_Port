@@ -115,9 +115,22 @@ for candidate in objects:
         continue
     data=read(candidate,mono_fallback=True)
     if data is None:
+        raw_diag={}
+        try:
+            raw=candidate.get_raw_data()
+            raw_diag["raw_size_bytes"]=len(raw)
+            raw_diag["raw_prefix_hex"]=raw[:256].hex()
+        except Exception as raw_exc:
+            raw_diag["raw_data_error"]=type(raw_exc).__name__+": "+safe(raw_exc)[:200]
+        reader=get(candidate,"reader")
+        for attr in ("Position","Size","byte_start","byte_size","version"):
+            value=get(reader,attr)
+            if value is not None:
+                raw_diag["reader_"+attr]=safe(value)[:200]
         build_settings_objects.append({"serialized_file":file_name(candidate),
             "path_id":int(get(candidate,"path_id",0)),"type":candidate_type,
-            "read_status":"unreadable","note":"UnityPy normal and check_read=False reads both failed; inspect read_errors."})
+            "read_status":"unreadable","raw_diagnostics":raw_diag,
+            "note":"UnityPy normal and check_read=False reads both failed; raw bytes and reader bounds are retained for targeted parser recovery."})
         continue
     fields=bounded_value(data)
     row={"serialized_file":file_name(candidate),"path_id":int(get(candidate,"path_id",0)),
