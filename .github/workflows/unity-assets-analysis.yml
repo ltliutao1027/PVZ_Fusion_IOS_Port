@@ -582,6 +582,12 @@ jobs:
           python3 -m py_compile scripts/analyze_il2cpp_combat_core_method_inventory.py
           python3 scripts/analyze_il2cpp_combat_core_method_inventory.py
 
+      - name: Audit iOS port feasibility and missing build prerequisites
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_ios_port_feasibility.py
+          python3 scripts/audit_ios_port_feasibility.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -675,6 +681,7 @@ jobs:
             unity-plant-animation-state-sprite-report.json
             unity-plant-animation-runtime-logic-report.json
             unity-runtime-summary.txt
+            ios-port-feasibility-audit-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
