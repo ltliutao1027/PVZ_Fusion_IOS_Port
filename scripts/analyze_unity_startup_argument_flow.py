@@ -39,13 +39,16 @@ with BINARY.open("rb") as f:
         for i in insns:
             try: regs_write=[i.reg_name(r) for r in i.regs_access()[1]]
             except Exception: regs_write=[]
-            if any(r in ("w0","x0") for r in regs_write):
+            arg_regs=[r for r in regs_write if r in
+                      ("w0","x0","w1","x1","w2","x2","w3","x3",
+                       "w4","x4","w5","x5","w6","x6","w7","x7")]
+            if arg_regs:
                 writes.append({"address":hex(i.address),"instruction":i.mnemonic+" "+i.op_str,
-                               "writes_arg0":True})
+                               "writes_argument_registers":arg_regs})
         rows.append({"status":"context_disassembled","caller":item["caller"]["owner"]+"."+item["caller"]["name"],
                      "callsite":item["call"]["callsite"],"call_instruction":item["call"]["instruction"],
                      "resolved_targets":item["target_names"],"preceding_instructions":context,
-                     "arg0_register_writes_in_window":writes,
+                     "argument_register_writes_in_window":writes,
                      "interpretation_limit":"A bounded instruction window is not a complete data-flow proof; values may originate earlier or through memory."})
 out={"title":"Startup call argument-register context","architecture":"Android ARM64 IL2CPP",
      "inspected_call_count":len(rows),"calls":rows,
@@ -54,4 +57,4 @@ out={"title":"Startup call argument-register context","architecture":"Android AR
                     "Android ARM64 evidence does not provide iOS machine code."]}
 OUT.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps({"report":str(OUT),"inspected_call_count":len(rows),
-                  "arg0_write_windows":sum(bool(x.get("arg0_register_writes_in_window")) for x in rows)},ensure_ascii=False,indent=2))
+                  "argument_register_write_windows":sum(bool(x.get("argument_register_writes_in_window")) for x in rows)},ensure_ascii=False,indent=2))
