@@ -606,6 +606,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_scene_il2cpp_bridge.py
           python3 scripts/analyze_unity_scene_il2cpp_bridge.py
 
+      - name: Map Unity startup and scene lifecycle evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_lifecycle.py
+          python3 scripts/analyze_unity_startup_lifecycle.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -703,6 +709,7 @@ jobs:
             unity-project-reconstruction-audit-report.json
             unity-scene-reconstruction-report.json
             unity-scene-il2cpp-bridge-report.json
+            unity-startup-lifecycle-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
             il2cpp-gameplay-system-map-report.json
