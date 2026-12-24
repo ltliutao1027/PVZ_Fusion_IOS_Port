@@ -109,7 +109,7 @@ def main():
         "resolved_script_method_count": sum(bool(x.get("classification")) for x in results),
         "empty_ret_stub_count": sum(x.get("classification") == "empty_ret_stub" for x in results),
         "nonempty_native_body_count": sum(x.get("classification") == "nonempty_native_body" for x in results),
-        "unresolved_count": sum(x.get("classification") == "body_boundary_unresolved" or x.get("status") for x in results),
+        "unresolved_count": sum(bool(x.get("classification") == "body_boundary_unresolved" or x.get("status")) for x in results),
         "method_classification_counts": {
             method: dict(Counter(x.get("classification", x.get("status", "unknown"))
                                  for x in results if x["method"] == method))
