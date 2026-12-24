@@ -49,11 +49,21 @@ with BINARY.open("rb") as f:
     if not target_by_va: raise SystemExit("No event or manager target methods found in metadata")
     sorted_methods=sorted(methods,key=lambda m:m["va"]); starts=[m["va"] for m in sorted_methods]
     md=Cs(CS_ARCH_ARM64,CS_MODE_ARM); md.detail=True
-    hits=[]; scanned_instructions=0; scanned_bytes=0
-    for seg in executable:
+    hits=[]; scanned_instructions=0; scanned_bytes=0; capped=False
+    MAX_INSTRUCTIONS=12000000
+    MAX_HITS=10000
+    PROGRESS_EVERY=1000000
+    print(f"Targets: {len(target_by_va)}; executable segments: {len(executable)}; budget: {MAX_INSTRUCTIONS:,} instructions",flush=True)
+    for seg_index,seg in enumerate(executable,1):
         data=seg.data(); seg_va=int(seg["p_vaddr"]); scanned_bytes+=len(data)
+        print(f"Scanning executable segment {seg_index}/{len(executable)} ({len(data):,} bytes)",flush=True)
         for ins in md.disasm(data,seg_va):
             scanned_instructions+=1
+            if scanned_instructions % PROGRESS_EVERY == 0:
+                print(f"Progress: {scanned_instructions:,} instructions; {len(hits):,} hits",flush=True)
+            if scanned_instructions >= MAX_INSTRUCTIONS or len(hits) >= MAX_HITS:
+                capped=True
+                break
             if ins.mnemonic.lower()!="bl" or not ins.operands or ins.operands[0].type!=ARM64_OP_IMM: continue
             target_va=int(ins.operands[0].imm)
             if target_va not in target_by_va: continue
@@ -65,6 +75,9 @@ with BINARY.open("rb") as f:
                 caller_obj["rva"]=hex(caller_obj["rva"])
             for target in target_by_va[target_va]:
                 hits.append({"callsite":hex(ins.address),"target":{"namespace":target["namespace"],"owner":target["owner"],"name":target["name"],"rva":hex(target["rva"])},"caller":caller_obj,"instruction":ins.mnemonic+" "+ins.op_str})
+        if capped:
+            print("Scan budget reached; preserving partial results.",flush=True)
+            break
 unique={(h["callsite"],h["target"]["namespace"],h["target"]["owner"],h["target"]["name"]):h for h in hits}
 hits=list(unique.values()); by_target=defaultdict(list)
 for h in hits: by_target[h["target"]["owner"]+"."+h["target"]["name"]].append(h)
@@ -74,12 +87,12 @@ for h in hits:
     if c and c["owner"] in MANAGER_OWNERS and h["target"]["owner"] in MANAGER_OWNERS:
         owner_edges[c["owner"]+"."+c["name"]+" -> "+h["target"]["owner"]+"."+h["target"]["name"]]+=1
 report={"title":"Whole-binary startup event and manager caller cross-reference","architecture":"Android ARM64 IL2CPP",
- "scan":{"executable_bytes":scanned_bytes,"decoded_instructions":scanned_instructions,"metadata_methods":len(methods),"target_method_addresses":len(target_by_va)},
+ "scan":{"executable_bytes":scanned_bytes,"decoded_instructions":scanned_instructions,"metadata_methods":len(methods),"target_method_addresses":len(target_by_va),"budget_reached":capped,"complete":not capped},
  "target_call_counts":dict(sorted((k,len(v)) for k,v in by_target.items())),
  "event_registration_evidence":{n:by_target.get(n,[]) for n in sorted(EVENT_NAMES)},
  "manager_lifecycle_callers":{n:by_target[n] for n in sorted(by_target) if n.split(".")[-1] in LIFECYCLE_NAMES and n.split(".")[0] in MANAGER_OWNERS},
  "manager_to_manager_edges":[{"edge":k,"call_count":v} for k,v in sorted(owner_edges.items())],
  "all_hits":hits,
- "limitations":["Only direct ARM64 BL instructions with exact metadata method-start targets are resolved.","Caller attribution uses nearest preceding metadata RVA within 0x20000 bytes; it is a candidate, not proof of method ownership.","Indirect calls, runtime thunks, generic sharing, delegates and vtables are not resolved.","A static callsite does not prove execution in every play session.","All addresses/instructions are Android ARM64 and cannot be reused as iOS code."]}
+ "limitations":["Only direct ARM64 BL instructions with exact metadata method-start targets are resolved.","Caller attribution uses nearest preceding metadata RVA within 0x20000 bytes; it is a candidate, not proof of method ownership.","Indirect calls, runtime thunks, generic sharing, delegates and vtables are not resolved.","A static callsite does not prove execution in every play session.","All addresses/instructions are Android ARM64 and cannot be reused as iOS code.","A bounded scan may be incomplete when budget_reached is true."]}
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-print(json.dumps({"scan":report["scan"],"target_call_counts":report["target_call_counts"],"manager_to_manager_edges":len(report["manager_to_manager_edges"])},ensure_ascii=False,indent=2))
+print(json.dumps({"scan":report["scan"],"target_call_counts":report["target_call_counts"],"manager_to_manager_edges":len(report["manager_to_manager_edges"])},ensure_ascii=False,indent=2),flush=True)
