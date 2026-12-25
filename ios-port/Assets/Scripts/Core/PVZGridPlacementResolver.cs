@@ -100,6 +100,8 @@ namespace PVZFusion.IOSPort.Core
         public PVZGridPlacementOccupant RepairTarget { get; internal set; }
         public PVZGridPlacementOccupant ReplacedOccupant { get; internal set; }
         public string EvidenceNote { get; internal set; }
+        internal int AnalyzedRow { get; set; }
+        internal int AnalyzedColumn { get; set; }
         internal long SnapshotRevision { get; set; }
         internal bool IsCommitted { get; set; }
     }
@@ -263,6 +265,8 @@ namespace PVZFusion.IOSPort.Core
             {
                 IncomingPlantType = incomingPlantType,
                 ResolvedPlantType = incomingPlantType,
+                AnalyzedRow = row,
+                AnalyzedColumn = column,
                 RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(incomingPlantType)
             };
 
@@ -383,6 +387,24 @@ namespace PVZFusion.IOSPort.Core
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
                 result.EvidenceNote = "CoffeeBean passed its recovered Fly-layer, mushroom-type, and raw native-state gates. Raw state byte meanings remain unnamed pending metadata mapping.";
+                return result;
+            }
+
+            // FlowerPot (33) has a dedicated empty-cell route before the
+            // common terrain/GridType gate in the recovered native branch.
+            if (type == 33)
+            {
+                if (result.NormalPlant != null ||
+                    result.SupportPlant != null ||
+                    result.PumpkinPlant != null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "FlowerPot (33) requires NormalPlant, SupportPlant, and Pumpkin-layer query results all to be null.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "FlowerPot (33) passed its recovered three-query empty-cell branch.";
                 return result;
             }
 
@@ -527,25 +549,6 @@ namespace PVZFusion.IOSPort.Core
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
                 result.EvidenceNote = "Pumpkin passed its support/GridType route and Pumpkin-layer CanPlaceOrRepair gate.";
-                return result;
-            }
-
-            // FlowerPot (33) has a dedicated empty-cell route:
-            // NormalPlant, SupportPlant, and Pumpkin-layer queries must all
-            // be Unity-null. This is a null check, not an occupancy repair.
-            if (type == 33)
-            {
-                if (result.NormalPlant != null ||
-                    result.SupportPlant != null ||
-                    result.PumpkinPlant != null)
-                {
-                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "FlowerPot (33) requires NormalPlant, SupportPlant, and Pumpkin-layer query results all to be null.";
-                    return result;
-                }
-
-                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "FlowerPot (33) passed its recovered three-query empty-cell branch.";
                 return result;
             }
 
