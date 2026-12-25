@@ -234,6 +234,80 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void HealthComponent_DamageHealingAndDeathUpdateEntityAndBoard()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject gameObject = new GameObject("PlantHealthComponent");
+            try
+            {
+                gameObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                PVZRuntimePlantLifecycleBridge bridge =
+                    gameObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+
+                Assert.IsTrue(bridge.Initialize(adapter, 0));
+                Assert.IsTrue(bridge.BindEntityLifecycle(host));
+                Assert.AreEqual(1, host.ComponentCount);
+                Assert.AreSame(health, host.GetEntityComponent<PVZHealthComponentRuntime>());
+                Assert.IsTrue(bridge.Record.Placement.HasHealthComponent);
+                Assert.AreEqual(100f, bridge.Record.Placement.CurrentHealth);
+
+                Assert.IsTrue(health.ApplyDamage(40f));
+                Assert.AreEqual(60f, host.CurrentHealth);
+                Assert.AreEqual(60f, bridge.Record.Placement.CurrentHealth);
+                Assert.IsTrue(health.Heal(20f));
+                Assert.AreEqual(80f, health.CurrentHealth);
+                Assert.IsTrue(health.Heal(100f));
+                Assert.AreEqual(100f, health.CurrentHealth);
+
+                bool diedAfterBoardRemoval = false;
+                host.Died += delegate(PVZPlantEntityRuntimeHost entity)
+                {
+                    diedAfterBoardRemoval = entity.IsRemoved &&
+                                            adapter.RegisteredPlantCount == 0;
+                };
+                Assert.IsTrue(health.ApplyDamage(100f));
+                Assert.IsTrue(host.IsDead);
+                Assert.IsTrue(diedAfterBoardRemoval);
+                Assert.AreEqual(0, host.ComponentCount);
+                Assert.IsFalse(health.ApplyDamage(1f));
+                Assert.IsFalse(health.Heal(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
+        public void EntityComponent_DetachRemovesOwnershipAndCanReattach()
+        {
+            GameObject gameObject = new GameObject("EntityComponentOwnership");
+            try
+            {
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+                Assert.AreEqual(1, host.ComponentCount);
+                Assert.IsTrue(host.DetachComponent(health));
+                Assert.AreEqual(0, host.ComponentCount);
+                Assert.IsTrue(host.AttachComponent(health));
+                Assert.AreEqual(1, host.ComponentCount);
+                Assert.AreSame(host, health.Entity);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
