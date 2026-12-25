@@ -46,7 +46,7 @@ for required_api in ("IsInBounds", "TryAddPlantType", "TryRemovePlantType", "Try
         raise SystemExit("Grid model is missing required API: " + required_api)
 
 placement = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(encoding="utf-8")
-for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "PVZPlaceLayer"):
+for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "IsMushroom", "wallnutFirstAidEnabled", "PVZPlaceLayer"):
     if required_api not in placement:
         raise SystemExit("Plant placement catalog is missing required API: " + required_api)
 
@@ -74,7 +74,7 @@ print(json.dumps({
     "plant_type_catalog_entries": 29,
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "fusion_service": "preview and commit use recovered recipe database",
-    "plant_placement_catalog": "recovered column span, layer mapping, and repair predicate only",
+    "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
