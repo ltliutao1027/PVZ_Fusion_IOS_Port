@@ -76,6 +76,74 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TransferCommittedRecordTo_OldObjectDestroyDoesNotUnregisterReplacement()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject oldObject = new GameObject("OldFusionPlant");
+            GameObject replacementObject = new GameObject("ReplacementFusionPlant");
+            try
+            {
+                oldObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                replacementObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                PVZRuntimePlantLifecycleBridge oldBridge =
+                    oldObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                PVZRuntimePlantLifecycleBridge replacementBridge =
+                    replacementObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+
+                Assert.IsTrue(oldBridge.Initialize(adapter, 0));
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    replacementObject.transform.position, 1000, 0,
+                    false, false, false, false, null, false, out analysis));
+                PVZRuntimePlantRecord committed;
+                Assert.IsTrue(adapter.TryCommitPlacement(
+                    replacementObject.transform.position, analysis, out committed));
+
+                Assert.IsTrue(oldBridge.TransferCommittedRecordTo(replacementBridge));
+                Assert.IsFalse(oldBridge.IsRegistered);
+                Assert.AreSame(committed, replacementBridge.Record);
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+
+                Object.DestroyImmediate(oldObject);
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+                Assert.IsTrue(adapter.TryGetRecord(committed.Handle, out committed));
+            }
+            finally
+            {
+                Object.DestroyImmediate(oldObject);
+                Object.DestroyImmediate(replacementObject);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
+        public void BindCommittedRecord_RejectsPrefabAtDifferentCell()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord record;
+            Assert.IsTrue(adapter.TryCreateAndRegister(
+                0, new Vector3(2.2f, -1.2f, 0f), out record));
+
+            GameObject gameObject = new GameObject("WrongCellReplacement");
+            try
+            {
+                gameObject.transform.position = new Vector3(3.2f, -1.2f, 0f);
+                PVZRuntimePlantLifecycleBridge bridge =
+                    gameObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                Assert.IsFalse(bridge.BindCommittedRecord(adapter, record));
+                Assert.IsFalse(bridge.IsRegistered);
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
