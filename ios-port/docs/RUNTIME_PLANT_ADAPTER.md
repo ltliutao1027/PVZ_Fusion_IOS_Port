@@ -27,6 +27,7 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 
 - `Initialize(adapter, plantType)` registers the object at its current `Transform.position`.
 - `OnPlantMoved(Vector3)` is an event-compatible adapter for the recovered `PlantEntity.Moved` signature (`Action<Vector3>`); it reads the current transform rather than treating the event offset as an absolute position.
+- `OnPlantRemoved(object)` accepts the recovered `PlantEntity.Removed` (`Action<PlantEntity>`) argument through the delegate's reference-type variance; the removed entity argument is not needed because the bridge owns its record.
 - `RefreshPlacementState(...)` copies the live flags and HealthComponent values supplied by the reconstructed component owner.
 - `NotifyRemoved()` and `OnDestroy()` unregister idempotently.
 - `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab.
