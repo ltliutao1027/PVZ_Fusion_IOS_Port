@@ -234,7 +234,7 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void CobCannonPair_RequiresAdjacentGridToExist()
+        public void CobCannonPair_ValidatesLastLegalAdjacentGrid()
         {
             PVZBoardPlantRegistry board;
             PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
@@ -242,7 +242,7 @@ namespace PVZFusion.IOSPort.Tests
             Assert.IsTrue(adapter.TryAnalyzePlacement(
                 new Vector3(7.2f, -1.2f, 0f), 47, 0,
                 false, false, false, false, null, false, out analysis));
-            Assert.IsFalse(adapter.TryValidateCobCannonPair(
+            Assert.IsTrue(adapter.TryValidateCobCannonPair(
                 analysis, 0, false, false, false, false, null, false));
         }
 
