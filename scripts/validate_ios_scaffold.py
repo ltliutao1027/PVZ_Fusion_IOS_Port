@@ -313,10 +313,26 @@ armor_runtime = (ROOT / "Assets/Scripts/Core/PVZArmorComponentRuntime.cs").read_
 for required_api in ("PVZArmorComponentRuntime", "AbsorbDamage", "Changed", "Broken", "OnBroken"):
     if required_api not in armor_runtime:
         raise SystemExit("Armor component runtime is missing recovered API: " + required_api)
+first_armor = (ROOT / "Assets/Scripts/Core/PVZFirstArmorComponentRuntime.cs").read_text(encoding="utf-8")
+second_armor = (ROOT / "Assets/Scripts/Core/PVZSecondArmorComponentRuntime.cs").read_text(encoding="utf-8")
 for armor_file in ("PVZFirstArmorComponentRuntime.cs", "PVZSecondArmorComponentRuntime.cs"):
     source = (ROOT / "Assets/Scripts/Core" / armor_file).read_text(encoding="utf-8")
     if "PVZArmorComponentRuntime" not in source:
         raise SystemExit("Concrete armor runtime does not inherit shared armor behavior: " + armor_file)
+for required_visual_contract in (
+    "coveredRendererPath", "RefreshVisualBinding", "_coveredRenderer.enabled = true"
+):
+    if required_visual_contract not in first_armor:
+        raise SystemExit("First armor renderer break behavior is missing: " + required_visual_contract)
+for required_visual_contract in (
+    "holdingArmPaths", "normalArmPaths",
+    "SetRenderersEnabled(holdingArmPaths, false)",
+    "SetRenderersEnabled(normalArmPaths, true)"
+):
+    if required_visual_contract not in second_armor:
+        raise SystemExit("Second armor renderer swap is missing: " + required_visual_contract)
+if "ArmorComponents_OnBrokenVisuals" not in health_tests:
+    raise SystemExit("Missing concrete armor break visual regression test")
 
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
