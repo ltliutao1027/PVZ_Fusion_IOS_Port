@@ -11,6 +11,8 @@ lines = dump.read_text(encoding="utf-8", errors="replace").splitlines()
 decl_re = re.compile(r'^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|\s)+)?(class|struct|enum|interface)\s+([^\s:{<]+)')
 targets = {
     "Plant", "Zombie", "Bullet", "Level", "WaveManager", "ZombieSpawnData",
+    "ParticleManager", "ParticlePoolManager", "Particle", "ParticleType", "BoardRow",
+    "DamageSpriteComponent", "DamageSpriteStage",
     "OrderedSpawn", "GridSystem", "BoardGrid", "PlantFusionRecipes",
     "DrawCardManager", "Card", "Mower", "LawnMower", "BoardSpawner",
     "GameManager", "SpatialGrid2D", "PlantType", "ZombieType", "BulletType",
