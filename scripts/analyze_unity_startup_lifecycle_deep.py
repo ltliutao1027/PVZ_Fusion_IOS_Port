@@ -9,7 +9,7 @@ TRACE=Path("unity-startup-native-call-report.json")
 BINARY=Path("work/il2cpp-input/libil2cpp.so")
 DUMP=Path("work/il2cpp-dump/dump.cs")
 OUT=Path("unity-startup-lifecycle-deep-report.json")
-FOCUS={"RegisterSceneLoaded","OnSceneLoaded","BindLegacyApp"}
+FOCUS={"RegisterSceneLoaded","OnSceneLoaded","BindLegacyApp","OnApplicationQuit","OnDestroy","SaveOnce"}
 HELPER=0x3015244
 MAX_INS=320
 
@@ -27,6 +27,25 @@ scene_constants={}
 for name in ("legacyScenePath","newScenePath"):
     m=re.search(rf"private const string {name}\s*=\s*\"([^\"]+)\"",legacy_block)
     if m: scene_constants[name]=m.group(1)
+
+# Extract relevant field declarations from dump.cs for legacy/new app and save ownership.
+def class_block(name):
+    m=re.search(rf"class {re.escape(name)}\\s*:[^\\n]*?\\n\\{{(.*?)(?=\\n\\}})",dump,re.S)
+    return m.group(1) if m else ""
+
+def field_declarations(block):
+    fields=[]
+    in_fields=False
+    for line in block.splitlines():
+        if line.strip()=="// Fields": in_fields=True; continue
+        if line.strip()=="// Properties" or line.strip()=="// Methods": in_fields=False
+        if in_fields and line.strip() and not line.strip().startswith("//"): fields.append(line.strip())
+    return fields
+legacy_fields=field_declarations(legacy_block)
+gameapp_block=class_block("GameAPP")
+gameapp_fields=field_declarations(gameapp_block)
+saveinfo_block=class_block("SaveInfo")
+saveinfo_fields=field_declarations(saveinfo_block)
 
 with BINARY.open("rb") as f:
     elf=ELFFile(f)
@@ -125,6 +144,18 @@ report={
  },
  "scene_gate":gate,
  "bind_legacy_app_resolved_calls":bind_ops,
+ "type_field_correlations":{
+   "LegacySceneLifetime":legacy_fields,
+   "legacy_GameAPP_static_fields":[x for x in gameapp_fields if "Instance" in x or "canvas" in x or "board" in x],
+   "SaveInfo_fields":[x for x in saveinfo_fields if "Instance" in x or "LAST_SAVE_KEY" in x or "playerSavingAllowed" in x]
+ },
+ "save_lifecycle":{
+   "field":"LegacySceneLifetime.savePlayerData : Action (instance offset 0x20)",
+   "quit_callback":"OnApplicationQuit calls SaveOnce (tail branch at 0x3efbd68)",
+   "destroy_callback":"OnDestroy calls SaveOnce (tail branch at 0x3efbda0)",
+   "save_once_method_included":"SaveOnce" in {x["method"].get("name") for x in methods},
+   "interpretation":"The same save delegate is protected by both application-quit and component-destroy paths; exact delegate target method string still requires metadata/string-object resolution."
+ },
  "methods":methods,
  "delegate_constructor_cfg":helper_cfg,
  "analysis_notes":[
