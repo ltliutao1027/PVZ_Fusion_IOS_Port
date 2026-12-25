@@ -211,3 +211,8 @@ The saved Run #5 native disassembly for legacy `DamageSpriteComponent.ApplyHealt
 This refines the earlier phrase “downward threshold transition”: it is specifically a comparison of the newly selected threshold against the component's previously stored threshold, not merely a comparison of the health ratio against a threshold during the current call. The port's current adapter reproduces threshold selection/tolerance but still does not retain this transition for an actual particle spawn; that remains an intentional integration gap until the legacy prefab and Board adapter contracts are implemented.
 
 Evidence scope: these are decoded Android ARM64 instructions from Run #5, not managed source and not an iOS runtime test. The native code's initial value for the threshold field must be verified through the component initialization path before relying on first-refresh transition behavior in the port.
+
+
+### Constructor initialization resolves the first-refresh case
+
+The same Run #5 disassembly also resolves the initial-threshold question left open above. Legacy `DamageSpriteComponent..ctor()` (RVA `0x3F0CD38`) writes the IEEE-754 negative-infinity bit pattern `0xFF800000` to the current-threshold field at offset `0x40` (instruction `0x3F0CDD0–0x3F0CDD4`). Therefore the first finite selected stage threshold is higher than the previous value of negative infinity; the strict “new threshold lower than previous threshold” particle gate is false on the initial refresh. This prevents initial sprite synchronization from being mistaken for damage and explains why no particle should spawn merely because the component first binds to health.
