@@ -335,20 +335,31 @@ for component in scriptable_objects:
         if ref.get("field_path") == "$.m_GameObject" and ref.get("path_id") not in (None,"0"):
             pending.append(((component["assets_file"], ref["path_id"]), True, False))
 seen_selective=set()
+successfully_read_selective=set()
+counted_direct_components=set()
 selective_type_counts=Counter()
 selective_component_type_counts=Counter()
 selective_unresolved_count=0
 selective_component_unresolved_count=0
 while pending:
     key,expand,is_direct_component=pending.pop()
+    obj=object_lookup.get(key)
+    # A Transform can be reached first through ancestry and later as a direct
+    # GameObject component. Count its direct-component identity even though its
+    # serialized object has already been read; never deserialize it twice.
+    if is_direct_component and key not in counted_direct_components:
+        if obj is None:
+            counted_direct_components.add(key)
+            selective_component_unresolved_count+=1
+        elif key in successfully_read_selective:
+            direct_type=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
+            selective_component_type_counts[direct_type]+=1
+            counted_direct_components.add(key)
     if key in seen_selective:
         continue
     seen_selective.add(key)
-    obj=object_lookup.get(key)
     if obj is None:
         selective_unresolved_count+=1
-        if is_direct_component:
-            selective_component_unresolved_count+=1
         continue
     typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
     # Direct Transform components are counted as components and also expand ancestry.
@@ -365,10 +376,12 @@ while pending:
             if typ != "MonoBehaviour" or expand:
                 raise
             data=obj.read(check_read=False)
+        successfully_read_selective.add(key)
         if expand:
             selective_type_counts[typ]+=1
-        if is_direct_component:
+        if is_direct_component and key not in counted_direct_components:
             selective_component_type_counts[typ]+=1
+            counted_direct_components.add(key)
         data_fields=data if isinstance(data,dict) else attrs(data)
         row["data_class"]=type(data).__name__
         row["object_name"]=safe_name(data_fields.get("m_Name",""))
