@@ -57,7 +57,7 @@ for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFind
         raise SystemExit("Grid fusion target resolver is missing required API: " + required_api)
 
 placement_resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
-for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility", "RejectedMissingNormalPlant", "RejectedByRecoveredOccupancyGate", "AcceptedByRecoveredSpecialRule"):
+for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "IsLilyPadSupportUsable", "IsFlowerPotSupportUsable", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility", "RejectedMissingNormalPlant", "RejectedByRecoveredOccupancyGate", "AcceptedByRecoveredSpecialRule"):
     if required_api not in placement_resolver:
         raise SystemExit("Grid placement resolver is missing required API: " + required_api)
 
