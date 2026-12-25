@@ -66,7 +66,7 @@ catalog = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(e
 for evidence in ("NativeState80", "NativeState81", "NativeState82", "IsMushroom(result.NormalPlant.PlantType)", "result.FlyLayerPlant == null"):
     if evidence not in resolver:
         raise SystemExit("CoffeeBean placement resolver is missing: " + evidence)
-for evidence in ("8, 9, 10, 12, 13, 14, 15, 24, 31, 42"):
+for evidence in ("case 8:", "case 9:", "case 10:", "case 12:", "case 13:", "case 14:", "case 15:", "case 24:", "case 31:", "case 42:"):
     if evidence not in catalog:
         raise SystemExit("Mushroom ID evidence is missing from placement catalog: " + evidence)
 
