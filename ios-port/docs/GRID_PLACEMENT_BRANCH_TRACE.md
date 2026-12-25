@@ -132,7 +132,7 @@ Added `Assets/Scripts/Core/PVZGridPlacementResolver.cs` as a conservative analyz
 - CobCannon (47) reports `RequiresAdjacentCellValidation`; the caller must supply and validate the neighboring cell and support-layer equivalence before allowing placement.
 - GraveBuster (11) is rejected when `hasGrave` is false; when true it remains `RequiresSpecialPlantRule` because the remaining `CanPlaceOrRepair` behavior is not yet fully represented.
 - CoffeeBean (35) is routed to `RequiresSpecialPlantRule`, preserving its dedicated layer-4 occupant path.
-- Plant IDs 16, 19, 24, and 43 pass the common terrain-flag gate only when `GridType == 2`; otherwise they are rejected by the recovered gate.
+- Plant IDs 16, 19, 24, and 39 pass the common terrain-flag gate only when `GridType == 2`; otherwise they are rejected by the recovered gate.
 - Other types are rejected by the confirmed common gate if any of `hasGrave`, `hasCrater`, `hasIce`, or `hasVase` is set, or if `GridType` is outside 0..3 or equals 1.
 - Repair candidates use the separately decoded Board `hasWallnutFirstAid` gate and exact CanRepair predicate.
 
@@ -167,3 +167,8 @@ The port resolver now exposes this as `CanPlaceOrRepair`. The helper intentional
 ### CobCannon support equivalence
 
 The final comparison in `CanPlaceCobCannon` requires the two cells' `GetSupportPlant` results to have equivalent presence and PlantType: both absent, or both present with equal PlantType. The port resolver exposes `HasEquivalentSupportOccupant` for that exact comparison. The full method still requires a valid neighboring Grid and a successful neighboring `CanPlaceInCell(47, ...)` call before this comparison is reached.
+
+
+### Corrected GridType==2 bitmask decode
+
+A fresh numeric decode of the native 64-bit mask at `CanPlaceInCell` shows set bits `16, 19, 24, 39` (not 43). The earlier list mistakenly inferred 43 from its Water place-layer mapping. These are separate concepts: Cattail (43) maps to Water in `GetPlaceLayer`, but it is not selected by this GridType==2 bitmask. The resolver now uses the exact ID set 16, 19, 24, and 39.
