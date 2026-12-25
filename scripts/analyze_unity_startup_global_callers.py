@@ -63,7 +63,9 @@ def main():
             for offset,(word,) in enumerate(struct.iter_unpack("<I",data[:aligned_len])):
                 words_scanned+=1
                 # AArch64 BL immediate encoding: bits 31..26 are 100101.
-                if (word & 0xFC000000)==0x94000000:
+                opcode=word & 0xFC000000
+                # AArch64 B (tail branch) and BL (call) share imm26 target encoding.
+                if opcode in (0x14000000,0x94000000):
                     imm26=word & 0x03FFFFFF
                     dest=seg_va+offset*4+(signed26(imm26)<<2)
                     if dest in target_by_va:
@@ -74,8 +76,9 @@ def main():
                         if candidate and callsite-candidate["va"]<=0x20000:
                             caller={k:candidate[k] for k in ("namespace","owner","name","rva","declaration")}
                             caller["rva"]=hex(caller["rva"])
+                        call_kind="bl" if opcode==0x94000000 else "b_tail"
                         for target in target_by_va[dest]:
-                            hits.append({"callsite":hex(callsite),"target":{"namespace":target["namespace"],"owner":target["owner"],"name":target["name"],"rva":hex(target["rva"])},"caller":caller,"instruction":"bl "+hex(dest)})
+                            hits.append({"callsite":hex(callsite),"call_kind":call_kind,"target":{"namespace":target["namespace"],"owner":target["owner"],"name":target["name"],"rva":hex(target["rva"])},"caller":caller,"instruction":call_kind+" "+hex(dest)})
                             if len(hits)>=MAX_HITS:
                                 capped=True; break
                 if words_scanned%PROGRESS_EVERY==0:
@@ -96,6 +99,7 @@ def main():
     report={"title":"Fast whole-binary startup event and manager caller cross-reference","architecture":"Android ARM64 IL2CPP",
       "scan":{"executable_bytes":bytes_scanned,"aligned_words_scanned":words_scanned,"metadata_methods":len(methods),"target_method_addresses":len(target_by_va),"limit_reached":capped,"complete":not capped},
       "target_call_counts":dict(sorted((k,len(v)) for k,v in by_target.items())),
+      "call_kind_counts":dict(sorted(Counter(h.get("call_kind","bl") for h in hits).items())),
       "event_registration_evidence":{n:by_target.get(n,[]) for n in sorted(EVENT_NAMES)},
       "manager_lifecycle_callers":{n:by_target[n] for n in sorted(by_target) if n.split(".")[-1] in METHOD_NAMES and n.split(".")[0] in MANAGER_OWNERS},
       "manager_to_manager_edges":[{"edge":k,"call_count":v} for k,v in sorted(edges.items())],"all_hits":hits,
