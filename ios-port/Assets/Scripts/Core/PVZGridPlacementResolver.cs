@@ -104,7 +104,7 @@ namespace PVZFusion.IOSPort.Core
         internal int AnalyzedColumn { get; set; }
         internal long SnapshotRevision { get; set; }
         internal bool IsCommitted { get; set; }
-        internal bool CobCannonPairValidated { get; set; }
+        public bool CobCannonPairValidated { get; internal set; }
     }
 
     /// <summary>
