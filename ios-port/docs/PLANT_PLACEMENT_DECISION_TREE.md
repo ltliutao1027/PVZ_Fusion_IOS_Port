@@ -157,3 +157,18 @@ The common tail after the plant-specific gates is now represented in the resolve
 This common tail applies to the remaining common-branch plant IDs, including the Spikeweed/Spikerock route after their dedicated Grass/support checks. The special GridType-2 IDs (16, 19, 24, 39), GraveBuster, CoffeeBean, FlowerPot, PotatoMine, Pumpkin and CobCannon retain their separate earlier branches.
 
 The PotatoMine repair target is the Pumpkin-layer query, not NormalPlant. This is confirmed by the native helper call's `x2 = x24` argument at `0x3EFAAE0`.
+
+
+### Superseding correction: Unity Object helper polarity
+
+The helper targets were disassembled directly rather than inferred from their call sites:
+
+- `0x49840D4` calls the shared Unity object comparator and returns its **inequality** result.
+- `0x49833F0` calls the same comparator and inverts the result, yielding **equality**.
+
+Therefore the GraveBuster epilogue at `0x3EFA684` returns `GetNormalPlant() != null`, not `== null`. The actual rule is:
+- no grave → reject;
+- grave present and NormalPlant null → reject;
+- grave present and NormalPlant non-null → accept.
+
+This supersedes the previous null-polarity correction recorded earlier in this document. The resolver and validator have been restored to `RejectedMissingNormalPlant` for the null case.
