@@ -220,3 +220,10 @@ The analyzer exposes these query results on `PVZGridPlacementResult`. It no long
 A further native branch gate is now represented: Spikeweed (21) and Spikerock (46) require `GridType == 0` before their additional occupant predicate. Passing this gate is not treated as placement success.
 
 These additions improve the evidence available to the next branch-matrix pass; they do not complete the per-type placement decision.
+
+
+### Fusion lookup Unity-object null parity correction
+
+The first-match `FindFusionTarget` scan also performs a Unity object non-null check before calling `OccupiesCell`. The port-side fusion snapshot now carries `IsUnityObjectNull`, and `IsEligibleFusionOccupant` excludes it in addition to dead, off-ground, and grabbed entities. `Analyze` propagates that flag when converting placement snapshots into fusion candidates.
+
+The relevant native helper at `0x49833F0` is Unity `Object != null` (the inverse of `CompareBaseObjects`); `0x49840D4` is `Object == null`. This confirms that destroyed Unity objects must not enter the fusion candidate scan even if a managed wrapper reference remains.
