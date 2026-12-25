@@ -426,7 +426,7 @@ namespace PVZFusion.IOSPort.Core
                 }
 
                 PVZGridPlacementOccupant potatoRepairTarget;
-                bool potatoCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
+                bool potatoCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
                     movingOccupant == null, wallnutFirstAidEnabled, out potatoRepairTarget);
                 result.RepairTarget = potatoRepairTarget;
                 if (!potatoCellAccepted)
