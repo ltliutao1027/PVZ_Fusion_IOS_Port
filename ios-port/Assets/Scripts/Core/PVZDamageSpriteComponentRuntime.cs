@@ -8,6 +8,10 @@ namespace PVZFusion.IOSPort.Core
     {
         [Range(0f, 1f)] public float MaxHealthRatio;
         public Sprite Sprite;
+        // Kept as a Component reference because the native Particle type is
+        // not yet reconstructed; this is not a Unity ParticleSystem substitute.
+        public Component Particle;
+        public Vector2 ParticleOffset;
     }
 
     /// <summary>
