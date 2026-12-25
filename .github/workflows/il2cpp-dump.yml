@@ -91,6 +91,22 @@ jobs:
             "work/extracted/windows-global-metadata.dat" \
             "work/dump/windows-x64"
 
+      - name: Install ARM64 disassembly dependencies
+        if: always()
+        run: python3 -m pip install --disable-pip-version-check capstone pyelftools
+
+      - name: Extract focused Android ARM64 native disassembly
+        if: always()
+        run: |
+          if [ -s work/dump/android-arm64/dump.cs ] && [ -s work/extracted/android-arm64-libil2cpp.so ]; then
+            python3 scripts/extract_il2cpp_native_disassembly.py \
+              --binary work/extracted/android-arm64-libil2cpp.so \
+              --dump work/dump/android-arm64/dump.cs \
+              --output native-disassembly-report.txt
+          else
+            echo "Android ARM64 binary or dump.cs unavailable; native disassembly skipped." > native-disassembly-report.txt
+          fi
+
       - name: Generate compact structure report
         if: always()
         run: |
@@ -124,6 +140,7 @@ jobs:
             analysis-report.json
             analysis-summary.txt
             il2cpp-gameplay-system-map-report.json
+            native-disassembly-report.txt
             work/dump/**/dumper.log
             work/dump/**/exit-code.txt
           if-no-files-found: warn
