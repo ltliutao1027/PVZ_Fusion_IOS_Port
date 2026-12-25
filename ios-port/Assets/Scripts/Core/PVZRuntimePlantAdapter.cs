@@ -216,6 +216,7 @@ namespace PVZFusion.IOSPort.Core
                 cellPosition.y, cellPosition.x, incomingPlantType,
                 cell, moving, wallnutFirstAidEnabled);
             result.SnapshotRevision = _revision;
+            result.SnapshotOwner = this;
             return true;
         }
 
@@ -233,7 +234,9 @@ namespace PVZFusion.IOSPort.Core
             out PVZRuntimePlantRecord committedRecord)
         {
             committedRecord = null;
-            if (analysis == null || analysis.IsCommitted || analysis.SnapshotRevision != _revision)
+            if (analysis == null || analysis.IsCommitted ||
+                !ReferenceEquals(analysis.SnapshotOwner, this) ||
+                analysis.SnapshotRevision != _revision)
                 return false;
 
             bool accepted = analysis.Status == PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
@@ -316,6 +319,7 @@ namespace PVZFusion.IOSPort.Core
             primaryAnalysis.CobCannonPairValidated = false;
             if (primaryAnalysis.Status != PVZGridPlacementStatus.RequiresAdjacentCellValidation ||
                 primaryAnalysis.ResolvedPlantType != 47 ||
+                !ReferenceEquals(primaryAnalysis.SnapshotOwner, this) ||
                 primaryAnalysis.SnapshotRevision != _revision)
                 return false;
 
