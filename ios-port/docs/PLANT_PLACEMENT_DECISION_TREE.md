@@ -28,13 +28,13 @@ This note separates confirmed native behavior from unresolved branches. It is a 
 | 43 | Cattail | Water (1) |
 | Other observed values | — | Land (0) |
 
-Important: CoffeeBean (35), not Cattail (43), maps to Fly. Cattail is Water. The separate GridType==2 bitmask branch selects exact IDs 16, 19, 24, and 39; this is not the same thing as the PlaceLayer mapping.
+Important: CoffeeBean (35), not Cattail (43), maps to Fly. Cattail is Water. The separate GridType==2 bitmask branch selects exact IDs 16, 19, 24, and 43; this is not the same thing as the PlaceLayer mapping.
 
 ## Confirmed terrain/type gates in CanPlaceInCell
 
 - Grid fields: `hasGrave`, `hasCrater`, `hasIce`, `hasVase`, and `gridType`.
 - The common branch rejects any of the four terrain flags, GridType outside 0..3, or GridType==1.
-- A distinct native bitmask branch selects PlantType IDs 16, 19, 24, and 39; after the terrain-flag checks it requires GridType==2.
+- A distinct native bitmask branch selects PlantType IDs 16, 19, 24, and 43; after the terrain-flag checks it requires GridType==2.
 - Spikeweed (21) and Spikerock (46) have a dedicated gate requiring GridType==0 after the common terrain gate.
 - GraveBuster (11), CoffeeBean (35), PotatoMine (4), Pumpkin (30), FlowerPot (33), and CobCannon (47) have explicit type-specific branches. Their complete occupancy/repair outcomes must be interpreted from each branch's call and return flow; a type comparison alone is not enough to infer permission.
 
@@ -172,3 +172,14 @@ Therefore the GraveBuster epilogue at `0x3EFA684` returns `GetNormalPlant() != n
 - grave present and NormalPlant non-null → accept.
 
 This supersedes the previous null-polarity correction recorded earlier in this document. The resolver and validator have been restored to `RejectedMissingNormalPlant` for the null case.
+
+
+### GridType 2 special-plant branch — completed from the native bitmask
+
+The bitmask at `0x3EFA76C–0x3EFA788` decodes to exactly `[16, 19, 24, 43]`; the fourth ID is **43 (Cattail)**, not 39. After the common terrain flags are clear and GridType equals 2, the native branch:
+
+1. Requires `GetNormalPlant()` to be non-null (the call at `0x3EFA7BC` resolves to the Unity object-inequality helper).
+2. Requires `GetSupportPlant()` to be null (the call at `0x3EFA7D8` resolves to the Unity object-equality helper).
+3. Returns the latter null-comparison result.
+
+The catalog ID set and resolver now reflect this exact branch. All four IDs leave the prior `RequiresLayerCompatibility` state and return accepted/rejected according to the recovered NormalPlant/SupportPlant gates.
