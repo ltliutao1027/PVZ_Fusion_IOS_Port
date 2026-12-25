@@ -121,17 +121,20 @@ for test_name in (
     "CommitPlacement_RejectsReplayedOrStaleAnalysis",
     "FlowerPot_UsesDedicatedEmptyCellBranchBeforeCommonTerrainGate",
     "CommitPlacement_RejectsDifferentCellThanAnalyzed",
+    "CobCannonPair_RejectsDifferentSupportTypes",
+    "CobCannonPair_RejectsBlockedAdjacentCell",
+    "CobCannonPair_ValidatesLastLegalAdjacentGrid",
     "AnalyzePlacement_BuildsSnapshotFromRegisteredRuntimePlants",
 ):
     if test_name not in runtime_tests:
         raise SystemExit("Missing runtime plant adapter EditMode test: " + test_name)
 
 runtime_adapter = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs").read_text(encoding="utf-8")
-for required_api in ("TryCommitPlacement", "SnapshotRevision", "AnalyzedRow", "AnalyzedColumn"):
+for required_api in ("TryCommitPlacement", "SnapshotRevision", "AnalyzedRow", "AnalyzedColumn", "AnalyzeCobCannonAdjacent", "CobCannonPairValidated"):
     if required_api not in runtime_adapter and required_api not in placement_resolver:
         raise SystemExit("Runtime placement transaction is missing required API: " + required_api)
 
-for required_api in ("TryCreateAndRegister", "TryMove", "Unregister", "RefreshPlacementState", "TryBuildCellState", "TryAnalyzePlacement", "TryCommitPlacement"):
+for required_api in ("TryCreateAndRegister", "TryMove", "Unregister", "RefreshPlacementState", "TryBuildCellState", "TryAnalyzePlacement", "TryCommitPlacement", "TryValidateCobCannonPair"):
     if required_api not in runtime_adapter:
         raise SystemExit("Runtime plant adapter is missing required API: " + required_api)
 
@@ -227,7 +230,7 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
-    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, and revision-guarded fusion/repair/placement registration transactions; Unity GameObject replacement and costs remain outside adapter",
+    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, revision-guarded fusion/repair commits, and internal CobCannon adjacent-cell/support-pair validation; Unity GameObject replacement and costs remain outside adapter",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
