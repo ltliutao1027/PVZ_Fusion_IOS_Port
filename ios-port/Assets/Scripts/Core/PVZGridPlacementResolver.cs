@@ -364,7 +364,7 @@ namespace PVZFusion.IOSPort.Core
                 result.FlyLayerPlant = FindPlantOnLayer(
                     cell.Occupants, PVZPlaceLayer.Fly, result.FusionTarget, movingOccupant);
 
-                // Native CoffeeBean branch requires a Fly-layer occupant,
+                // Native CoffeeBean branch requires the Fly layer to be empty,
                 // a NormalPlant in the exact IsMushroom set, and raw state
                 // bytes [0x80]=1, [0x81]=0, [0x82]=0.
                 if (result.FlyLayerPlant != null ||
@@ -385,7 +385,7 @@ namespace PVZFusion.IOSPort.Core
             }
 
             // The native bitmask selects exactly IDs 16, 19, 24, and 43.
-            // After terrain/GridType gates it requires NormalPlant != null
+            // After terrain/GridType gates it requires NormalPlant == null
             // and SupportPlant == null, in that order.
             if (PVZPlantPlacementCatalog.IsSpecialGridTypeTwoPlant(type))
             {
@@ -457,7 +457,7 @@ namespace PVZFusion.IOSPort.Core
             }
 
             // CobCannon's single-cell branch first rejects a Pumpkin-layer
-            // occupant and tests CanPlaceOrRepair on that same layer. The
+            // occupant, then tests CanPlaceOrRepair on NormalPlant. The
             // adjacent Grid/support pair is a separate caller-side condition.
             if (type == 47)
             {
@@ -575,7 +575,7 @@ namespace PVZFusion.IOSPort.Core
             if (!commonCellAccepted)
             {
                 result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                result.EvidenceNote = "The common CanPlaceInCell tail failed CanPlaceOrRepair on the Pumpkin layer; repair is enabled only when fusionTarget and moving occupant are both non-null.";
+                result.EvidenceNote = "The common CanPlaceInCell tail failed CanPlaceOrRepair on the Pumpkin layer; repair is enabled only when fusionTarget and moving occupant are both null.";
                 return result;
             }
 
