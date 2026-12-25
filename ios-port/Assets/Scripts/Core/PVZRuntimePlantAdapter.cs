@@ -213,6 +213,79 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Commits a previously analyzed placement to Board/Grid membership.
+        /// Fusion target takes precedence over a repair target. CobCannon
+        /// requires the caller to confirm the adjacent-cell check separately.
+        /// Inventory, sun, animation, and Unity GameObject replacement remain
+        /// caller-owned responsibilities.
+        /// </summary>
+        public bool TryCommitPlacement(
+            Vector3 worldPosition,
+            PVZGridPlacementResult analysis,
+            bool cobCannonPairValidated,
+            out PVZRuntimePlantRecord committedRecord)
+        {
+            committedRecord = null;
+            if (analysis == null)
+                return false;
+
+            bool accepted = analysis.Status == PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+            bool cobNeedsPair = analysis.Status == PVZGridPlacementStatus.RequiresAdjacentCellValidation;
+            if (!accepted && !(cobNeedsPair && cobCannonPairValidated))
+                return false;
+
+            Vector2Int cell;
+            if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
+                return false;
+
+            int resultType = analysis.ResolvedPlantType;
+            if (cell.x + PVZPlantPlacementCatalog.GetColumnSpan(resultType) > _board.ColumnCount)
+                return false;
+
+            PVZGridPlacementOccupant replacedSnapshot =
+                analysis.FusionTarget ?? analysis.RepairTarget;
+            PVZRuntimePlantRecord replacedRecord = null;
+            if (replacedSnapshot != null)
+            {
+                foreach (KeyValuePair<PVZBoardPlantHandle, PVZRuntimePlantRecord> pair in _records)
+                {
+                    if (ReferenceEquals(pair.Value.Placement, replacedSnapshot))
+                    {
+                        replacedRecord = pair.Value;
+                        break;
+                    }
+                }
+                // A replacement candidate must still be registered. This also
+                // prevents committing an analysis whose target was already removed.
+                if (replacedRecord == null || !IsRegistered(replacedRecord))
+                    return false;
+            }
+
+            PVZRuntimePlantRecord created = new PVZRuntimePlantRecord(resultType, cell.x, cell.y);
+            if (replacedRecord != null)
+            {
+                if (!_board.UnregisterPlant(replacedRecord.Handle))
+                    return false;
+                _records.Remove(replacedRecord.Handle);
+
+                if (!_board.RegisterPlant(created.Handle))
+                {
+                    _board.RegisterPlant(replacedRecord.Handle);
+                    _records.Add(replacedRecord.Handle, replacedRecord);
+                    return false;
+                }
+            }
+            else if (!_board.RegisterPlant(created.Handle))
+            {
+                return false;
+            }
+
+            _records.Add(created.Handle, created);
+            committedRecord = created;
+            return true;
+        }
+
         private bool IsRegistered(PVZRuntimePlantRecord record)
         {
             if (record == null) return false;
