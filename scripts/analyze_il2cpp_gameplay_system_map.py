@@ -48,7 +48,11 @@ type_names = {x["name"] for x in all_types}
 selected = []
 for item in all_types:
     name = item["name"]
-    if name not in targets and not any(name.startswith(t + ".") for t in targets):
+    # Discover particle/effect and board-row types from the dump in addition
+    # to the curated gameplay list. This is declaration evidence, not call flow.
+    if (name not in targets
+            and not any(name.startswith(t + ".") for t in targets)
+            and not re.search(r"particle|effect|board|row", name, re.I)):
         continue
     members, fields, enum_values = [], [], []
     for n, raw in item["body_lines"]:
@@ -92,7 +96,8 @@ for item in all_types:
         "grid_board": r"Grid|Cell|Row|Column|Board|Position|Place|Remove",
         "economy_cards": r"Sun|Cost|Coin|Card|Pick|Draw|Cooldown|CD|Seed",
         "fusion": r"Fusion|Recipe|Combine|Merge|Replace",
-        "animation_effect": r"Anim|Sprite|Effect|Particle|Sound"
+        "animation_effect": r"Anim|Sprite|Effect|Particle|Sound",
+        "particle_pool_lifecycle": r"Particle|Effect|Pool|Recycle|Release|Return|Clear|Board|Row"
     }
     grouped = {group: [] for group in method_groups}
     for entry in members:
