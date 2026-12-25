@@ -98,12 +98,6 @@ namespace PVZFusion.IOSPort.Core
                 SetHealth(Mathf.Max(0f, _currentHealth - remaining));
 
             float lostHealth = previousHealth - _currentHealth;
-            if (lostHealth > 0f)
-            {
-                Action<float> damaged = Damaged;
-                if (damaged != null) damaged(lostHealth);
-            }
-
             if (_currentHealth <= 0f)
             {
                 PVZZombieEntityRuntimeHost zombie = host as PVZZombieEntityRuntimeHost;
@@ -111,6 +105,13 @@ namespace PVZFusion.IOSPort.Core
                     zombie.NotifyZombieDeath(deathReason);
                 else
                     host.NotifyDeath();
+            }
+
+            // Native TakeDamage publishes Damaged after its entity notice/death path.
+            if (lostHealth > 0f)
+            {
+                Action<float> damaged = Damaged;
+                if (damaged != null) damaged(lostHealth);
             }
             return lostHealth > 0f || remaining <= 0f ||
                    (FirstArmor != null && FirstArmor.Health <= 0f) ||
