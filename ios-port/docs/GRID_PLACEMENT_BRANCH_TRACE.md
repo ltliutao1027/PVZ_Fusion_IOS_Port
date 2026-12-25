@@ -411,3 +411,8 @@ The bitmask at `0x3EFA76C–0x3EFA788` decodes to exactly `[16, 19, 24, 43]`; th
 3. Returns the latter null-comparison result.
 
 The catalog ID set and resolver now reflect this exact branch. All four IDs leave the prior `RequiresLayerCompatibility` state and return accepted/rejected according to the recovered NormalPlant/SupportPlant gates.
+
+
+### Resolver status update
+
+The earlier note that a terrain-gate pass still returns `RequiresLayerCompatibility` is now obsolete. The resolver now includes the complete recovered common tail and the GridType-2 special branch. The enum member remains for API compatibility, but the current reconstructed branches no longer return it. Static reconstruction still does not replace Unity compilation or runtime testing.
