@@ -118,6 +118,15 @@ jobs:
             echo "Android ARM64 dump.cs unavailable; RVA lookup skipped." > rva-reference-report.txt
           fi
 
+      - name: Extract focused particle and Board declarations
+        if: always()
+        run: |
+          if [ -s work/dump/android-arm64/dump.cs ]; then
+            python3 scripts/extract_il2cpp_particle_declarations.py --dump work/dump/android-arm64/dump.cs --output focused-particle-declarations.txt
+          else
+            echo "Android ARM64 dump.cs unavailable; focused declarations skipped." > focused-particle-declarations.txt
+          fi
+
       - name: Generate compact structure report
         if: always()
         run: |
@@ -153,6 +162,7 @@ jobs:
             il2cpp-gameplay-system-map-report.json
             native-disassembly-report.txt
             rva-reference-report.txt
+            focused-particle-declarations.txt
             work/dump/**/dumper.log
             work/dump/**/exit-code.txt
           if-no-files-found: warn
