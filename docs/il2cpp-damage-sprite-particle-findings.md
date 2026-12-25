@@ -216,3 +216,10 @@ Evidence scope: these are decoded Android ARM64 instructions from Run #5, not ma
 ### Constructor initialization resolves the first-refresh case
 
 The same Run #5 disassembly also resolves the initial-threshold question left open above. Legacy `DamageSpriteComponent..ctor()` (RVA `0x3F0CD38`) writes the IEEE-754 negative-infinity bit pattern `0xFF800000` to the current-threshold field at offset `0x40` (instruction `0x3F0CDD0–0x3F0CDD4`). Therefore the first finite selected stage threshold is higher than the previous value of negative infinity; the strict “new threshold lower than previous threshold” particle gate is false on the initial refresh. This prevents initial sprite synchronization from being mistaken for damage and explains why no particle should spawn merely because the component first binds to health.
+
+
+## Port implementation update: damage-only threshold transition
+
+The port runtime now initializes its cached threshold to negative infinity, matching the legacy native constructor write (bit pattern 0xFF800000 at field offset 0x40). Each successful ApplyHealth retains the previous threshold and reports a damage transition only when the selected threshold is finite, the new threshold is lower than the previous threshold, and deltaTime is greater than zero. Recovery to a higher threshold, an unchanged threshold, and zero-delta-time refreshes do not report a damage transition. The selected stage Particle component is exposed only for that transition; no spawn or pool operation is fabricated.
+
+Editor test source now covers constructor initialization, initial synchronization, downward damage transition, upward recovery, unchanged threshold, and zero delta time. These are authored NUnit tests; they are not evidence of Unity Test Runner execution. The scaffold CI validates source/contracts but does not compile or execute Unity EditMode tests.
