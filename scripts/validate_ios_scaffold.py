@@ -14,7 +14,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZGridModel.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs",
-    ROOT / "Assets/Scripts/Core/PVZGridFusionTargetResolver.cs",
+    ROOT / "Assets/Scripts/Core/PVZGridFusionTargetResolver.cs",\n    ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -55,7 +55,7 @@ for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFind
     if required_api not in resolver:
         raise SystemExit("Grid fusion target resolver is missing required API: " + required_api)
 
-fusion = (ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs").read_text(encoding="utf-8")
+placement_resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")\nfor required_api in ("PVZGridPlacementResolver", "Analyze", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility"):\n    if required_api not in placement_resolver:\n        raise SystemExit("Grid placement resolver is missing required API: " + required_api)\n\nfusion = (ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs").read_text(encoding="utf-8")
 for required_api in ("TryPreviewFusion", "TryCommitFusion", "TryResolve"):
     if required_api not in fusion:
         raise SystemExit("Plant fusion service is missing required API: " + required_api)
@@ -75,7 +75,7 @@ print(json.dumps({
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "fusion_service": "preview and commit use recovered recipe database",
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, and Board-gated repair predicate",
-    "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
+    "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",\n    "grid_placement_resolver": "conservative evidence-based terrain and geometry analysis; unresolved branches remain explicit",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
 }, indent=2))
