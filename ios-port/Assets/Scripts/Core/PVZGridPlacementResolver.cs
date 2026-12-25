@@ -49,6 +49,7 @@ namespace PVZFusion.IOSPort.Core
     public sealed class PVZGridPlacementOccupant
     {
         public int PlantType { get; private set; }
+        public bool IsUnityObjectNull { get; set; }
         public bool IsDead { get; set; }
         public bool IsOffGround { get; set; }
         public bool IsBeingGrabbed { get; set; }
@@ -72,7 +73,7 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public bool IsLiveCellOccupant
         {
-            get { return !IsDead && !IsOffGround; }
+            get { return !IsUnityObjectNull && !IsDead && !IsOffGround; }
         }
     }
 
