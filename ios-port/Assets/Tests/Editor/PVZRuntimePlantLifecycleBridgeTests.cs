@@ -541,6 +541,59 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void HealthComponent_RecoverNativeUsesNegativeTenPercentFormula()
+        {
+            GameObject gameObject = new GameObject("NativeRecoverFormula");
+            try
+            {
+                gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsTrue(health.Initialize(200f, 150f));
+
+                Assert.IsTrue(health.RecoverNative(1.5f));
+                Assert.AreEqual(120f, health.CurrentHealth);
+                Assert.IsTrue(health.RecoverNative(20f));
+                Assert.AreEqual(0f, health.CurrentHealth);
+                Assert.IsFalse(health.RecoverNative(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void HealWhileChewing_ProcessesOnlyNewWholeSecondsAndPreservesNativeSign()
+        {
+            GameObject gameObject = new GameObject("NativeChewingAccumulator");
+            try
+            {
+                gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+                PVZHealWhileChewingComponentRuntime chewing =
+                    gameObject.AddComponent<PVZHealWhileChewingComponentRuntime>();
+                Assert.IsTrue(health.Initialize(100f, 100f));
+                chewing.HealthPerSecond = 2f;
+
+                Assert.IsFalse(chewing.ProcessElapsed(0.99f));
+                Assert.AreEqual(100f, health.CurrentHealth);
+                Assert.IsTrue(chewing.ProcessElapsed(1.1f));
+                Assert.AreEqual(80f, health.CurrentHealth);
+                Assert.AreEqual(1, chewing.ProcessedSeconds);
+                Assert.IsFalse(chewing.ProcessElapsed(1.9f));
+                Assert.IsTrue(chewing.ProcessElapsed(3.2f));
+                Assert.AreEqual(40f, health.CurrentHealth);
+                Assert.AreEqual(3, chewing.ProcessedSeconds);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
