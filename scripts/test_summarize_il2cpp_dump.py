@@ -73,6 +73,24 @@ FIXTURE = """namespace Game
         public int Index;
     }
 
+    public class DamageSpriteStage
+    {
+        public float maxHealthRatio;
+        public Sprite sprite;
+        public Particle particle;
+        public Vector2 particleOffset;
+    }
+
+    public class DamageSpriteComponent
+    {
+        public string rendererPath;
+        public bool useEntityHealth;
+        public Sprite intactSprite;
+        public List<DamageSpriteStage> stages;
+        // RVA: 0x00123600
+        public void ApplyHealth(float currentHealth, float maxHealth);
+    }
+
     public class UnrelatedManager
     {
         public int Value;
@@ -92,7 +110,8 @@ def main():
         data = report["il2cpp_dumper"]["platforms"]["android_arm64"]
         assert data["status"] == "dump_generated", data["status"]
         found = {item["name"]: item for item in data["particle_board_row_types"]}
-        expected = {"ParticleManager", "ParticlePoolManager", "Particle", "ParticleType", "Board", "BoardRow"}
+        expected = {"ParticleManager", "ParticlePoolManager", "Particle", "ParticleType", "Board", "BoardRow",
+                    "DamageSpriteComponent", "DamageSpriteStage"}
         assert expected <= set(found), f"missing {expected - set(found)}; got {set(found)}"
         assert "UnrelatedManager" not in found
 
@@ -124,6 +143,10 @@ def main():
         assert enum_values.get("ZombieBodyPart") == "1", enum_values
         assert enum_values.get("PlantDirt") == "21", enum_values
 
+        damage_sprite = "\n".join(found["DamageSpriteComponent"]["declaration_block"])
+        assert "rendererPath" in damage_sprite and "ApplyHealth(float currentHealth, float maxHealth)" in damage_sprite
+        assert "RVA: 0x00123600" in damage_sprite
+
         import os
         env = os.environ.copy()
         env["IL2CPP_DUMP_CS"] = str(dump_dir / "dump.cs")
@@ -131,6 +154,8 @@ def main():
         system_map = json.loads((root / "il2cpp-gameplay-system-map-report.json").read_text(encoding="utf-8"))
         systems = {item["name"]: item for item in system_map["systems"]}
         assert expected - {"BoardRow"} <= set(systems)
+        assert any("ApplyHealth(float currentHealth, float maxHealth)" in member["signature"]
+                   for member in systems["DamageSpriteComponent"]["members"])
         manager_map = systems["ParticleManager"]
         assert any("Dictionary<ParticleType, Particle> particlePrefabs" in field["declaration"]
                    for field in manager_map["fields"])
