@@ -9,7 +9,7 @@ namespace PVZFusion.IOSPort.Core
         RejectedOutOfBounds,
         RejectedByRecoveredTerrainGate,
         RejectedMissingGrave,
-        RejectedMissingNormalPlant,
+        RejectedExistingNormalPlant,
         RejectedByRecoveredOccupancyGate,
         AcceptedByRecoveredSpecialRule,
         RequiresSpecialPlantRule,
@@ -347,15 +347,15 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                if (result.NormalPlant == null)
+                if (result.NormalPlant != null)
                 {
-                    result.Status = PVZGridPlacementStatus.RejectedMissingNormalPlant;
-                    result.EvidenceNote = "Native GraveBuster branch returns Unity Object != null(GetNormalPlant result) after the hasGrave gate; a missing NormalPlant therefore rejects placement.";
+                    result.Status = PVZGridPlacementStatus.RejectedExistingNormalPlant;
+                    result.EvidenceNote = "Native GraveBuster branch returns Unity Object == null(GetNormalPlant result) after the hasGrave gate; an existing NormalPlant therefore rejects placement.";
                     return result;
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a non-null GetNormalPlant result, then returns true.";
+                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a null GetNormalPlant result, then returns true.";
                 return result;
             }
 
@@ -367,7 +367,7 @@ namespace PVZFusion.IOSPort.Core
                 // Native CoffeeBean branch requires a Fly-layer occupant,
                 // a NormalPlant in the exact IsMushroom set, and raw state
                 // bytes [0x80]=1, [0x81]=0, [0x82]=0.
-                if (result.FlyLayerPlant == null ||
+                if (result.FlyLayerPlant != null ||
                     result.NormalPlant == null ||
                     !PVZPlantPlacementCatalog.IsMushroom(result.NormalPlant.PlantType) ||
                     !result.NormalPlant.NativeState80 ||
@@ -375,7 +375,7 @@ namespace PVZFusion.IOSPort.Core
                     result.NormalPlant.NativeState82)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "CoffeeBean requires a Fly-layer occupant plus a NormalPlant in the exact IsMushroom set with native state bytes 0x80=1, 0x81=0, 0x82=0.";
+                    result.EvidenceNote = "CoffeeBean requires an empty Fly layer plus a NormalPlant in the exact IsMushroom set with native state bytes 0x80=1, 0x81=0, 0x82=0.";
                     return result;
                 }
 
@@ -396,10 +396,10 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                if (result.NormalPlant == null)
+                if (result.NormalPlant != null)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "The GridType 2 special branch requires a non-null NormalPlant.";
+                    result.EvidenceNote = "The GridType 2 special branch requires a null NormalPlant.";
                     return result;
                 }
 
@@ -411,7 +411,7 @@ namespace PVZFusion.IOSPort.Core
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "The exact native ID set passed GridType 2, non-null NormalPlant, and null SupportPlant gates.";
+                result.EvidenceNote = "The exact native ID set passed GridType 2, null NormalPlant, and null SupportPlant gates.";
                 return result;
             }
 
@@ -439,7 +439,7 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                bool allowPotatoRepair = result.FusionTarget != null && movingOccupant != null;
+                bool allowPotatoRepair = result.FusionTarget == null && movingOccupant == null;
                 PVZGridPlacementOccupant potatoRepairTarget;
                 bool potatoCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
                     allowPotatoRepair, wallnutFirstAidEnabled, out potatoRepairTarget);
@@ -447,7 +447,7 @@ namespace PVZFusion.IOSPort.Core
                 if (!potatoCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on NormalPlant; allowRepair is true only when both fusionTarget and moving occupant are non-null.";
+                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on NormalPlant; allowRepair is true only when both fusionTarget and moving occupant are null.";
                     return result;
                 }
 
@@ -468,7 +468,7 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                bool allowCobRepair = result.FusionTarget != null && movingOccupant != null;
+                bool allowCobRepair = result.FusionTarget == null && movingOccupant == null;
                 PVZGridPlacementOccupant cobRepairTarget;
                 bool cobCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
                     allowCobRepair, wallnutFirstAidEnabled, out cobRepairTarget);
@@ -511,7 +511,7 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                bool allowPumpkinRepair = result.FusionTarget != null && movingOccupant != null;
+                bool allowPumpkinRepair = result.FusionTarget == null && movingOccupant == null;
                 PVZGridPlacementOccupant pumpkinRepairTarget;
                 bool pumpkinCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
                     allowPumpkinRepair, wallnutFirstAidEnabled, out pumpkinRepairTarget);
@@ -566,8 +566,8 @@ namespace PVZFusion.IOSPort.Core
 
             // The shared native tail passes allowRepair only when both the
             // ignored fusion-target argument and moving-occupant argument
-            // compare non-null in Unity's object helper.
-            bool allowCommonRepair = result.FusionTarget != null && movingOccupant != null;
+            // compare null in Unity's object helper.
+            bool allowCommonRepair = result.FusionTarget == null && movingOccupant == null;
             PVZGridPlacementOccupant commonRepairTarget;
             bool commonCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
                 allowCommonRepair, wallnutFirstAidEnabled, out commonRepairTarget);
