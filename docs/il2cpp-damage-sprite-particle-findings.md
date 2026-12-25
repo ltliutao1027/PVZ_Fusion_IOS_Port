@@ -1,16 +1,16 @@
 # IL2CPP DamageSprite and legacy particle-pool findings
 
-Source: Release `v0.1`, Android ARM64 `libil2cpp.so` + matching global metadata, analyzed by IL2CPP structure analysis Run #4 (2026-12-25). The machine code is Android evidence, not an iOS binary.
+Source: Release `v0.1`, Android ARM64 `libil2cpp.so` + matching global metadata, analyzed by IL2CPP structure analysis Runs #4 and #5 (2026-12-25). The machine code is Android evidence, not an iOS binary.
 
 ## Confirmed call path
 
 - `DamageSpriteComponent.ApplyHealth(float,float)`: RVA `0x3F0B380`.
 - On a qualifying downward threshold transition, with a non-null stage particle and valid Visual/Board context, it prepares a position and calls:
   `ParticleManager.CreateParticle(Board, ParticleType, int theRow, Vector3 position)`
-  at RVA `0x3EF BEC0` (numeric RVA: `0x3efbec0`).
+  at RVA `0x3EFBEC0`.
 - The call instruction is at `0x3F0B690`, a direct ARM64 `BL` to `0x3efbec0`.
 - The arguments are prepared immediately before the call: board in x0, particle type in x1, row in w2, and position components in v0-v2. This is consistent with the recovered managed signature.
-- The helper called at `0x498E1B8` immediately before the board-particle call participates in preparing/instantiating the stage particle object; its exact managed identity still needs resolution.
+- The helper at `0x498E1B8` is `UnityEngine.Transform.TransformPoint(Vector3)`. It transforms the stage's configured local particle offset through the Visual transform into the world-space position passed to `CreateParticle`; it is not an instantiation helper.
 
 ## Which particle system is used?
 
@@ -57,10 +57,10 @@ Lifecycle:
 
 ## Remaining work before runtime implementation
 
-1. Resolve the helper at `0x498E1B8` and the remaining position/transform helper calls to distinguish authored stage particle instantiation from pooled effect playback.
-2. Inspect `ParticlePoolManager.CreateParticle` and the full Board initialization/destruction methods to document pool creation and ownership precisely.
-3. Inspect `Particle.InitData`, `Play`, `OnUpdate`, `Die`, and `ResetForPool` end-to-end, including the ParticleSystem reset and sorting-layer behavior.
-4. Only then implement the legacy particle adapter. Do not substitute the newer lease/generation manager or a generic Unity ParticleSystem implementation for this path.
+1. Complete the lifecycle pass for `Particle.InitData`, `Play`, `OnUpdate`, `Die`, and `ResetForPool`, including sorting and stop conditions.
+2. Inspect the Board's complete pool-manager creation and destruction ownership path.
+3. Resolve any remaining Unity helper targets only where they affect observable behavior.
+4. Then implement the legacy particle adapter. Do not substitute the newer lease/generation manager or a generic Unity ParticleSystem implementation for this path.
 
 ## Provenance and limits
 
@@ -85,3 +85,45 @@ The dump contains two different IL2CPP types whose short name is `ParticleManage
 ## Next evidence pass
 
 A new lookup script, `scripts/lookup_il2cpp_rva_references.py`, now searches all managed declarations for the helper call targets observed in DamageSprite and pool code. The upgraded analysis workflow will include `rva-reference-report.txt` in its artifact. This should help identify the generic helper at `0x498E1B8` and related calls without guessing their Unity API meaning.
+
+
+## Run #5 RVA cross-reference results
+
+The upgraded analysis workflow completed successfully as Run #5 (run ID `51782256382`, artifact ID `17847243367`). Its `rva-reference-report.txt` resolves all 18 configured targets to managed declarations:
+
+| RVA | Resolved managed method |
+|---|---|
+| `0x498E1B8` | `UnityEngine.Transform.TransformPoint(Vector3)` |
+| `0x498E988` | `UnityEngine.SpriteRenderer.set_sprite(Sprite)` |
+| `0x498E94C` | `UnityEngine.SpriteRenderer.get_sprite()` |
+| `0x498D668` | `UnityEngine.Transform.SetParent(Transform,bool)` |
+| `0x498CCF0` | `UnityEngine.Transform.set_position(Vector3)` |
+| `0x4980798` | `UnityEngine.Component.get_transform()` |
+| `0x49833F0` | `UnityEngine.Object.op_Inequality(Object,Object)` |
+| `0x3F1E09C` | `Entity.get_Visual()` |
+| `0x3EFBEC0` | `ParticleManager.CreateParticle(Board,ParticleType,int,Vector3)` |
+| `0x3EFC664` | `ParticlePoolManager.CreateParticle(ParticleType)` |
+| `0x3EFC830` | `ParticlePoolManager.GetParticle(Particle)` |
+| `0x3EFC870` | `ParticlePoolManager.ReleaseParticle(Particle)` |
+| `0x3EFC938` | `ParticlePoolManager.DestroyParticle(Particle)` |
+| `0x3EFCA28` | `ParticlePoolManager.Dispose()` |
+| `0x3F0B380` | `DamageSpriteComponent.ApplyHealth(float,float)` |
+| `0x3F23430` | legacy `Particle.StopAndClear()` |
+| `0x3F23864` | legacy `Particle.Die()` |
+| `0x3F23980` | legacy `Particle.ResetForPool()` |
+
+The DamageSprite coordinate chain is now identified: obtain the Visual transform, call `TransformPoint` with the serialized stage offset, and pass the resulting world-space Vector3 into the Board-scoped particle creation method. Sprite reads/writes also resolve to the expected SpriteRenderer accessors.
+
+Run #5's job completed every step successfully, including Android ARM64 disassembly, RVA cross-reference generation, report generation, and artifact upload. Run #216's scaffold validation also completed successfully. These are source-analysis and scaffold checks, not a Unity iOS build or Unity Test Runner execution.
+
+## Lifecycle inspection notes from Run #5
+
+- Legacy `Particle.InitData()` calls its cache routine, clears cached ParticleSystems, then applies the stored local transform position and rotation to its Transform; it clears `IsReleased` at the end.
+- `CacheParticle()` obtains/caches the ParticleSystem components and their main-module configuration data; it also captures transform-related state used by initialization.
+- `StopAndClear()` iterates the cached ParticleSystem collection and invokes stop/clear behavior on each non-null system.
+- `ParticlePoolManager.CreateParticle(ParticleType)` creates/obtains the particle GameObject from the type-associated prefab, initializes its legacy Particle component and Board association, then stores the type and object references used by the pool path.
+- `GetParticle()` runs the acquire callback and activates the GameObject.
+- `ReleaseParticle()` clears active Board-side references/state as appropriate, runs the pool release callback and deactivates the GameObject.
+- `DestroyParticle()` clears pool/Board references and destroys the GameObject rather than returning it to the pool.
+
+These observations are still based on Android ARM64 native code. Exact Unity callback names and any high-level serialized prefab configuration must be cross-checked against the matching dump declarations before implementation.
