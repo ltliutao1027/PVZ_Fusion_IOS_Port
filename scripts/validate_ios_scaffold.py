@@ -61,6 +61,15 @@ for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", 
     if required_api not in placement_resolver:
         raise SystemExit("Grid placement resolver is missing required API: " + required_api)
 
+resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
+catalog = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(encoding="utf-8")
+for evidence in ("NativeState80", "NativeState81", "NativeState82", "IsMushroom(result.NormalPlant.PlantType)", "result.FlyLayerPlant == null"):
+    if evidence not in resolver:
+        raise SystemExit("CoffeeBean placement resolver is missing: " + evidence)
+for evidence in ("8, 9, 10, 12, 13, 14, 15, 24, 31, 42"):
+    if evidence not in catalog:
+        raise SystemExit("Mushroom ID evidence is missing from placement catalog: " + evidence)
+
 decision_tree = (ROOT / "docs/PLANT_PLACEMENT_DECISION_TREE.md").read_text(encoding="utf-8")
 for evidence in ("CoffeeBean (35)", "Cattail (43)", "GridType==2", "16, 19, 24, and 39", "Spikeweed (21)", "Spikerock (46)"):
     if evidence not in decision_tree:
@@ -87,7 +96,7 @@ print(json.dumps({
     "fusion_service": "preview and commit use recovered recipe database",
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,39], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
-    "grid_placement_resolver": "conservative placement analysis; includes GraveBuster normal-occupant gate, Spikeweed/Spikerock support-empty gate, and unresolved layer branches",
+    "grid_placement_resolver": "conservative placement analysis; includes CoffeeBean Fly/mushroom/raw-state gates, GraveBuster normal-occupant gate, and Spikeweed/Spikerock support-empty gate",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
