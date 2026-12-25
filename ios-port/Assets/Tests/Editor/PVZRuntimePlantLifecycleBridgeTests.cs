@@ -594,6 +594,61 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void DamageSpriteComponent_BindsHealthAndSelectsOrderedDamageStages()
+        {
+            GameObject entity = new GameObject("DamageSpriteEntity");
+            Texture2D texture = new Texture2D(2, 2);
+            Sprite intact = Sprite.Create(texture, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+            Sprite damaged = Sprite.Create(texture, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+            Sprite critical = Sprite.Create(texture, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+            try
+            {
+                entity.AddComponent<PVZPlantEntityRuntimeHost>();
+                GameObject visual = new GameObject("Visual");
+                visual.transform.SetParent(entity.transform, false);
+                GameObject body = new GameObject("Body");
+                body.transform.SetParent(visual.transform, false);
+                SpriteRenderer renderer = body.AddComponent<SpriteRenderer>();
+
+                PVZHealthComponentRuntime health =
+                    entity.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsTrue(health.Initialize(100f, 100f));
+
+                PVZDamageSpriteComponentRuntime damage =
+                    entity.AddComponent<PVZDamageSpriteComponentRuntime>();
+                damage.VisualRoot = visual.transform;
+                damage.RendererPath = "Body";
+                damage.IntactSprite = intact;
+                damage.StrictThresholds = true;
+                damage.Stages = new[]
+                {
+                    new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.75f, Sprite = damaged },
+                    new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.5f, Sprite = critical }
+                };
+                Assert.IsTrue(damage.RefreshVisualBinding());
+                Assert.IsTrue(damage.RefreshHealthBinding());
+                Assert.IsTrue(damage.RefreshFromEntityHealth());
+                Assert.AreSame(intact, renderer.sprite);
+
+                Assert.IsTrue(health.TakeDamage(30f));
+                Assert.AreSame(damaged, renderer.sprite);
+                Assert.AreEqual(0.75f, damage.CurrentThreshold);
+
+                Assert.IsTrue(health.TakeDamage(30f));
+                Assert.AreSame(critical, renderer.sprite);
+                Assert.AreEqual(0.5f, damage.CurrentThreshold);
+            }
+            finally
+            {
+                Object.DestroyImmediate(entity);
+                Object.DestroyImmediate(intact);
+                Object.DestroyImmediate(damaged);
+                Object.DestroyImmediate(critical);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
