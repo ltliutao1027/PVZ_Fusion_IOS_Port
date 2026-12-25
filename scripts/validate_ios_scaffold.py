@@ -63,7 +63,7 @@ for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", 
 
 resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
 catalog = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(encoding="utf-8")
-for evidence in ("NativeState80", "NativeState81", "NativeState82", "IsMushroom(result.NormalPlant.PlantType)", "result.FlyLayerPlant == null", "type == 4 && result.IsLilyPadSupportUsable"):
+for evidence in ("NativeState80", "NativeState81", "NativeState82", "IsMushroom(result.NormalPlant.PlantType)", "result.FlyLayerPlant == null", "type == 4 && result.IsLilyPadSupportUsable", "CanPlaceOrRepair(result.NormalPlant, type, movingOccupant == null", "CanPlaceOrRepair(result.PumpkinPlant, type, movingOccupant == null", "type == 33", "RejectedExistingNormalPlant"):
     if evidence not in resolver:
         raise SystemExit("CoffeeBean placement resolver is missing: " + evidence)
 for evidence in ("case 8:", "case 9:", "case 10:", "case 12:", "case 13:", "case 14:", "case 15:", "case 24:", "case 31:", "case 42:"):
