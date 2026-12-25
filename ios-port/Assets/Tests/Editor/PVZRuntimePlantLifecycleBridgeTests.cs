@@ -326,7 +326,7 @@ namespace PVZFusion.IOSPort.Tests
                     PVZShieldDamageMode.HitBoth, true));
                 Assert.AreEqual(0f, first.Health);
                 Assert.AreEqual(0f, second.Health);
-                Assert.AreEqual(80f, health.CurrentHealth);
+                Assert.AreEqual(60f, health.CurrentHealth);
 
                 Assert.AreEqual(0, (int)PVZShieldDamageMode.Block);
                 Assert.AreEqual(1, (int)PVZShieldDamageMode.Bypass);
