@@ -95,6 +95,23 @@ jobs:
         if: always()
         run: |
           python3 scripts/summarize_il2cpp_dump.py
+          if [ -s work/dump/android-arm64/dump.cs ]; then
+            IL2CPP_DUMP_CS=work/dump/android-arm64/dump.cs python3 scripts/analyze_il2cpp_gameplay_system_map.py
+            echo "## Focused gameplay system map" >> analysis-summary.txt
+            python3 - <<'PY' >> analysis-summary.txt
+          import json
+          from pathlib import Path
+          p = Path("il2cpp-gameplay-system-map-report.json")
+          if p.exists():
+              d = json.loads(p.read_text(encoding="utf-8"))
+              print(f"Matched types: {d['matched_target_type_count']}")
+              for item in d["systems"]:
+                  if any(k in item["name"].lower() for k in ("particle", "effect", "board", "row")):
+                      print(f"- {item['name']}: {len(item['fields'])} fields, {len(item['members'])} members")
+          PY
+          else
+            echo "Android ARM64 dump.cs unavailable; focused gameplay map skipped." | tee -a analysis-summary.txt
+          fi
           echo "## Analysis output files" >> analysis-summary.txt
           find work/dump -type f -printf '%p (%s bytes)\n' 2>/dev/null | head -n 200 >> analysis-summary.txt || true
 
@@ -106,6 +123,7 @@ jobs:
           path: |
             analysis-report.json
             analysis-summary.txt
+            il2cpp-gameplay-system-map-report.json
             work/dump/**/dumper.log
             work/dump/**/exit-code.txt
           if-no-files-found: warn
