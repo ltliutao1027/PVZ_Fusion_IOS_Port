@@ -152,6 +152,10 @@ for test_name in (
     if test_name not in lifecycle_tests:
         raise SystemExit("Missing plant lifecycle bridge EditMode test: " + test_name)
 
+runtime_adapter = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs").read_text(encoding="utf-8")
+if "IsRecordAtWorldPosition" not in runtime_adapter:
+    raise SystemExit("Runtime plant adapter is missing exact-cell record validation.")
+
 lifecycle_bridge = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs").read_text(encoding="utf-8")
 for required_api in ("Initialize", "BindCommittedRecord", "TransferCommittedRecordTo", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
     if required_api not in lifecycle_bridge:
