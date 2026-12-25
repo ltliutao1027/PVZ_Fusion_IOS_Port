@@ -103,7 +103,6 @@ namespace PVZFusion.IOSPort.Core
             float ratio = currentHealth / maxHealth;
             float candidateThreshold = float.PositiveInfinity;
             Sprite candidateSprite = _intactSprite;
-            PVZDamageSpriteStageRuntime candidateStage = default(PVZDamageSpriteStageRuntime);
             bool found = false;
 
             if (_stages != null)
@@ -125,13 +124,11 @@ namespace PVZFusion.IOSPort.Core
                     {
                         candidateThreshold = threshold;
                         candidateSprite = stage.Sprite;
-                        candidateStage = stage;
                         found = true;
                     }
                 }
             }
 
-            float previousThreshold = _currentThreshold;
             _currentThreshold = candidateThreshold;
             _targetRenderer.sprite = found ? candidateSprite : _intactSprite;
             // The native particle branch is intentionally not emulated here:
