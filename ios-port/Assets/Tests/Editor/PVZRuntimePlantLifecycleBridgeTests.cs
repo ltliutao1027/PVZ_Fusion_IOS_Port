@@ -33,6 +33,8 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(1, adapter.RegisteredPlantCount);
 
                 gameObject.transform.position = new Vector3(4.2f, -2.2f, 0f);
+                bridge.OnPlantMoved(new Vector3(2f, -1f, 0f));
+                Assert.AreEqual(4, bridge.Record.Handle.Column);
                 Assert.IsTrue(bridge.NotifyMoved());
                 Assert.AreEqual(4, bridge.Record.Handle.Column);
                 Assert.AreEqual(2, bridge.Record.Handle.Row);
