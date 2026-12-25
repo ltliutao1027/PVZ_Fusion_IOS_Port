@@ -98,7 +98,7 @@ gate={"mode_register":"w19 (copied from method argument w1)",
       "candidate_matching_constant":"newScenePath",
       "candidate_path_value":scene_constants.get("newScenePath"),
       "confidence":"high for mode==0 and equality-gated bind; candidate path identity inferred from lifecycle context, not yet mapped from the runtime string object"}
-bind=next((x for x for x in methods if x["method"].get("name")=="BindLegacyApp"),None)
+bind=next((x for x in methods if x["method"].get("name")=="BindLegacyApp"),None)
 bind_ops=[]
 for c in (bind or {}).get("calls",[]):
     resolved=c.get("resolved_targets",[])
