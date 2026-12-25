@@ -427,9 +427,9 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // PotatoMine shares the native Pumpkin-layer repair target used by the tail call.
-            // A usable LilyPad is a hard rejection; the native repair flag
-            // is derived from both ignored and moving object arguments.
+            // PotatoMine tests CanPlaceOrRepair against the NormalPlant query result.
+            // A usable LilyPad is a hard rejection; repair is enabled only
+            // when both the ignored fusion target and moving object are null.
             if (type == 4)
             {
                 if (result.IsLilyPadSupportUsable)
