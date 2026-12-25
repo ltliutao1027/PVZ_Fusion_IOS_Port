@@ -126,6 +126,98 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void CommitFusion_ReplacesOldHandleWithResolvedResultType()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 9, 5, 1f, 1f);
+            PVZFusionRecipeDatabase recipes = new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+            {
+                recipes = new[] { new PVZFusionRecipe { incoming = 1, existing = 0, result = 1000 } }
+            });
+            PVZRuntimePlantAdapter adapter = new PVZRuntimePlantAdapter(board, layout, recipes);
+            PVZRuntimePlantRecord existing;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(2.2f, -1.2f, 0f), out existing));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 1, 0,
+                false, false, false, false, null, false, out analysis));
+            Assert.AreSame(existing.Placement, analysis.FusionTarget);
+
+            PVZRuntimePlantRecord committed;
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.AreEqual(1000, committed.Handle.PlantType);
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            PVZRuntimePlantRecord lookup;
+            Assert.IsFalse(adapter.TryGetRecord(existing.Handle, out lookup));
+            Assert.IsTrue(adapter.TryGetRecord(committed.Handle, out lookup));
+        }
+
+        [Test]
+        public void CommitRepair_ReplacesDamagedWallnutOnlyAfterAcceptedAnalysis()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord damaged;
+            Assert.IsTrue(adapter.TryCreateAndRegister(3, new Vector3(2.2f, -1.2f, 0f), out damaged));
+            Assert.IsTrue(adapter.RefreshPlacementState(
+                damaged, false, false, false, false,
+                false, false, false, true, 50f, 100f));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 3, 0,
+                false, false, false, false, null, true, out analysis));
+            Assert.AreSame(damaged.Placement, analysis.RepairTarget);
+
+            PVZRuntimePlantRecord repaired;
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out repaired));
+            Assert.AreEqual(3, repaired.Handle.PlantType);
+            Assert.AreNotSame(damaged, repaired);
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
+        public void CommitCobCannon_RequiresExplicitAdjacentPairApproval()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 47, 0,
+                false, false, false, false, null, false, out analysis));
+            Assert.AreEqual(PVZGridPlacementStatus.RequiresAdjacentCellValidation, analysis.Status);
+
+            PVZRuntimePlantRecord committed;
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.IsNull(committed);
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, true, out committed));
+            Assert.AreEqual(47, committed.Handle.PlantType);
+        }
+
+        [Test]
+        public void CommitRejectedAnalysis_DoesNotMutateBoard()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord existing;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(2.2f, -1.2f, 0f), out existing));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 0, 0,
+                false, false, false, false, null, false, out analysis));
+            PVZRuntimePlantRecord committed;
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.IsNull(committed);
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            PVZRuntimePlantRecord lookup;
+            Assert.IsTrue(adapter.TryGetRecord(existing.Handle, out lookup));
+            Assert.AreSame(existing, lookup);
+        }
+
+        [Test]
         public void AnalyzePlacement_BuildsSnapshotFromRegisteredRuntimePlants()
         {
             PVZBoardPlantRegistry board;
