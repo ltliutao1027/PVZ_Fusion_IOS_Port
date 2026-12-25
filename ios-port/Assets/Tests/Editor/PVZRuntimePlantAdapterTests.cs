@@ -190,10 +190,60 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZGridPlacementStatus.RequiresAdjacentCellValidation, analysis.Status);
 
             PVZRuntimePlantRecord committed;
-            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, true, out committed));
             Assert.IsNull(committed);
+            Assert.IsTrue(adapter.TryValidateCobCannonPair(
+                analysis, 0, false, false, false, false, null, false));
             Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, true, out committed));
             Assert.AreEqual(47, committed.Handle.PlantType);
+        }
+
+        [Test]
+        public void CobCannonPair_RejectsDifferentSupportTypes()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord firstSupport;
+            PVZRuntimePlantRecord secondSupport;
+            Assert.IsTrue(adapter.TryCreateAndRegister(16, new Vector3(2.2f, -1.2f, 0f), out firstSupport));
+            Assert.IsTrue(adapter.TryCreateAndRegister(33, new Vector3(3.2f, -1.2f, 0f), out secondSupport));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 47, 0,
+                false, false, false, false, null, false, out analysis));
+            Assert.IsFalse(adapter.TryValidateCobCannonPair(
+                analysis, 0, false, false, false, false, null, false));
+            Assert.IsFalse(analysis.CobCannonPairValidated);
+        }
+
+        [Test]
+        public void CobCannonPair_RejectsBlockedAdjacentCell()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord blocker;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(3.2f, -1.2f, 0f), out blocker));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 47, 0,
+                false, false, false, false, null, false, out analysis));
+            Assert.IsFalse(adapter.TryValidateCobCannonPair(
+                analysis, 0, false, false, false, false, null, false));
+        }
+
+        [Test]
+        public void CobCannonPair_RequiresAdjacentGridToExist()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(7.2f, -1.2f, 0f), 47, 0,
+                false, false, false, false, null, false, out analysis));
+            Assert.IsFalse(adapter.TryValidateCobCannonPair(
+                analysis, 0, false, false, false, false, null, false));
         }
 
         [Test]
