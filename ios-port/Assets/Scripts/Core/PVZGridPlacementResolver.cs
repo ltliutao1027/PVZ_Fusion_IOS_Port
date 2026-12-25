@@ -429,6 +429,25 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
+            // FlowerPot (33) has a dedicated empty-cell route:
+            // NormalPlant, SupportPlant, and Pumpkin-layer queries must all
+            // be Unity-null. This is a null check, not an occupancy repair.
+            if (type == 33)
+            {
+                if (result.NormalPlant != null ||
+                    result.SupportPlant != null ||
+                    result.PumpkinPlant != null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "FlowerPot (33) requires NormalPlant, SupportPlant, and Pumpkin-layer query results all to be null.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "FlowerPot (33) passed its recovered three-query empty-cell branch.";
+                return result;
+            }
+
             if (type == 21 || type == 46)
             {
                 if (cell.GridType != 0)
