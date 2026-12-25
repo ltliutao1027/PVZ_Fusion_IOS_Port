@@ -118,6 +118,16 @@ namespace PVZFusion.IOSPort.Core
             _initialized = false;
         }
 
+        /// <summary>
+        /// Event-compatible entry point for PlantEntity.Removed
+        /// (Action<PlantEntity>). The removed entity argument is not needed
+        /// because this component already owns its registered record.
+        /// </summary>
+        public void OnPlantRemoved(object removedPlant)
+        {
+            NotifyRemoved();
+        }
+
         private void OnDestroy()
         {
             NotifyRemoved();
