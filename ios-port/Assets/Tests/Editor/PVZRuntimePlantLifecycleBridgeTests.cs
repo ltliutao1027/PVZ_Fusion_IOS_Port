@@ -346,6 +346,42 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void ZombieEntity_RecoversDeclaredStateAndDeathReasonValues()
+        {
+            GameObject gameObject = new GameObject("ZombieRecoveredStateHost");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie =
+                    gameObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                Collider2D collider = gameObject.AddComponent<BoxCollider2D>();
+
+                Assert.IsTrue(zombie.SetZombieRuntimeState(
+                    54, collider, true, true, 2.5f, true, false));
+                Assert.AreEqual(54, zombie.ZombieTypeId);
+                Assert.AreSame(collider, zombie.DamageCollider);
+                Assert.IsTrue(zombie.IsAirborne);
+                Assert.IsTrue(zombie.IgnoresGroundMines);
+                Assert.AreEqual(2.5f, zombie.DeathFallbackDelay);
+                Assert.IsTrue(zombie.HasLostArm);
+                Assert.IsFalse(zombie.HasLostHead);
+
+                Assert.IsFalse(zombie.SetZombieRuntimeState(
+                    54, collider, false, false, float.NaN, false, false));
+                Assert.IsFalse(zombie.HasDeathReason);
+                Assert.IsTrue(zombie.NotifyZombieDeath(PVZZombieDeathReason.Ash));
+                Assert.IsTrue(zombie.HasDeathReason);
+                Assert.AreEqual(PVZZombieDeathReason.Ash, zombie.DeathReason);
+                Assert.IsTrue(zombie.IsDead);
+                Assert.IsTrue(zombie.IsRemoved);
+                Assert.IsFalse(zombie.NotifyZombieDeath(PVZZombieDeathReason.Normal));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
