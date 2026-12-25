@@ -623,6 +623,7 @@ namespace PVZFusion.IOSPort.Tests
                     new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.75f, Sprite = damaged },
                     new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.5f, Sprite = critical }
                 };
+                Assert.IsTrue(damage.RefreshVisualBinding());
 
                 PVZHealthComponentRuntime health =
                     entity.AddComponent<PVZHealthComponentRuntime>();
