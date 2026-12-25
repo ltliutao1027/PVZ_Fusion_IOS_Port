@@ -9,10 +9,10 @@ TARGET_TYPES = {
     "DamageSpriteComponent", "DamageSpriteStage", "Board",
 }
 TYPE_RE = re.compile(
-    r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*"
-    r"(?:class|struct|enum|interface)\\s+([^\\s:{<]+)"
+    r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
+    r"(?:class|struct|enum|interface)\s+([^\s:{<]+)"
 )
-RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
+RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
 
 
 def parse_target_methods(dump_text):
@@ -115,7 +115,7 @@ def extract(binary_path, dump_path, output_path, max_bytes=1536):
                         f"{ins.mnemonic} {ins.op_str}".rstrip()
                     )
             output.append("")
-    Path(output_path).write_text("\\n".join(output), encoding="utf-8")
+    Path(output_path).write_text("\n".join(output), encoding="utf-8")
     return {"method_count": len(methods), "disassembled_count": extracted,
             "output": str(output_path)}
 
