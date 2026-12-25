@@ -108,7 +108,7 @@ Recovered `Grid` declaration (TypeDefIndex 14221):
 - `GetPlantOnLayer(PlaceLayer, PlantEntity, PlantEntity)`
 - `OccupiesCell(PlantEntity)`
 
-Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3. `PlaceLayer` values are Land=0, Water=1, Pumpkin=2, Pot=3, Fly=4, LilyPad=5. `PlantPlacementRules` exposes `GetColumnSpan`, `GetPlaceLayer`, and `IsMushroom`; the inspected ARM64 bodies establish `GetColumnSpan` returns 2 for PlantType value 47 (CobCannon), and 1 for other values. `GetPlaceLayer` maps LilyPad (16) to LilyPad, TangleKelp (19) and SeaShroom (24) to Water, Pumpkin (30) to Pumpkin, FlowerPot (33) to Pot, Cattail (43) to Fly, and all other values to Land.
+Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3. `PlaceLayer` values are Land=0, Water=1, Pumpkin=2, Pot=3, Fly=4, LilyPad=5. `PlantPlacementRules` exposes `GetColumnSpan`, `GetPlaceLayer`, and `IsMushroom`; the inspected ARM64 bodies establish `GetColumnSpan` returns 2 for PlantType value 47 (CobCannon), and 1 for other values. `GetPlaceLayer` maps LilyPad (16) to LilyPad, TangleKelp (19) and SeaShroom (24) to Water, Pumpkin (30) to Pumpkin, FlowerPot (33) to Pot, CoffeeBean (35) to Fly, Cattail (43) to Water, and all other values to Land.
 
 This means placement/fusion eligibility and per-cell plant occupancy belong primarily to `Grid`, not to `GridManager`. The exact layer rules, repair rules, and special Cob Cannon behavior must be recovered before porting them.
 
@@ -138,7 +138,7 @@ Recovered Board methods include:
 - `RestartLevel()`
 - `LeaveLevel(bool victory = false)`
 
-Recovered `GameEntity` (TypeDefIndex 14319) fields include `Board board`, `int theColumn`, `int theRow`, and `List<EntityComponent> components`. `PlantEntity` (TypeDefIndex 14322) derives from it and has `PlantType thePlantType`, placement-state flags (`isAsleep`, `isWakingUp`, `isBeingGrabbed`, `isOffGround`), plus `Removed` and `Moved` events. `GameEntity` exposes entity component registration/query APIs.
+Recovered `GameEntity` (TypeDefIndex 14319) fields include `Board board`, `int theColumn`, `int theRow`, and `List<EntityComponent> components`. `PlantEntity` (TypeDefIndex 14322) derives from it and has `PlantType thePlantType`, placement-state flags (`isAsleep`, `isWakingUp`, `isBeingGrabbed`, `isOffGround`), plus `Removed` (`Action<PlantEntity>`) and `Moved` (`Action<Vector3>`) events. `GameEntity` exposes entity component registration/query APIs.
 
 The declarations support a responsibility split:
 1. `GridManager`: world/screen coordinate conversion, grid display, terrain rendering and sorting.
@@ -158,11 +158,13 @@ The following are stronger than declaration-only evidence. They were checked aga
 - `Grid.CanPlace(ZombieType)` has a native body that returns true unconditionally. This says nothing about higher-level zombie movement/collision checks.
 - `Grid.CanPlace(PlantType)` delegates to `TryResolvePlantPlacement` with no moving plant and returns that result.
 - `Grid.CanPlaceOrRepair` can return an existing occupant through its `repaired` out parameter when repair is enabled and `CanRepair` succeeds.
-- The disassembled `Grid.CanRepair` body permits repair only when the incoming type equals the occupant's current type and is one of Wall-nut (3), Tall-nut (1020), or Pumpkin (30); it rejects a plant marked `isBeingGrabbed`.
+- The disassembled `Grid.CanRepair` predicate permits repair only when the incoming type equals the occupant's current type and is one of Wall-nut (3), Tall-nut (1020), or Pumpkin (30); it rejects a plant marked `isBeingGrabbed`. This predicate's allowlist alone does not prove that each type is reachable from `CanPlaceInCell`'s selected occupant branch.
 - For those repair candidates, it obtains the occupant's `HealthComponent` and accepts repair only when current health is below `floor(2 * MaxHealth / 3)`. The HealthComponent dump confirms current health and MaxHealth are floats.
 - `PlantPlacementRules.GetColumnSpan` returns 2 only for PlantType value 47 (CobCannon), otherwise 1.
 
-These findings do not yet fully explain event subscription, health-display bookkeeping, the semantics of missing/out-of-range cells, or all failure/exception paths. Registration behavior is not a substitute for placement eligibility.
+`PlantEntity.NotifyMoved` invokes the `Moved` delegate with a `Vector3` offset. Both `PlantEntity.OnDeath` and `PlantEntity.OnDestroy` call `Board.UnregisterPlant`, perform the associated grid-removal path, and flow through `NotifyRemoved`; the death path additionally emits `NoticeType.PlantDied`. A port-side `PVZRuntimePlantLifecycleBridge` now exposes registration, movement, state refresh, and idempotent removal hooks, but the missing original PlantEntity assembly means event subscriptions must be wired by the reconstructed entity/spawner.
+
+These findings do not yet fully explain event subscriber ordering, health-display bookkeeping, the semantics of missing/out-of-range cells, or all failure/exception paths. Registration behavior is not a substitute for placement eligibility.
 
 ## Fusion target and cell-occupancy findings from ARM64
 
