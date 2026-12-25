@@ -331,7 +331,7 @@ for required_visual_contract in (
 ):
     if required_visual_contract not in second_armor:
         raise SystemExit("Second armor renderer swap is missing: " + required_visual_contract)
-if "ArmorComponents_OnBrokenVisuals" not in health_tests:
+if "ArmorComponents_OnBrokenRestoreCoveredSpriteAndSwapSecondArmorArms" not in health_tests:
     raise SystemExit("Missing concrete armor break visual regression test")
 
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
