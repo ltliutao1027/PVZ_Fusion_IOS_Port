@@ -110,6 +110,7 @@ runtime_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantAdapterTests.cs").re
 for test_name in (
     "CreateAndRegister_UsesWorldPositionAndPublishesCellOccupant",
     "Move_UpdatesBoardMembershipAndWorldCell",
+    "MoveCobCannonBeyondRightEdge_IsRejectedWithoutChangingOldMembership",
     "Unregister_RemovesRuntimeRecordAndCellOccupant",
     "RefreshPlacementState_UpdatesLiveOccupancyAndHealthSnapshot",
     "CobCannonCreation_RejectsSpanBeyondBoardEdge",
