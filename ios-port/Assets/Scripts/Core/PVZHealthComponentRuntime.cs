@@ -13,7 +13,7 @@ namespace PVZFusion.IOSPort.Core
     [DisallowMultipleComponent]
     public sealed class PVZHealthComponentRuntime : PVZEntityComponentRuntime
     {
-        [SerializeField, Min(1f)] private float _maxHealth = 100f;
+        private float _maxHealth = 100f;
         [SerializeField, Min(0f)] private float _currentHealth = 100f;
         [SerializeField] private bool _unbreakable;
 
@@ -45,9 +45,11 @@ namespace PVZFusion.IOSPort.Core
                 PVZGameEntityRuntimeHost host = GetComponent<PVZGameEntityRuntimeHost>();
                 if (host != null) host.AttachComponent(this);
             }
-            if (!IsFinite(_maxHealth) || _maxHealth <= 0f) _maxHealth = 100f;
-            if (!IsFinite(_currentHealth)) _currentHealth = _maxHealth;
+            if (!IsFinite(_currentHealth)) _currentHealth = 100f;
             _currentHealth = Mathf.Max(0f, _currentHealth);
+            // Native HealthComponent.InitComponent initializes MaxHealth from
+            // the serialized currentHealth value before resolving armor.
+            _maxHealth = _currentHealth;
             RefreshArmor();
             PublishHealth();
         }
