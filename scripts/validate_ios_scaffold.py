@@ -13,6 +13,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZManagerBootstrap.cs",
     ROOT / "Assets/Scripts/Core/PVZGridModel.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs",
+    ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -43,6 +44,11 @@ for required_api in ("IsInBounds", "TryAddPlantType", "TryRemovePlantType", "Try
     if required_api not in grid:
         raise SystemExit("Grid model is missing required API: " + required_api)
 
+placement = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(encoding="utf-8")
+for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "PVZPlaceLayer"):
+    if required_api not in placement:
+        raise SystemExit("Plant placement catalog is missing required API: " + required_api)
+
 fusion = (ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs").read_text(encoding="utf-8")
 for required_api in ("TryPreviewFusion", "TryCommitFusion", "TryResolve"):
     if required_api not in fusion:
@@ -62,6 +68,7 @@ print(json.dumps({
     "plant_type_catalog_entries": 29,
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "fusion_service": "preview and commit use recovered recipe database",
+    "plant_placement_catalog": "recovered column span, layer mapping, and repair predicate only",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
 }, indent=2))
