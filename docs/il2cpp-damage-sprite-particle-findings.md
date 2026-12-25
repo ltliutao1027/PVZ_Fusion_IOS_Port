@@ -67,3 +67,21 @@ Lifecycle:
 - This report is derived from the successful Run #4 artifact `pvz-il2cpp-structure-report` (artifact ID `17847226430`).
 - Run #4 decoded 214 target methods and produced a 1.2 MB native disassembly report.
 - This validates parsing and ARM64 decoding. It does not prove iOS ABI compatibility, reproduce Unity scene/prefab references, or constitute a Unity runtime test.
+
+## Additional verified pool behavior
+
+- `ParticlePoolManager.CreateParticle(ParticleType)` resolves the prefab associated with the requested type, instantiates/obtains a GameObject, attaches or initializes the legacy `Particle`, stores the particle type, and associates the Board reference.
+- `GetParticle(Particle)` invokes the particle's pool-acquire callback and activates the GameObject.
+- `ReleaseParticle(Particle)` clears the particle's board/renderer-side references as applicable, invokes its pool-release/reset callback, and deactivates the GameObject.
+- `DestroyParticle(Particle)` removes the particle from active tracking and destroys the GameObject rather than returning it to the pool.
+- The legacy `Particle` is explicitly backed by a Unity `ParticleSystem` field at offset `0x28`; this is distinct from the newer lease-based `Particle` layout.
+- `Particle.StopAndClear()` at `0x3F23430` iterates its cached ParticleSystem collection and stops/clears those systems. `ResetForPool()` calls this helper before restoring `IsReleased`.
+- `Particle.OnUpdate(float)` checks its release state and walks cached systems, invoking their playback/lifecycle checks. This is not enough to reconstruct every visual behavior; the full `InitData` and `Play` paths still need targeted inspection.
+
+## Duplicate short type names
+
+The dump contains two different IL2CPP types whose short name is `ParticleManager`, and at least two `Particle` declarations. One manager has the newer `ParticlePool` / `ParticleLease` / generation-based ownership API (RVA range around `0x21D...`). The other manager exposes `CreateParticle(Board, ParticleType, int, Vector3)` (RVA `0x3EFBEC0`) and delegates to the Board's `ParticlePoolManager`. Runtime code must not merge these types merely because their short names match.
+
+## Next evidence pass
+
+A new lookup script, `scripts/lookup_il2cpp_rva_references.py`, now searches all managed declarations for the helper call targets observed in DamageSprite and pool code. The upgraded analysis workflow will include `rva-reference-report.txt` in its artifact. This should help identify the generic helper at `0x498E1B8` and related calls without guessing their Unity API meaning.
