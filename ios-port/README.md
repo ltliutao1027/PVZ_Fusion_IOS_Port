@@ -48,7 +48,7 @@ The original export did not recover Unity `.unity` scene files, `.prefab` files,
 3. Recreate/import the actual scenes and prefabs; do not treat empty placeholder files as valid scenes.
 4. Configure the reflection names in `LegacySceneLifecycleBridge` only after confirming them against original metadata and serialized objects.
 5. Supply each level's actual row/column dimensions to `PVZGridModel`; do not hardcode a board size until scene evidence confirms it.
-6. Reconstruct the NewPVZ placement path using `docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md`: keep spatial mapping in GridManager, placement/fusion eligibility in Grid, and plant collection registration in Board. Recover the original rules before implementing them.
+6. Continue the NewPVZ placement path from `PVZGridPlacementResolver` and `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: keep spatial mapping in GridManager, placement/fusion eligibility in Grid, and plant collection registration in Board. The resolver is intentionally conservative and is not yet a drop-in replacement for the original `CanPlaceInCell`.
 7. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
 8. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
