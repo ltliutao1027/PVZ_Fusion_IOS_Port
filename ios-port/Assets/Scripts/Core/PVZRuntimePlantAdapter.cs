@@ -73,6 +73,15 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        public bool IsRecordAtWorldPosition(PVZRuntimePlantRecord record, Vector3 worldPosition)
+        {
+            if (!IsRegistered(record))
+                return false;
+            Vector2Int cell;
+            return _layout.TryGetGridFromPosition(worldPosition, out cell) &&
+                   cell.x == record.Handle.Column && cell.y == record.Handle.Row;
+        }
+
         public bool TryMove(PVZRuntimePlantRecord record, Vector3 worldPosition)
         {
             if (!IsRegistered(record)) return false;
