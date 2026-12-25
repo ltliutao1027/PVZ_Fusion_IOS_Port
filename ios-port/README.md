@@ -16,6 +16,11 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Packages/manifest.json`: minimal UI package manifest.
 - `ProjectSettings/ProjectVersion.txt`: target Unity editor version.
 
+- `Assets/Scripts/Core/PVZManagerContracts.cs`: explicit port-side manager lifecycle contract for Grid, Input, Camera, UI, Cursor, Level, and Audio.
+- `Assets/Scripts/Core/PVZManagerBootstrap.cs`: validates unique manager IDs, initializes Inspector-assigned adapters in configured order, and shuts down successfully initialized adapters in reverse order.
+
+These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
+
 ## Current blockers
 
 The original export did not recover Unity `.unity` scene files, `.prefab` files, C# source, or managed assemblies. The two expected scene paths are therefore placeholders in the required build layout, not recovered scenes. The original game logic and native Android libraries also still need iOS-compatible implementations.
