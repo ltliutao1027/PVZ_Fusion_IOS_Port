@@ -31,7 +31,7 @@ assert 'pending.append(((fn,pid),False,True))' in source, "Direct components mus
 assert 'if expand:' in source, "Only owner/hierarchy nodes may expand references"
 assert 'expand = expand or typ in ("GameObject","Transform","RectTransform")' in source, "Direct Transform reads must preserve ancestry traversal"
 assert "key,expand,is_direct_component=pending.pop()" in source
-assert "if is_direct_component:" in source, "Direct component counts must not depend on hierarchy expansion"
+assert "if is_direct_component and key not in counted_direct_components:" in source, "Direct component counts must be recorded once after successful reads"
 assert 'data=obj.read(check_read=False)' in source, "MonoBehaviour base-header fallback is required"
 assert '"selective_direct_component_counts"' in source
 assert '"selective_direct_component_unresolved_reference_count"' in source
