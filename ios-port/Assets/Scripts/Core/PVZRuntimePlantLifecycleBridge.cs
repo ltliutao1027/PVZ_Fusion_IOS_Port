@@ -71,6 +71,16 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Event-compatible entry point for PlantEntity.Moved (Action<Vector3>).
+        /// The native event argument is an offset; the current Transform position
+        /// is authoritative for the port-side spatial adapter.
+        /// </summary>
+        public void OnPlantMoved(Vector3 movementOffset)
+        {
+            NotifyMoved();
+        }
+
+        /// <summary>
         /// Copies live placement flags and health into the evidence snapshot.
         /// The component that owns the original state/HealthComponent supplies
         /// these values; this bridge does not guess component layouts.
