@@ -9,7 +9,7 @@ namespace PVZFusion.IOSPort.Core
         RejectedOutOfBounds,
         RejectedByRecoveredTerrainGate,
         RejectedMissingGrave,
-        RejectedExistingNormalPlant,
+        RejectedMissingNormalPlant,
         RejectedByRecoveredOccupancyGate,
         AcceptedByRecoveredSpecialRule,
         RequiresSpecialPlantRule,
