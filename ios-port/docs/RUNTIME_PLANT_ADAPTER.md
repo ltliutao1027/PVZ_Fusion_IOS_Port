@@ -88,7 +88,7 @@ The port-side runtime has replaced the incorrect numeric armor snapshots with re
 
 `PVZHealthComponentRuntime.RefreshArmor()` resolves both component references through the shared entity component registry. `TakeDamage` follows the recovered shield routing: Bypass skips second armor, Block forwards second-armor overflow into first armor, and HitBoth sends the original hit amount to first armor after processing second armor. Remaining damage is floored at zero health. Health changes publish `Changed`; the measured health loss is sent through `Damaged(float)` after the entity death/removal path, matching the observed broad dispatch order.
 
-Concrete first/second armor broken effects, DamageSprite rendering, bullet-hit audio, and full native component initialization side effects are not yet reproduced. The adapter's armor health arithmetic is evidence-backed, but the complete Unity visual/audio behavior is not. The legacy `Heal(float)` helper remains a capped port-side convenience method; it is not claimed to reproduce native `Recover(float)`, whose percentage and feedback semantics still need a complete pass. Unity Test Runner execution remains outstanding.
+Concrete first/second armor break renderer transitions have since been added to the port adapters; their Unity runtime behavior is still unverified. DamageSprite now has a partial renderer/health/threshold adapter, but native threshold retention, notice dispatch, and particle playback are incomplete. Bullet-hit audio and full native initialization side effects remain outstanding. The legacy `Heal(float)` helper is separate from the recovered `RecoverNative(float)` arithmetic path. Unity Test Runner execution remains outstanding.
 
 
 ## HealthComponent native combat pass (Android ARM64)
@@ -112,12 +112,12 @@ The disassembled `TakeDamage` control flow establishes these rules:
 
 The restored `Recover(float)` entry point increases the health property through its setter, updates zombie body visuals, and continues into entity/notice and visual feedback paths. Those downstream calls are not yet mapped to named high-level effects, so no stronger claim is made here. `RefreshArmor()` resolves the first and second armor components from the owning entity and assigns the references; exact subscription/initialization side effects still require a complete call-path pass.
 
-This is native-body evidence from the Android build, not an iOS binary or Unity runtime test. The port-side `PVZHealthComponentRuntime` still has a simplified float armor snapshot API and generic damage behavior; it must not be treated as a faithful implementation. The next implementation pass must replace that snapshot model with component references and reproduce armor absorption, health loss, delegate ordering, recovery, and zombie death propagation together. No Unity compilation or NUnit/EditMode execution is claimed.
+This is native-body evidence from the Android build, not an iOS binary or Unity runtime test. That earlier snapshot-model status is superseded by the component-backed armor adapter described above and the ownership synchronization fix below. Remaining fidelity gaps include complete native delegate/notice ordering, feedback side effects, and Unity runtime validation. No Unity compilation or NUnit/EditMode execution is claimed.
 
 
 ## Corrected native armor component declaration
 
-The matching dump confirms `FirstArmorComponent : ArmorComponent` (TypeDefIndex 14288) and `SecondArmorComponent : ArmorComponent` (TypeDefIndex 14307). `ArmorComponent` is TypeDefIndex 14272; its `maxHealth` is at offset `0x18`, generated `Health` at `0x38`, `Changed` delegate at `0x40`, and `DamageSpriteComponent` reference at `0x48`. Its `InitComponent` sets Health from maxHealth, resolves the damage sprite component, and binds the matching damage-renderer path. The adapter initializes armor health from maxHealth and reproduces numeric absorption, but it does not yet reproduce renderer binding, sprite stage updates, sound replacement, or concrete `OnBroken` behavior.
+The matching dump confirms `FirstArmorComponent : ArmorComponent` (TypeDefIndex 14288) and `SecondArmorComponent : ArmorComponent` (TypeDefIndex 14307). `ArmorComponent` is TypeDefIndex 14272; its `maxHealth` is at offset `0x18`, generated `Health` at `0x38`, `Changed` delegate at `0x40`, and `DamageSpriteComponent` reference at `0x48`. Its `InitComponent` sets Health from maxHealth, resolves the damage sprite component, and binds the matching damage-renderer path. The adapter initializes armor health from maxHealth and reproduces numeric absorption. First/second armor renderer break transitions are now represented by their concrete adapters; sound replacement and DamageSprite's full stage/particle behavior remain incomplete.
 
 
 ## Recover(float) arithmetic investigation
@@ -132,7 +132,7 @@ A lifecycle-order defect was found in the first component-backed adapter: Unity 
 
 ## Concrete armor break visuals (Android ARM64 evidence)
 
-Targeted native-body inspection recovered the concrete break transitions. `FirstArmorComponent.InitComponent` resolves its configured `coveredRendererPath` and sets the covered `SpriteRenderer.enabled` state according to whether armor health is already depleted; `OnBroken` enables that renderer. `SecondArmorComponent.OnBroken` calls its path-based renderer helper to disable every configured holding-arm renderer and enable every configured normal-arm renderer. The port adapters now expose these path fields and reproduce those renderer-enabled transitions against the entity transform hierarchy. The second-armor hit sound (native sound enum value 18) is deliberately not mapped until its audio contract is recovered. `DamageSpriteComponent.ApplyHealth` has a more involved stage/threshold/particle path and remains unimplemented; no claim of DamageSprite parity is made.
+Targeted native-body inspection recovered the concrete break transitions. `FirstArmorComponent.InitComponent` resolves its configured `coveredRendererPath` and sets the covered `SpriteRenderer.enabled` state according to whether armor health is already depleted; `OnBroken` enables that renderer. `SecondArmorComponent.OnBroken` calls its path-based renderer helper to disable every configured holding-arm renderer and enable every configured normal-arm renderer. The port adapters now expose these path fields and reproduce those renderer-enabled transitions against the entity transform hierarchy. The second-armor hit sound (native sound enum value 18) is deliberately not mapped until its audio contract is recovered. `DamageSpriteComponent.ApplyHealth` has a partial port-side renderer/threshold adapter, but native threshold retention, notice dispatch, and particle playback remain incomplete; no full parity is claimed.
 
 ## DamageSpriteComponent native behavior (Android ARM64 evidence)
 
@@ -147,7 +147,7 @@ The native `DamageSpriteComponent` is not a simple health-percentage sprite swit
 
 The stage layout is `maxHealthRatio` (offset `0x0`), `sprite` (`0x8`), `particle` (`0x10`), and `particleOffset` (`0x18`). Component fields are `rendererPath` (`0x18`), `useEntityHealth` (`0x20`), `strictThresholds` (`0x21`), `intactSprite` (`0x28`), `stages` (`0x30`), `targetRenderer` (`0x38`), and `currentThreshold` (`0x40`).
 
-This behavior is now sufficiently mapped to design a faithful port, but it is **not yet implemented** in the iOS runtime. In particular, the frame-delta tolerance, selected-stage initialization semantics, particle prefab playback/positioning, and notice dispatch need to be represented together; implementing only a sprite threshold loop would be incomplete. The evidence comes from the Android ARM64 binary and does not establish iOS runtime parity.
+This behavior has a partial iOS-port adapter, described below, rather than a complete native implementation. Renderer binding, health refresh, stage metadata, and the numeric non-strict tolerance are represented. Persistent threshold retention, exact stage-selection parity, native notice dispatch, and particle lifecycle/positioning are not yet reproduced. The evidence comes from the Android ARM64 binary and does not establish iOS runtime parity.
 
 ### DamageSprite runtime adapter boundary
 
@@ -159,7 +159,7 @@ The additional instruction-level pass confirms the initialization/notice contrac
 
 - `InitComponent()` resolves the owning entity's `Visual` transform, resolves `rendererPath` beneath it, and stores the resulting `SpriteRenderer` in `targetRenderer`. A missing/invalid binding exits initialization rather than silently substituting another renderer.
 - When `useEntityHealth` is enabled, it registers for the native `TakeDamage` and `Recover` notices, then immediately refreshes from the entity HealthComponent. When disabled, it assigns `intactSprite` directly to the resolved renderer.
-- The per-call candidate threshold starts at positive infinity (`0x7F800000`), while the persistent `currentThreshold` field begins at its default zero value. The candidate sentinel allows the loop to choose the highest applicable stage threshold.
+- The native per-call candidate threshold starts at positive infinity (`0x7F800000`), while the persistent `currentThreshold` field begins at its default zero value. The candidate sentinel participates in the native stage-selection loop; the exact winner also depends on the previous-threshold retention branch and serialized traversal order. Do not reduce this to a simple “highest threshold” rule without reproducing that branch.
 - `HandleNotice` unconditionally delegates to `RefreshFromEntityHealth`; it does not branch on the notice enum after dispatch.
 - The non-strict transition tolerance is `max(max(abs(healthRatio), abs(stageThreshold)) * 0.000001f, Time.deltaTime * 8f)`; the comparison uses the absolute distance between the candidate stage threshold and the current health ratio. The previously selected threshold is retained while the ratio remains inside that tolerance. Strict mode bypasses this tolerance and uses the direct threshold comparison.
 - The stage array is traversed in serialized order. The chosen stage's sprite is applied to `targetRenderer`; a damage particle is only spawned when the selected threshold moves downward from the previous threshold.
@@ -188,7 +188,7 @@ The iOS runtime now exposes `PVZHealthComponentRuntime.RecoverNative(float)`, im
 
 EditMode regression cases have been added for the percentage arithmetic, zero floor, whole-second boundaries, duplicate elapsed samples, and multi-second catch-up. They are source tests only until a Unity Editor/Test Runner actually executes them.
 
-This is a focused arithmetic/timing port, not full native Recover parity yet: the native zombie-body visual refresh, exact entity notice/feedback dispatch, and any non-zombie visual side effects are not wired by `RecoverNative`. The convenience `Heal(float)` remains separate and must not be used as a substitute for this native path. DamageSprite stage rendering remains unimplemented pending identification of the unnamed native global tolerance scalar and the original Particle instantiation contract.
+This is a focused arithmetic/timing port, not full native Recover parity yet: the native zombie-body visual refresh, exact entity notice/feedback dispatch, and any non-zombie visual side effects are not wired by `RecoverNative`. The convenience `Heal(float)` remains separate and must not be used as a substitute for this native path. DamageSprite's partial stage-rendering adapter is now present; the scalar has been identified, while native threshold retention and ParticleManager integration remain open.
 
 ### DamageSprite tolerance disassembly refinement
 
