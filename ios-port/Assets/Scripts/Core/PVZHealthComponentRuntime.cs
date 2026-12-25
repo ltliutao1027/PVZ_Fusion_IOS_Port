@@ -126,6 +126,23 @@ namespace PVZFusion.IOSPort.Core
                 PVZShieldDamageMode.Block, true);
         }
 
+        /// <summary>
+        /// Reproduces the recovered native Recover(float) health arithmetic.
+        /// Positive values reduce health by ten percent of MaxHealth per unit.
+        /// Native visual/notice side effects are still handled separately.
+        /// </summary>
+        public bool RecoverNative(float value)
+        {
+            if (!IsFinite(value) || Entity == null || Entity.IsRemoved ||
+                Entity.IsDead || _currentHealth <= 0f)
+                return false;
+            float nextHealth = _currentHealth + _maxHealth * -0.1f * value;
+            nextHealth = Mathf.Max(0f, nextHealth);
+            if (Mathf.Approximately(nextHealth, _currentHealth)) return false;
+            SetHealth(nextHealth);
+            return true;
+        }
+
         // Compatibility helper for port-side UI/gameplay. Native Recover(float)
         // has additional percentage, notice and visual behavior not fully ported.
         public bool Heal(float amount)
