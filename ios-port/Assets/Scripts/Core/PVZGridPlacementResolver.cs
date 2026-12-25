@@ -298,7 +298,7 @@ namespace PVZFusion.IOSPort.Core
                 ResolvedPlantType = incomingPlantType,
                 AnalyzedRow = row,
                 AnalyzedColumn = column,
-                RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(incomingPlantType)
+                RequiredColumnSpan = resolveFusion ? PVZPlantPlacementCatalog.GetColumnSpan(incomingPlantType) : 1
             };
 
             if (!_grid.IsInBounds(row, column) ||
@@ -369,7 +369,7 @@ namespace PVZFusion.IOSPort.Core
                 result.SupportPlant.PlantType == 33 &&
                 !result.SupportPlant.NativeState82;
             result.PumpkinPlant = FindPlantOnLayer(cell.Occupants, PVZPlaceLayer.Pumpkin, ignoredForQueries, movingOccupant);
-            result.RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(type);
+            result.RequiredColumnSpan = resolveFusion ? PVZPlantPlacementCatalog.GetColumnSpan(type) : 1;
             if (column + result.RequiredColumnSpan > _grid.ColumnCount)
             {
                 result.Status = PVZGridPlacementStatus.RejectedOutOfBounds;
