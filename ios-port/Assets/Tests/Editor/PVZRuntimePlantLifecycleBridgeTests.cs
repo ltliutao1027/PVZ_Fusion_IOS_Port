@@ -276,6 +276,9 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(0, host.ComponentCount);
                 Assert.IsFalse(health.ApplyDamage(1f));
                 Assert.IsFalse(health.Heal(1f));
+                Assert.IsFalse(health.ApplyDamage(float.NaN));
+                Assert.IsFalse(health.Heal(float.PositiveInfinity));
+                Assert.IsFalse(health.SetMaxHealth(float.NaN, false));
             }
             finally
             {
