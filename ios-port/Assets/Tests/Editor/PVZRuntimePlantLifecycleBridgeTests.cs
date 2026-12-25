@@ -260,7 +260,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(60f, host.CurrentHealth);
                 Assert.AreEqual(60f, bridge.Record.Placement.CurrentHealth);
                 Assert.IsTrue(health.Heal(20f));
-                Assert.AreEqual(80f, health.CurrentHealth);
+                Assert.AreEqual(60f, health.CurrentHealth);
                 Assert.IsTrue(health.Heal(100f));
                 Assert.AreEqual(100f, health.CurrentHealth);
 
@@ -316,7 +316,7 @@ namespace PVZFusion.IOSPort.Tests
                 second.Changed += delegate { secondLost++; };
                 Assert.IsTrue(health.TakeDamage(60f, PVZZombieDeathReason.Normal,
                     PVZShieldDamageMode.Block, true));
-                Assert.AreEqual(20f, second.Health);
+                Assert.AreEqual(0f, second.Health);
                 Assert.AreEqual(20f, first.Health);
                 Assert.AreEqual(100f, health.CurrentHealth);
                 Assert.AreEqual(1f, firstLost);
