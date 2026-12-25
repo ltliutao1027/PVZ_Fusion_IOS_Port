@@ -108,7 +108,7 @@ Recovered `Grid` declaration (TypeDefIndex 14221):
 - `GetPlantOnLayer(PlaceLayer, PlantEntity, PlantEntity)`
 - `OccupiesCell(PlantEntity)`
 
-Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3. `PlaceLayer` values are Land=0, Water=1, Pumpkin=2, Pot=3, Fly=4, LilyPad=5. `PlantPlacementRules` exposes `GetColumnSpan`, `GetPlaceLayer`, and `IsMushroom`; the inspected ARM64 body for `GetColumnSpan` returns 2 for PlantType value 47 (CobCannon), and 1 for other values.
+Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3. `PlaceLayer` values are Land=0, Water=1, Pumpkin=2, Pot=3, Fly=4, LilyPad=5. `PlantPlacementRules` exposes `GetColumnSpan`, `GetPlaceLayer`, and `IsMushroom`; the inspected ARM64 bodies establish `GetColumnSpan` returns 2 for PlantType value 47 (CobCannon), and 1 for other values. `GetPlaceLayer` maps LilyPad (16) to LilyPad, TangleKelp (19) and SeaShroom (24) to Water, Pumpkin (30) to Pumpkin, FlowerPot (33) to Pot, Cattail (43) to Fly, and all other values to Land.
 
 This means placement/fusion eligibility and per-cell plant occupancy belong primarily to `Grid`, not to `GridManager`. The exact layer rules, repair rules, and special Cob Cannon behavior must be recovered before porting them.
 
