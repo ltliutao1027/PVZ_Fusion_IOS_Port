@@ -519,7 +519,7 @@ namespace PVZFusion.IOSPort.Core
                 if (!pumpkinCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "Pumpkin failed CanPlaceOrRepair on the Pumpkin layer; allowRepair requires both fusionTarget and moving occupant to be non-null.";
+                    result.EvidenceNote = "Pumpkin failed CanPlaceOrRepair on the Pumpkin layer; allowRepair is true only when both fusionTarget and moving occupant are null.";
                     return result;
                 }
 
