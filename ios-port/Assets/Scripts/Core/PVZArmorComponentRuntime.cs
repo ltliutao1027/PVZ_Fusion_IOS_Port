@@ -8,7 +8,6 @@ namespace PVZFusion.IOSPort.Core
     /// recovered ArmorComponent.AbsorbDamage control flow; renderer/audio
     /// effects and concrete OnBroken side effects remain separate work.
     /// </summary>
-    [DisallowMultipleComponent]
     public abstract class PVZArmorComponentRuntime : PVZEntityComponentRuntime
     {
         [SerializeField, Min(1f)] private float _maxHealth = 100f;
@@ -29,7 +28,7 @@ namespace PVZFusion.IOSPort.Core
             }
             if (!IsFinite(_maxHealth) || _maxHealth <= 0f) _maxHealth = 100f;
             if (!IsFinite(_health)) _health = _maxHealth;
-            _health = Mathf.Max(0f, _health);
+            _health = _maxHealth;
         }
 
         public bool Initialize(float maxHealth, float health)
