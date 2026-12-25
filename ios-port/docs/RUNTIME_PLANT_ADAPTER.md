@@ -9,7 +9,7 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 3. Analyze the incoming plant with the recovered placement resolver.
 4. Commit only an accepted result. The analysis records its source cell and adapter revision; commit rejects a different cell, a stale/cross-adapter snapshot, or a replayed analysis.
 5. If the analysis selected a fusion target or repair target, unregister that exact stable handle and register a new handle with the resolved plant type. If the new registration fails, restore the old handle and record.
-6. CobCannon analysis remains pending until `TryValidateCobCannonPair` checks the next column's `CanPlaceInCell(47)` branch and compares the selected LilyPad/Pot support occupants. Commit requires the successful validation flag stored on that exact analysis; a caller-supplied bool alone cannot bypass the check.
+6. CobCannon analysis remains pending until `TryValidateCobCannonPair` checks the next column's `CanPlaceInCell(47)` branch and compares the selected LilyPad/Pot support occupants. Commit requires the successful validation flag stored on that exact analysis; the commit API has no caller-supplied approval boolean.
 
 ## Implemented transaction behavior
 
