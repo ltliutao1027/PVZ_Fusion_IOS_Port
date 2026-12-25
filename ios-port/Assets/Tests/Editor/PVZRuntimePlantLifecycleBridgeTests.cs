@@ -78,8 +78,15 @@ namespace PVZFusion.IOSPort.Tests
         [Test]
         public void TransferCommittedRecordTo_OldObjectDestroyDoesNotUnregisterReplacement()
         {
-            PVZBoardPlantRegistry board;
-            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 9, 5, 1f, 1f);
+            PVZFusionRecipeDatabase recipes = new PVZFusionRecipeDatabase(
+                new PVZFusionRecipeConfig
+                {
+                    recipes = new[] { new PVZFusionRecipe { incoming = 1, existing = 0, result = 1000 } }
+                });
+            PVZRuntimePlantAdapter adapter = new PVZRuntimePlantAdapter(board, layout, recipes);
             GameObject oldObject = new GameObject("OldFusionPlant");
             GameObject replacementObject = new GameObject("ReplacementFusionPlant");
             try
@@ -94,7 +101,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(oldBridge.Initialize(adapter, 0));
                 PVZGridPlacementResult analysis;
                 Assert.IsTrue(adapter.TryAnalyzePlacement(
-                    replacementObject.transform.position, 1000, 0,
+                    replacementObject.transform.position, 1, 0,
                     false, false, false, false, null, false, out analysis));
                 PVZRuntimePlantRecord committed;
                 Assert.IsTrue(adapter.TryCommitPlacement(
