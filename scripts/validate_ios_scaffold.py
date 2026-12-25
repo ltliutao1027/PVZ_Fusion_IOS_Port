@@ -12,6 +12,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZManagerContracts.cs",
     ROOT / "Assets/Scripts/Core/PVZManagerBootstrap.cs",
     ROOT / "Assets/Scripts/Core/PVZGridModel.cs",
+    ROOT / "Assets/Scripts/Core/PVZGridPlacementService.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs",
     ROOT / "Assets/Scripts/Core/PVZGridFusionTargetResolver.cs",
@@ -38,6 +39,14 @@ if not placement_contract_tests.is_file():
     raise SystemExit("Missing placement branch source-contract test script.")
 
 editmode_tests = (ROOT / "Assets/Tests/Editor/PVZGridPlacementResolverTests.cs").read_text(encoding="utf-8")
+for test_name in (
+    "PlacementService_CommitsAcceptedSingleCellPlacement",
+    "PlacementService_ReplacesExactFusionTargetSlot",
+    "PlacementService_RefusesStaleSnapshotWithoutMutation",
+    "PlacementService_DefersCobCannonUntilAdjacentValidation",
+):
+    if test_name not in editmode_tests:
+        raise SystemExit("Missing placement transaction test: " + test_name)
 for test_name in (
     "NormalPlantQuery_SkipsNullDeadAndOffGround_ButKeepsGrabbed",
     "SupportQuery_PrefersLilyPadToPot",
