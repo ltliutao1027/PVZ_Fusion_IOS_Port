@@ -61,3 +61,6 @@ jobs:
 
       - name: Verify DamageSprite threshold transition contracts
         run: python3 scripts/test_damage_sprite_contracts.py
+
+      - name: Verify Unity raw-object GameObject parsing contracts
+        run: python3 scripts/test_unity_raw_object_index_contracts.py
