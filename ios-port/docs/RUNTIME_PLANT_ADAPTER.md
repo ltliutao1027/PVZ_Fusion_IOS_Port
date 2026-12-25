@@ -1,24 +1,31 @@
-# Runtime plant adapter
+# Runtime plant adapter and placement transactions
 
-PVZRuntimePlantAdapter is the first integration seam between three independent port-side systems:
+PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placement resolver, then applies accepted decisions to the port-side registry.
 
-1. PVZGridSpatialLayout maps a world position to a row/column under its explicitly provisional axis-aligned convention.
-2. PVZBoardPlantRegistry registers one stable plant handle in the Board list and each covered Grid cell.
-3. PVZGridPlacementResolver analyzes a cell snapshot using the recovered fusion, terrain, layer, repair, and special-plant branches.
+## Analysis and commit sequence
 
-## Implemented flow
+1. Convert world position to a cell using the currently provisional axis-aligned spatial projection.
+2. Build an ordered occupant snapshot from the Board registry and supply scene-owned GridType/terrain flags.
+3. Analyze the incoming plant with the recovered placement resolver.
+4. Commit only an accepted result. The analysis records its source cell and adapter revision; commit rejects a different cell, a stale snapshot, or a replayed analysis.
+5. If the analysis selected a fusion target or repair target, unregister that exact stable handle and register a new handle with the resolved plant type. If the new registration fails, restore the old handle and record.
+6. CobCannon analysis remains pending until the caller confirms the adjacent-cell placement and support-equivalence checks. The bool passed to commit is an explicit caller attestation, not an internal neighbor lookup.
 
-- Create/register: world position -> cell -> stable handle + placement snapshot -> Board/Grid membership.
-- Move: world position -> cell -> unregister old span -> register new span.
-- Unregister: remove the same handle from Board and all cells in its span.
-- Refresh: copy alive/dead/off-ground/grabbed state, raw native bytes 0x80..0x82, and optional health into the placement snapshot.
-- Analyze: read the ordered Grid handle list, map handles to their placement snapshots, supply scene-owned GridType/terrain flags, and call the recovered placement resolver.
+## Implemented transaction behavior
+
+- Recipe-backed fusion replaces the selected target identity with the resolved plant type.
+- A recovered repair target is replaced by a fresh record of the incoming/resolved type.
+- Ordinary accepted placement registers a new record.
+- Rejected analysis cannot mutate the Board registry.
+- A successful analysis can be committed only once and only while its adapter revision remains current.
+- Commit must use the exact cell that was analyzed.
+- Transaction EditMode cases cover fusion replacement, damaged Wallnut replacement, CobCannon gating, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch.
 
 ## Deliberate boundaries
 
-- The adapter does not instantiate/destroy Unity GameObjects or original PlantEntity components.
-- The caller must refresh entity state at appropriate lifecycle points; this adapter does not subscribe to Unity events.
-- GridType and terrain flags must be supplied from reconstructed scene data.
-- The spatial layout still uses provisional floor-from-corner semantics until the native coordinate methods are fully compared.
-- Analyze is a preview only. It does not commit a fusion, replace a repair target, consume inventory/sun, run CobCannon neighbor validation, animate, or emit original events. These operations require a separately verified transaction and lifecycle ordering.
-- The six EditMode test cases are source additions. Unity compilation and Test Runner execution have not yet been performed.
+- This transaction updates only the port-side data registry and placement snapshots. It does not instantiate/destroy Unity GameObjects or original PlantEntity components.
+- The caller still owns incoming seed inventory, sun/cost deductions, animation, audio, and original Unity event ordering.
+- The caller must supply current GridType/terrain flags and refresh entity state at appropriate lifecycle points.
+- CobCannon neighbor validation is not performed by this adapter; caller approval must only be passed after the adjacent cell's own placement analysis and support comparison have succeeded.
+- Spatial coordinate rounding and edge behavior remain provisional pending native method parity.
+- Unity compilation and Test Runner execution have not been performed. Static CI does not prove C# compilation or runtime parity.
