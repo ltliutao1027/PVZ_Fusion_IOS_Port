@@ -1,0 +1,48 @@
+name: iOS port scaffold validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios-port/**"
+      - "scripts/**"
+      - ".github/workflows/ios-port-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ios-port/**"
+      - "scripts/**"
+      - ".github/workflows/ios-port-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-ios-port-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate scaffold and placement contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate Python script syntax
+        run: python3 -m py_compile scripts/*.py
+
+      - name: Validate iOS reconstruction scaffold
+        run: python3 scripts/validate_ios_scaffold.py
+
+      - name: Verify recovered placement branch contracts
+        run: python3 scripts/test_placement_branch_contracts.py
