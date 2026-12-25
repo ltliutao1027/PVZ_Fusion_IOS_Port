@@ -167,3 +167,13 @@ The native binary's internal global scalar used by the ratio-scaled tolerance ha
 The native `ArmorComponent.PlayBulletHitSound()` at RVA `0x3F0A998` reads the configured `bulletHitSounds` array, returns when the array is absent/empty, selects an entry through the native random-range helper, and sends that sound through the active audio manager at volume `0.5`. It does not itself establish that every armor damage event plays a sound; the caller/configuration path still needs to be followed before wiring it to every hit.
 
 The second-armor break path calls its configured sound helper after the renderer swap. The referenced NewPVZ `SoundType` enum value `18` is `FirstWave` in this build. This numeric mapping is recorded as evidence only; no port-side sound playback has been added because the iOS audio manager/configuration mapping is not yet reconstructed.
+
+## Recover and chewing component anomaly (Android ARM64)
+
+The native `HealthComponent.Recover(float)` at RVA `0x3F11400` computes:
+
+`nextHealth = currentHealth + MaxHealth * (-0.1f) * value`
+
+It then passes the result through the Health setter (which floors at zero), refreshes zombie-body visuals, and emits the corresponding entity notice/feedback path. This is a **decrease**, not a conventional heal, for positive `value`.
+
+`HealWhileChewingComponent.Recover(float elapsed)` at RVA `0x3F1170C` does not call Recover on every frame. It floors elapsed seconds, compares that integer with `processedSeconds`, advances the stored counter only when at least one new whole second has elapsed, and calls `HealthComponent.Recover(healthPerSecond * newlyProcessedSeconds)`. Since `healthPerSecond` is annotated `[Min(0)]`, ordinary positive configuration values feed the negative multiplier above and reduce health. The component name and field name therefore conflict with the observed native arithmetic. The iOS port must preserve the observed sign and whole-second accumulation if reproducing this component; it must not silently reinterpret it as healing. The separate port convenience method `Heal(float)` remains a compatibility helper and is not native Recover parity.
