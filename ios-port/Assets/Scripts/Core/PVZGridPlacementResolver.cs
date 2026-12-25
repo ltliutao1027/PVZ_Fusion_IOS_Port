@@ -68,8 +68,8 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
-        /// Mirrors Grid.OccupiesCell: dead and off-ground entities do not
-        /// occupy the cell. Grabbed state is intentionally not part of this test.
+        /// Mirrors Grid.OccupiesCell: destroyed/null, dead and off-ground
+        /// entities do not occupy the cell. Grabbed is intentionally not tested.
         /// </summary>
         public bool IsLiveCellOccupant
         {
