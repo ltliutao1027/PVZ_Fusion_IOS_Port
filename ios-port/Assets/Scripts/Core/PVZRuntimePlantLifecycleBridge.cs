@@ -47,7 +47,8 @@ namespace PVZFusion.IOSPort.Core
             if (adapter == null || committedRecord == null || _initialized || _record != null)
                 return false;
             if (committedRecord.Handle == null ||
-                committedRecord.Handle.PlantType != committedRecord.Placement.PlantType)
+                committedRecord.Handle.PlantType != committedRecord.Placement.PlantType ||
+                !adapter.IsRecordAtWorldPosition(committedRecord, transform.position))
                 return false;
             PVZRuntimePlantRecord registered;
             if (!adapter.TryGetRecord(committedRecord.Handle, out registered) ||
@@ -57,6 +58,29 @@ namespace PVZFusion.IOSPort.Core
             _adapter = adapter;
             _record = committedRecord;
             _initialized = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Transfers ownership of an already committed record to a replacement
+        /// prefab. The replacement must occupy the exact committed cell. The
+        /// old bridge detaches without unregistering the shared record, so its
+        /// subsequent OnDestroy cannot remove the replacement from the Board.
+        /// </summary>
+        public bool TransferCommittedRecordTo(PVZRuntimePlantLifecycleBridge replacement)
+        {
+            if (!_initialized || _adapter == null || _record == null ||
+                replacement == null || ReferenceEquals(this, replacement))
+                return false;
+
+            PVZRuntimePlantAdapter adapter = _adapter;
+            PVZRuntimePlantRecord record = _record;
+            if (!replacement.BindCommittedRecord(adapter, record))
+                return false;
+
+            _record = null;
+            _adapter = null;
+            _initialized = false;
             return true;
         }
 
