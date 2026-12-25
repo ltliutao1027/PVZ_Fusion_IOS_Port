@@ -12,7 +12,7 @@ KEYWORDS = re.compile(
     r"plant|zombie|fusion|level|stage|battle|game|card|seed|sun|"
     r"projectile|bullet|wave|boss|map|grid|shop|store|save|"
     r"resource|pool|scene|ui|menu|music|audio|skill|upgrade|"
-    r"encyclopedia|achievement|challenge|minigame",
+    r"encyclopedia|achievement|challenge|minigame|particle|effect|row",
     re.IGNORECASE,
 )
 
@@ -41,7 +41,36 @@ def summarize(folder):
         if match:
             types.append({"kind": match.group(1), "name": match.group(2), "line": line.strip()[:240]})
     method_offsets = sum(1 for line in lines if "// RVA:" in line or "// Offset:" in line)
-    hits = [line.strip()[:300] for line in lines if KEYWORDS.search(line)][:250]
+    hits = [line.strip()[:300] for line in lines if KEYWORDS.search(line)][:400]
+
+    # Preserve complete declaration blocks for the particle/effect/board/row
+    # neighborhood. The compact artifact can then expose concrete fields,
+    # method signatures, offsets and RVAs without shipping the 170MB dump.
+    focused_types = []
+    declaration = re.compile(
+        r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|\\s)+)?"
+        r"(class|struct|enum|interface)\\s+([^\\s:{<]+)"
+    )
+    for index, line in enumerate(lines):
+        match = declaration.match(line)
+        if not match or not re.search(r"particle|effect|board|row", match.group(2), re.I):
+            continue
+        block = [line.strip()[:500]]
+        depth = line.count("{") - line.count("}")
+        cursor = index + 1
+        while cursor < len(lines) and len(block) < 500:
+            current = lines[cursor]
+            block.append(current.strip()[:500])
+            depth += current.count("{") - current.count("}")
+            cursor += 1
+            if depth <= 0 and "{" in line:
+                break
+        focused_types.append({
+            "kind": match.group(1),
+            "name": match.group(2),
+            "line_number": index + 1,
+            "declaration_block": block,
+        })
     result["status"] = "dump_generated"
     result["dump_cs"] = {
         "size": dump.stat().st_size,
@@ -51,6 +80,7 @@ def summarize(folder):
         "sample_types": types[:120],
     }
     result["keyword_hits"] = hits
+    result["particle_board_row_types"] = focused_types[:300]
     return result
 
 report_path = ROOT / "analysis-report.json"
