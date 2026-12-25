@@ -59,7 +59,7 @@ require("CanPlaceOrRepair(result.NormalPlant, type," in cob,
 require("RequiresAdjacentCellValidation" in cob,
         "CobCannon must retain separate adjacent-cell validation.")
 
-pumpkin = section(resolver, "if (type == 30)", "if (type == 33)")
+pumpkin = section(resolver, "if (type == 30)", "if (type == 21 || type == 46)")
 require("CanPlaceOrRepair(result.PumpkinPlant, type," in pumpkin,
         "Pumpkin repair target must be Pumpkin layer.")
 require("result.NormalPlant.PlantType != 43" in pumpkin,
@@ -67,7 +67,7 @@ require("result.NormalPlant.PlantType != 43" in pumpkin,
 require("result.NormalPlant.PlantType == 47" in pumpkin,
         "Pumpkin must reject CobCannon NormalPlant.")
 
-flowerpot = section(resolver, "if (type == 33)", "if (type == 21 || type == 46)")
+flowerpot = section(resolver, "if (type == 33)", "if (PVZPlantPlacementCatalog.IsSpecialGridTypeTwoPlant(type))")
 for token in ("result.NormalPlant != null", "result.SupportPlant != null",
               "result.PumpkinPlant != null"):
     require(token in flowerpot, "FlowerPot empty-cell gate missing: " + token)
