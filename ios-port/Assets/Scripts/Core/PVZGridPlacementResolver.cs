@@ -237,8 +237,13 @@ namespace PVZFusion.IOSPort.Core
             for (int i = 0; i < cell.Occupants.Count; i++)
             {
                 PVZGridPlacementOccupant occupant = cell.Occupants[i];
-                if (occupant == null || !occupant.IsLiveCellOccupant ||
-                    occupant.IsBeingGrabbed || !occupant.HasHealthComponent)
+                if (occupant == null ||
+                    ReferenceEquals(occupant, movingOccupant) ||
+                    ReferenceEquals(occupant, result.FusionTarget) ||
+                    occupant.PlaceLayer != PVZPlaceLayer.Land ||
+                    !occupant.IsLiveCellOccupant ||
+                    occupant.IsBeingGrabbed ||
+                    !occupant.HasHealthComponent)
                     continue;
 
                 if (PVZPlantPlacementCatalog.CanRepair(
