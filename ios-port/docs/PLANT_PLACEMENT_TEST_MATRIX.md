@@ -52,3 +52,28 @@ python3 scripts/validate_ios_scaffold.py
 The first command checks source-level branch contracts and expected call
 arguments. The second checks scaffold structure and required evidence strings.
 Neither command compiles C# or tests Unity runtime behavior.
+
+
+## Executable Unity EditMode tests
+
+A Unity Test Framework EditMode suite is now included at
+`Assets/Tests/Editor/PVZGridPlacementResolverTests.cs`. It covers:
+
+- Occupant query filtering and LilyPad-before-Pot support selection.
+- GraveBuster, CoffeeBean, GridType-2, FlowerPot, PotatoMine and CobCannon
+  placement branches.
+- Pumpkin repair threshold, fusion-target suppression and moving-occupant
+  suppression.
+- CobCannon adjacent-grid and support-equivalence conjunction.
+- The strict `CurrentHealth < floor(2 * MaxHealth / 3)` repair boundary.
+
+The project manifest pins Unity Test Framework 1.1.33 and uses a runtime
+assembly definition plus an Editor-only test assembly. To execute these tests,
+open the project in Unity 2022.3.62f1, wait for package resolution and script
+compilation, then open **Window > General > Test Runner**, select **EditMode**,
+and run the suite.
+
+The repository's Linux asset-analysis workflow only checks that the EditMode
+suite and its expected test cases are present. It does not run Unity or execute
+NUnit tests. No EditMode test pass is claimed until a Unity Editor test run
+produces a result.
