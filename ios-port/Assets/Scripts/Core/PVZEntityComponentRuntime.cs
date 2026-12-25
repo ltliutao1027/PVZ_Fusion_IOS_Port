@@ -8,9 +8,9 @@ namespace PVZFusion.IOSPort.Core
     /// </summary>
     public abstract class PVZEntityComponentRuntime : MonoBehaviour
     {
-        public PVZPlantEntityRuntimeHost Entity { get; private set; }
+        public PVZGameEntityRuntimeHost Entity { get; private set; }
 
-        internal bool AttachTo(PVZPlantEntityRuntimeHost entity)
+        internal bool AttachTo(PVZGameEntityRuntimeHost entity)
         {
             if (entity == null || Entity != null)
                 return false;
@@ -19,7 +19,7 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
-        internal void DetachFrom(PVZPlantEntityRuntimeHost entity)
+        internal void DetachFrom(PVZGameEntityRuntimeHost entity)
         {
             if (Entity != entity)
                 return;
