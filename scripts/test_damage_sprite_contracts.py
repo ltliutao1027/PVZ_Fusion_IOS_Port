@@ -14,7 +14,8 @@ for token in ("float.NegativeInfinity", "float.PositiveInfinity", "candidateThre
 require("candidateThreshold < previousThreshold" in runtime and "IsFinite(candidateThreshold)" in runtime,
         "transition must require a finite, strictly lower threshold")
 require("deltaTime > 0f" in runtime, "transition must be gated by positive delta time")
-require("GetComponent<ParticleSystem>" not in runtime and "AddComponent<ParticleSystem>" not in runtime,\n        "do not instantiate or bind a generic ParticleSystem as the unresolved native Particle prefab")
+require("GetComponent<ParticleSystem>" not in runtime and "AddComponent<ParticleSystem>" not in runtime,
+        "do not instantiate or bind a generic ParticleSystem as the unresolved native Particle prefab")
 for test_name in ("ConstructorThreshold_IsNegativeInfinity", "InitialRefresh_DoesNotCountAsDamageTransition",
                   "CrossingToLowerThreshold_ReportsDamageTransition", "RecoveryToHigherThreshold_DoesNotReportDamageTransition",
                   "SameThresholdAndZeroDeltaTime_DoNotReportDamageTransition"):
