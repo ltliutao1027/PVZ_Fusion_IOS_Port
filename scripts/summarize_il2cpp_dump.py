@@ -48,8 +48,8 @@ def summarize(folder):
     # method signatures, offsets and RVAs without shipping the 170MB dump.
     focused_types = []
     declaration = re.compile(
-        r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*"
-        r"(class|struct|enum|interface)\\s+([^\\s:{<]+)"
+        r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
+        r"(class|struct|enum|interface)\s+([^\s:{<]+)"
     )
     for index, line in enumerate(lines):
         match = declaration.match(line)
