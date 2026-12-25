@@ -30,9 +30,12 @@ for name in ("legacyScenePath","newScenePath"):
 
 # Extract relevant field declarations from dump.cs for legacy/new app and save ownership.
 def class_block(name):
-    m=re.search(rf"class {re.escape(name)}\\s*:[^\\n]*?\\n\\{{(.*?)(?=\\n\\}})",dump,re.S)
-    return m.group(1) if m else ""
-
+    marker=f"class {name} "
+    start=dump.find(marker)
+    if start < 0: return ""
+    brace=dump.find("{",start)
+    end=dump.find("\\n}",brace)
+    return dump[brace+1:end] if brace >= 0 and end >= 0 else ""
 def field_declarations(block):
     fields=[]
     in_fields=False
