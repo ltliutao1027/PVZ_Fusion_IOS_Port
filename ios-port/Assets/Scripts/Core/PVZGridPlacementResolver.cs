@@ -9,7 +9,7 @@ namespace PVZFusion.IOSPort.Core
         RejectedOutOfBounds,
         RejectedByRecoveredTerrainGate,
         RejectedMissingGrave,
-        RejectedMissingNormalPlant,
+        RejectedExistingNormalPlant,
         RejectedByRecoveredOccupancyGate,
         AcceptedByRecoveredSpecialRule,
         RequiresSpecialPlantRule,
@@ -354,15 +354,15 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                if (result.NormalPlant == null)
+                if (result.NormalPlant != null)
                 {
-                    result.Status = PVZGridPlacementStatus.RejectedMissingNormalPlant;
-                    result.EvidenceNote = "Native GraveBuster branch returns the GetNormalPlant result after the hasGrave gate; an empty NormalPlant result therefore rejects placement.";
+                    result.Status = PVZGridPlacementStatus.RejectedExistingNormalPlant;
+                    result.EvidenceNote = "Native GraveBuster branch returns Unity Object == null(GetNormalPlant result) after the hasGrave gate; an existing NormalPlant therefore rejects placement.";
                     return result;
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a non-null GetNormalPlant result, then returns true.";
+                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a null GetNormalPlant result, then returns true.";
                 return result;
             }
 
