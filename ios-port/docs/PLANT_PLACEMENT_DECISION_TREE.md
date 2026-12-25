@@ -70,3 +70,17 @@ A second direct pass over the complete `CanPlaceInCell` control flow confirms:
 - **LilyPad support and Pumpkin-layer state:** the native branch separately inspects support type 16 and Pumpkin-query occupant type/state, including grabbed-state bits. These checks are not yet translated into a complete compatibility matrix.
 
 The port analyzer now implements the confirmed GraveBuster and Spikeweed/Spikerock rejection gates. It still does not infer successful placement for the unresolved ordinary/layer branches.
+
+
+## CoffeeBean branch and support-register correction
+
+A direct register trace of `CanPlaceInCell` resolves the CoffeeBean path:
+
+- The Fly-layer occupant is fetched separately and must be a non-null Unity object.
+- The NormalPlant must also exist and pass `IsMushroom`: IDs `8, 9, 10, 12, 13, 14, 15, 24, 31, 42`.
+- The NormalPlant's raw bytes at offsets `0x80`, `0x81`, and `0x82` must be `1, 0, 0`, respectively.
+- The native branch returns the NormalPlant reference after those gates.
+
+The port now models these bytes with neutral names `NativeState80/81/82`. Their domain meanings remain unresolved, so no semantic labels are assigned.
+
+Correction to an earlier trace note: the PlantType checks for 16 (LilyPad) and 33 (FlowerPot), and their non-grabbed predicates, are applied to the **SupportPlant** register result, not the Pumpkin-layer query result. Those booleans are consumed later by type/GridType-specific branches; they do not independently authorize placement.
