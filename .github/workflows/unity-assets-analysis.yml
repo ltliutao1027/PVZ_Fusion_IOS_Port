@@ -32,6 +32,10 @@ jobs:
         run: |
           python3 scripts/validate_ios_scaffold.py
 
+      - name: Verify recovered plant placement branch contracts
+        run: |
+          python3 scripts/test_placement_branch_contracts.py
+
       - name: Download Android APK
         env:
           GH_TOKEN: ${{ github.token }}
