@@ -218,6 +218,34 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void FlowerPot_UsesDedicatedEmptyCellBranchBeforeCommonTerrainGate()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 33, 1,
+                false, false, false, false, null, false, out analysis));
+            Assert.AreEqual(PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule, analysis.Status);
+        }
+
+        [Test]
+        public void CommitPlacement_RejectsDifferentCellThanAnalyzed()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 0, 0,
+                false, false, false, false, null, false, out analysis));
+
+            PVZRuntimePlantRecord committed;
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(3.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.IsNull(committed);
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
         public void CommitPlacement_RejectsReplayedOrStaleAnalysis()
         {
             PVZBoardPlantRegistry board;
