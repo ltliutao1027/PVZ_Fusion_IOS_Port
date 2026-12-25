@@ -23,11 +23,16 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Data/PVZGameplayDataIndex.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantTypeCatalog.cs",
     ROOT / "Assets/Editor/IOSPortPreflight.cs",
+    ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
 if missing:
     raise SystemExit("Missing iOS scaffold files:\n - " + "\n - ".join(missing))
+
+placement_contract_tests = Path("scripts/test_placement_branch_contracts.py")
+if not placement_contract_tests.is_file():
+    raise SystemExit("Missing placement branch source-contract test script.")
 
 manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
 if not isinstance(manifest.get("dependencies"), dict):
