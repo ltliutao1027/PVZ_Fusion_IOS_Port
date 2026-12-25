@@ -71,3 +71,52 @@ This helper is a compact range/bitmask test, not a component lookup. It returns 
 ## Remaining uncertainty
 
 The ordinary terrain allowlist and every nested support-plant predicate still need to be decoded into named rules and verified against enum metadata. The exact return-value semantics of the helper called in several occupant checks should be resolved before writing production placement code. The static disassembly does not validate Unity object lifecycle, prefab behavior, or runtime effects.
+
+## Follow-up helper decode (artifact #292)
+
+A second targeted disassembly pass recovered the exact helper predicates and corrected one earlier layer mapping:
+
+### GetPlaceLayer (RVA `0x3EFB2E4`)
+
+| PlantType ID | PlaceLayer |
+|---:|---|
+| 16 | LilyPad (5) |
+| 19, 24, 43 | Water (1) |
+| 30 | Pumpkin (2) |
+| 33 | Pot (3) |
+| 35 | Fly (4) |
+| all other IDs | Land (0) |
+
+Important correction: CoffeeBean (35), not Cattail (43), maps to Fly. Cattail (43) maps to Water. The port catalog has been corrected accordingly.
+
+### IsMushroom (RVA `0x3EFAFC8`)
+
+The bitmask/range logic decodes to this exact set of IDs:
+
+`8, 9, 10, 12, 13, 14, 15, 24, 31, 42`.
+
+The port catalog now exposes this as `IsMushroom(int plantType)`; it intentionally does not use a broad numeric range.
+
+### CanRepair (RVA `0x3EFB0E4`)
+
+The helper confirms:
+- Board and its `hasWallnutFirstAid` feature flag must be available/enabled.
+- HealthComponent must exist; the occupant must not be grabbed.
+- Incoming type must equal the occupant's type and be 3 (Wall-nut), 1020 (Tall-nut), or 30 (Pumpkin).
+- MaxHealth must be greater than zero.
+- Current health must be strictly below `floor(2 * MaxHealth / 3)`.
+
+The port catalog signature now takes `wallnutFirstAidEnabled` explicitly so the caller cannot silently bypass this Board-level gate.
+
+### CobCannon second-cell validation (RVA `0x3EFAB2C`)
+
+The method:
+1. Requires a Board.
+2. Looks up the Grid at the same row and next column.
+3. Requires that neighboring Grid to exist.
+4. Calls `CanPlaceInCell(47, ...)` for the neighboring cell.
+5. Compares the support-layer state across the two cells and rejects mismatched support presence/type or grabbed support occupants.
+
+The support comparison is a packed-value equivalence check; the port should preserve the equality behavior rather than inventing additional plant-specific compatibility rules.
+
+These are static native-code findings only. They do not establish that the current Unity scaffold compiles or that the reconstructed scene supplies the same runtime objects.
