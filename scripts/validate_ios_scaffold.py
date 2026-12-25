@@ -47,7 +47,7 @@ for required_api in ("IsInBounds", "TryAddPlantType", "TryRemovePlantType", "Try
         raise SystemExit("Grid model is missing required API: " + required_api)
 
 placement = (ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs").read_text(encoding="utf-8")
-for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "IsMushroom", "wallnutFirstAidEnabled", "GetSupportLayerPriority", "NormalPlantLayer", "PumpkinLayer", "PVZPlaceLayer"):
+for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "IsMushroom", "wallnutFirstAidEnabled", "GetSupportLayerPriority", "IsSpecialGridTypeTwoPlant", "NormalPlantLayer", "PumpkinLayer", "PVZPlaceLayer"):
     if required_api not in placement:
         raise SystemExit("Plant placement catalog is missing required API: " + required_api)
 
