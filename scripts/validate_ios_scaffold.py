@@ -334,6 +334,14 @@ for required_visual_contract in (
 if "ArmorComponents_OnBrokenRestoreCoveredSpriteAndSwapSecondArmorArms" not in health_tests:
     raise SystemExit("Missing concrete armor break visual regression test")
 
+for evidence in (
+    "DamageSpriteComponent", "0x3F0CB54", "0x3F0CCC0", "0x3F0B380",
+    "strictThresholds", "particleOffset", "currentThreshold",
+    "time-based transition tolerance"
+):
+    if evidence not in native_health_evidence:
+        raise SystemExit("DamageSpriteComponent native evidence is missing: " + evidence)
+
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZZombieDeathReason", "Normal = 0", "Ash = 1", "InstantDisappear = 2",
