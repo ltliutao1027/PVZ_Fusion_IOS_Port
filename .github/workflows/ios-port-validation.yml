@@ -49,3 +49,6 @@ jobs:
 
       - name: Verify IL2CPP focused dump extraction
         run: python3 scripts/test_summarize_il2cpp_dump.py
+
+      - name: Verify native disassembly address extraction
+        run: python3 scripts/test_extract_il2cpp_native_disassembly.py
