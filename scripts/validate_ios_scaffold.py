@@ -80,9 +80,9 @@ print(json.dumps({
     "plant_type_catalog_entries": 29,
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "fusion_service": "preview and commit use recovered recipe database",
-    "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, and Board-gated repair predicate",
+    "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,39], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
-    "grid_placement_resolver": "conservative evidence-based terrain and geometry analysis; unresolved branches remain explicit",
+    "grid_placement_resolver": "conservative terrain/geometry analysis; includes occupied-slot repair predicate and CobCannon pair prerequisites; unresolved layer branches remain explicit",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
 }, indent=2))
