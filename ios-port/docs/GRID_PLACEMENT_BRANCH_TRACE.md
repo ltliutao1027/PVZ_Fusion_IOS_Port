@@ -203,3 +203,20 @@ The predicates then diverge:
 `GetSupportPlant` uses the exact-layer query for LilyPad (5) first, and only falls back to Pot (3) if no LilyPad candidate is found. The port resolver now implements `FindNormalPlant`, `FindPlantOnLayer`, and `FindSupportPlant` with these filters and first-match ordering.
 
 This corrects an easy-to-miss distinction: grabbed-state filtering belongs to selected later placement branches, not to the shared occupant-query predicates themselves.
+
+
+### Single-cell query results integrated into the port analyzer
+
+The analyzer now runs the three recovered lookups after resolving the fusion target, matching the native method's query order:
+
+1. `NormalPlant`: first live Land/Water occupant.
+2. `SupportPlant`: first LilyPad, otherwise first Pot.
+3. `PumpkinPlant`: first Pumpkin-layer occupant.
+
+For CoffeeBean (35), it additionally resolves the first Fly-layer occupant through the exact-layer predicate. All queries exclude the fusion target and moving entity, preserve source-list order, and use the recovered `OccupiesCell` state. They do not automatically filter grabbed entities.
+
+The analyzer exposes these query results on `PVZGridPlacementResult`. It no longer guesses a Land-only repair candidate: the native branch tree selects different occupants for `CanPlaceOrRepair`, and that selection has not yet been fully mapped.
+
+A further native branch gate is now represented: Spikeweed (21) and Spikerock (46) require `GridType == 0` before their additional occupant predicate. Passing this gate is not treated as placement success.
+
+These additions improve the evidence available to the next branch-matrix pass; they do not complete the per-type placement decision.
