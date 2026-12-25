@@ -206,7 +206,7 @@ namespace PVZFusion.IOSPort.Tests
 
             PVZGridPlacementResult analysis;
             Assert.IsTrue(adapter.TryAnalyzePlacement(
-                new Vector3(2.2f, -1.2f, 0f), 0, 0,
+                new Vector3(2.2f, -1.2f, 0f), 33, 0,
                 false, false, false, false, null, false, out analysis));
             PVZRuntimePlantRecord committed;
             Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
@@ -215,6 +215,32 @@ namespace PVZFusion.IOSPort.Tests
             PVZRuntimePlantRecord lookup;
             Assert.IsTrue(adapter.TryGetRecord(existing.Handle, out lookup));
             Assert.AreSame(existing, lookup);
+        }
+
+        [Test]
+        public void CommitPlacement_RejectsReplayedOrStaleAnalysis()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZGridPlacementResult first;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 0, 0,
+                false, false, false, false, null, false, out first));
+
+            PVZRuntimePlantRecord committed;
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), first, false, out committed));
+            PVZRuntimePlantRecord replay;
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), first, false, out replay));
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+
+            PVZGridPlacementResult stale;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(4.2f, -1.2f, 0f), 0, 0,
+                false, false, false, false, null, false, out stale));
+            PVZRuntimePlantRecord other;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(6.2f, -1.2f, 0f), out other));
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(4.2f, -1.2f, 0f), stale, false, out replay));
+            Assert.AreEqual(2, adapter.RegisteredPlantCount);
         }
 
         [Test]
