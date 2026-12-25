@@ -429,6 +429,8 @@ OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"unitypy_version":report["unitypy_version"],
  "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
  "target_object_counts":report["target_object_counts"],
- "target_object_total":len(targets),"selective_object_read_count":sum(selective_type_counts.values()),\n "selective_object_counts":dict(selective_type_counts),"selective_unresolved_reference_count":selective_unresolved_count,\n "scriptable_object_candidate_count":len(scriptable_objects),
+ "target_object_total":len(targets),"selective_object_read_count":sum(selective_type_counts.values()),
+ "selective_object_counts":dict(selective_type_counts),"selective_unresolved_reference_count":selective_unresolved_count,
+ "scriptable_object_candidate_count":len(scriptable_objects),
  "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),"mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "report":str(OUT)},ensure_ascii=False,indent=2))
