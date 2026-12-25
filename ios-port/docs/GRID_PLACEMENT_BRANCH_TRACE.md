@@ -151,3 +151,19 @@ The helper disassembly at `0x3EFAD48`, `0x3EFAE54`, and `0x3EFAEA4` confirms the
 - Pumpkin lookup is a separate `GetPlantOnLayer(Pumpkin = 2)` call.
 
 The catalog now exposes the confirmed numeric layer constants and the exact support lookup priority. The predicate delegates passed into the generic occupant query are still being traced, so this does not yet prove all dead/off-ground/grabbed filtering semantics for every layer query.
+
+### CanPlaceOrRepair exact helper semantics
+
+The method at `0x3EFB018` has the following confirmed behavior:
+
+1. Clears its `replaced` out parameter.
+2. If the tested occupant is null, returns true immediately.
+3. If occupied and the caller's `allowRepair` flag is false, returns false.
+4. If occupied and repair is enabled, calls `CanRepair(grid, occupant, incomingType)`.
+5. On repair success, returns true and assigns that exact occupant to `replaced`; otherwise returns false.
+
+The port resolver now exposes this as `CanPlaceOrRepair`. The helper intentionally does not choose which occupant/layer to test; that choice belongs to the still-being-reconstructed `CanPlaceInCell` branch.
+
+### CobCannon support equivalence
+
+The final comparison in `CanPlaceCobCannon` requires the two cells' `GetSupportPlant` results to have equivalent presence and PlantType: both absent, or both present with equal PlantType. The port resolver exposes `HasEquivalentSupportOccupant` for that exact comparison. The full method still requires a valid neighboring Grid and a successful neighboring `CanPlaceInCell(47, ...)` call before this comparison is reached.
