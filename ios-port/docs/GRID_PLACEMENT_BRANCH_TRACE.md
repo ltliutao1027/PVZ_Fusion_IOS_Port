@@ -340,3 +340,17 @@ A final review of the GraveBuster epilogue confirms that RVA `0x3EFA664` tail-br
 - `hasGrave == true` and `NormalPlant == null` → accept.
 
 This reverses the earlier written interpretation that required a NormalPlant. The resolver and validator status have been corrected to `RejectedExistingNormalPlant`. The old opposite wording in earlier history is superseded by this direct helper-target trace.
+
+
+### Final tail-call argument decode: FlowerPot and repair targets
+
+The tail blocks resolve additional return/argument details:
+
+- **FlowerPot (33)**: after requiring `NormalPlant == null` and `SupportPlant == null`, it tail-branches to Unity `Object == null` with the Pumpkin-layer query result. Therefore Pumpkin-layer must also be null. It does not call `CanPlaceOrRepair` on this path. The resolver now models this exact three-query empty-cell rule.
+- **Pumpkin (30)**: after the branch-specific support/GridType gates, it rejects NormalPlant type 47 (CobCannon), then requires the ignored occupant (`fusionTarget`) to be null. It calls `CanPlaceOrRepair` on the Pumpkin-layer occupant; its `allowRepair` argument is the Unity-null result for the moving occupant.
+- **PotatoMine (4)**: rejects a usable LilyPad support. It then requires the ignored occupant to be null and calls `CanPlaceOrRepair` on NormalPlant, again with `allowRepair = (moving occupant is null)`.
+- **CobCannon (47)**: rejects if a Pumpkin-layer occupant exists, requires the ignored occupant to be null, and calls `CanPlaceOrRepair` on the Pumpkin-layer occupant with the same moving-null allowRepair value. The caller still performs the adjacent-cell and support comparison.
+
+### GraveBuster null-polarity correction
+
+The direct epilogue target is Unity `Object == null`, not a direct non-null truth test. Thus, after `hasGrave` is true, GraveBuster succeeds only when `GetNormalPlant` returns null. Any earlier statement saying it requires a non-null NormalPlant is superseded and incorrect.
