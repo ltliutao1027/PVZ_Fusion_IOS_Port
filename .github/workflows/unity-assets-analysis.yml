@@ -28,6 +28,10 @@ jobs:
         run: |
           python3 -m py_compile scripts/*.py
 
+      - name: Validate iOS reconstruction scaffold
+        run: |
+          python3 scripts/validate_ios_scaffold.py
+
       - name: Download Android APK
         env:
           GH_TOKEN: ${{ github.token }}
