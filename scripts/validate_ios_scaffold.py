@@ -57,7 +57,7 @@ for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFind
         raise SystemExit("Grid fusion target resolver is missing required API: " + required_api)
 
 placement_resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
-for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "IsLilyPadSupportUsable", "IsFlowerPotSupportUsable", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility", "RejectedMissingNormalPlant", "type == 33", "result.PumpkinPlant != null", "RejectedByRecoveredOccupancyGate", "AcceptedByRecoveredSpecialRule"):
+for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "IsLilyPadSupportUsable", "IsFlowerPotSupportUsable", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility", "RejectedMissingNormalPlant", "type == 33", "result.PumpkinPlant != null", "RejectedByRecoveredOccupancyGate", "AcceptedByRecoveredSpecialRule", "IsSpecialGridTypeTwoPlant", "result.NormalPlant == null", "result.SupportPlant != null"):
     if required_api not in placement_resolver:
         raise SystemExit("Grid placement resolver is missing required API: " + required_api)
 
@@ -71,7 +71,7 @@ for evidence in ("case 8:", "case 9:", "case 10:", "case 12:", "case 13:", "case
         raise SystemExit("Mushroom ID evidence is missing from placement catalog: " + evidence)
 
 decision_tree = (ROOT / "docs/PLANT_PLACEMENT_DECISION_TREE.md").read_text(encoding="utf-8")
-for evidence in ("CoffeeBean (35)", "Cattail (43)", "GridType==2", "16, 19, 24, and 39", "Spikeweed (21)", "Spikerock (46)"):
+for evidence in ("CoffeeBean (35)", "Cattail (43)", "GridType==2", "16, 19, 24, and 43", "Spikeweed (21)", "Spikerock (46)"):
     if evidence not in decision_tree:
         raise SystemExit("Placement decision tree is missing corrected evidence: " + evidence)
 
@@ -94,7 +94,7 @@ print(json.dumps({
     "plant_type_catalog_entries": 29,
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "fusion_service": "preview and commit use recovered recipe database",
-    "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,39], and Board-gated repair predicate",
+    "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,43], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
     "grid_placement_resolver": "conservative placement analysis; includes CoffeeBean Fly/mushroom/raw-state gates, GraveBuster normal-occupant gate, and Spikeweed/Spikerock support-empty gate",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
