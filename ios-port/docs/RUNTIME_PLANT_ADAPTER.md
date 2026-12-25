@@ -19,7 +19,7 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - Rejected analysis cannot mutate the Board registry.
 - A successful analysis can be committed only once and only while its adapter revision remains current.
 - Commit must use the exact cell that was analyzed.
-- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding, and out-of-board rejection.
+- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding/transfer, exact-cell replacement validation, and out-of-board rejection.
 
 ## Unity prefab lifecycle hook
 
@@ -30,7 +30,8 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - `OnPlantRemoved(object)` accepts the recovered `PlantEntity.Removed` (`Action<PlantEntity>`) argument through the delegate's reference-type variance; the removed entity argument is not needed because the bridge owns its record.
 - `RefreshPlacementState(...)` copies the live flags and HealthComponent values supplied by the reconstructed component owner.
 - `NotifyRemoved()` and `OnDestroy()` unregister idempotently.
-- `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab.
+- `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab; it rejects a replacement Transform that maps to a different cell.
+- `TransferCommittedRecordTo(replacement)` first binds the committed record to the replacement bridge, then detaches the old bridge without unregistering the shared Board/Grid record. The old GameObject can subsequently be destroyed without its `OnDestroy` removing the replacement's record.
 
 The original dump declares `PlantEntity.Removed` as `Action<PlantEntity>` and `Moved` as `Action<Vector3>`. `OnDeath` and `OnDestroy` both unregister the entity from Board/Grid before flowing through `NotifyRemoved`; `NotifyMoved` invokes the Moved delegate. Because the original `PlantEntity` source/assembly is unavailable in this project, actual event subscription remains the responsibility of the reconstructed spawner/entity wrapper (for example, subscribe with a lambda that calls `bridge.NotifyRemoved()`). The bridge deliberately does not invent an original `PlantEntity` type.
 
