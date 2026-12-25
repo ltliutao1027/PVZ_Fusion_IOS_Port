@@ -38,7 +38,9 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 
 - `PVZGameEntityRuntimeHost` centralizes the recovered shared entity concepts: row/column, dying/removal state, component ownership, and health snapshot publication. The original dump's Board reference and exact component method semantics still require further recovery before adding a concrete Board field or claiming parity.
 - `PVZPlantEntityRuntimeHost` layers the plant-specific movement/removal/state/death event contract over the shared host. Its death path preserves Removed-before-Died ordering.
-- `PVZZombieEntityRuntimeHost` reuses the same component and death lifecycle. It is only a structural shell; zombie movement, attack, eating, armor, stun, and special death behavior are deliberately not invented.
+- `PVZZombieEntityRuntimeHost` reuses the shared component lifecycle and exposes a conservative snapshot of recovered `ZombieEntity` declarations: zombie type ID, `DamageCollider`, `IsAirborne`, `IgnoresGroundMines`, `deathFallbackDelay`, `HasLostArm`, `HasLostHead`, and `ZombieDeathReason`.
+- `PVZZombieDeathReason` preserves the exact recovered values: `Normal=0`, `Ash=1`, and `InstantDisappear=2`. `NotifyZombieDeath` only records the reason and enters the port-side shared removal path; it does not claim to reproduce native `Die`, `OnDeath`, body-part effects, fallback scheduling, or `FinishDeath`.
+- Native declaration evidence identifies `OnRegister`, `InitHealth`, `Die`, `OnDeath`, and `FinishDeath`; their bodies and call ordering still require targeted disassembly before behavior is implemented.
 - `PVZHealthComponentRuntime` can now attach to either plant or zombie hosts. Its damage/healing arithmetic is generic port scaffolding, not recovered original HealthComponent semantics.
 
 ## Reconstructed entity component ownership
@@ -58,3 +60,10 @@ The original dump declares `PlantEntity.Removed` as `Action<PlantEntity>` and `M
 - CobCannon validation is data-snapshot based: the adapter checks the adjacent cell and support equivalence itself. The caller still supplies the adjacent cell's GridType and terrain flags.
 - Spatial coordinate rounding and edge behavior remain provisional pending native method parity.
 - Unity compilation and Test Runner execution have not been performed. Static CI does not prove C# compilation or runtime parity.
+
+
+## ZombieEntity declaration evidence
+
+The recovered Android ARM64 IL2CPP dump identifies `ZombieEntity : GameEntity` (TypeDefIndex 14326). Its declared state includes `theZombieType`, `DamageCollider`, `IsAirborne`, `IgnoresGroundMines`, `deathFallbackDelay`, `DeathReason`, `HasLostArm`, `HasLostHead`, and a private `HealthComponent` reference. Declared lifecycle/visual methods include `OnRegister`, `InitHealth`, `Die(ZombieDeathReason)`, `OnDeath`, and `FinishDeath`. The port host exposes only declaration-backed state. Method signatures alone do not establish their side effects, timing, or ordering.
+
+The dump's `ZombieDeathReason` enum (TypeDefIndex 14327) has exactly three values: Normal=0, Ash=1, InstantDisappear=2. The EditMode source contains contract cases for those values and for the recovered state fields, but these tests have not been executed by Unity Test Runner.
