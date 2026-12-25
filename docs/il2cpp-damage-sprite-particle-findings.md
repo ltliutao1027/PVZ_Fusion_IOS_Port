@@ -82,9 +82,9 @@ Lifecycle:
 
 The dump contains two different IL2CPP types whose short name is `ParticleManager`, and at least two `Particle` declarations. One manager has the newer `ParticlePool` / `ParticleLease` / generation-based ownership API (RVA range around `0x21D...`). The other manager exposes `CreateParticle(Board, ParticleType, int, Vector3)` (RVA `0x3EFBEC0`) and delegates to the Board's `ParticlePoolManager`. Runtime code must not merge these types merely because their short names match.
 
-## Next evidence pass
+## Next implementation gate
 
-A new lookup script, `scripts/lookup_il2cpp_rva_references.py`, now searches all managed declarations for the helper call targets observed in DamageSprite and pool code. The upgraded analysis workflow will include `rva-reference-report.txt` in its artifact. This should help identify the generic helper at `0x498E1B8` and related calls without guessing their Unity API meaning.
+The primary Board ownership, row sorting, pool callbacks, and particle release/reset path are now reconstructed from Run #5. Before implementing the runtime adapter, verify the exact `Particle` field/type declarations and relevant `ParticleType`/prefab mapping from the matching `dump.cs` and system-map report. The compact artifact does not include the full `dump.cs`, so do not infer serialized prefab names or invent a type-to-prefab table. Then implement the legacy adapter and add deterministic tests for row sorting, idempotent release, pool-vs-destroy behavior, and Board disposal. Keep the newer lease/generation manager separate.
 
 
 ## Run #5 RVA cross-reference results
@@ -116,14 +116,39 @@ The DamageSprite coordinate chain is now identified: obtain the Visual transform
 
 Run #5's job completed every step successfully, including Android ARM64 disassembly, RVA cross-reference generation, report generation, and artifact upload. Run #216's scaffold validation also completed successfully. These are source-analysis and scaffold checks, not a Unity iOS build or Unity Test Runner execution.
 
-## Lifecycle inspection notes from Run #5
+## Lifecycle and ownership pass from Run #5
 
-- Legacy `Particle.InitData()` calls its cache routine, clears cached ParticleSystems, then applies the stored local transform position and rotation to its Transform; it clears `IsReleased` at the end.
-- `CacheParticle()` obtains/caches the ParticleSystem components and their main-module configuration data; it also captures transform-related state used by initialization.
-- `StopAndClear()` iterates the cached ParticleSystem collection and invokes stop/clear behavior on each non-null system.
-- `ParticlePoolManager.CreateParticle(ParticleType)` creates/obtains the particle GameObject from the type-associated prefab, initializes its legacy Particle component and Board association, then stores the type and object references used by the pool path.
-- `GetParticle()` runs the acquire callback and activates the GameObject.
-- `ReleaseParticle()` clears active Board-side references/state as appropriate, runs the pool release callback and deactivates the GameObject.
-- `DestroyParticle()` clears pool/Board references and destroys the GameObject rather than returning it to the pool.
+The Run #5 artifact was downloaded and its native disassembly inspected directly. The following evidence is specific to the legacy `Board`/`Particle` type family (RVA range around `0x3EF...`/`0x3F...`), not the newer lease-based types.
 
-These observations are still based on Android ARM64 native code. Exact Unity callback names and any high-level serialized prefab configuration must be cross-checked against the matching dump declarations before implementation.
+### Board ownership
+
+- Legacy `Board.Awake()` at RVA `0x3EFFBDC` calls `ParticlePoolManager..ctor(Board)` at `0x3EFC264`, then stores the returned manager at `Board` field offset `0x70`.
+- Legacy `Board.OnDestroy()` at RVA `0x3F021E4` reads the manager from offset `0x70` and calls `ParticlePoolManager.Dispose()` at `0x3EFCA28` when non-null.
+- This closes the ownership path: the Board creates and owns its pool manager; the manager is disposed during Board destruction. The separate newer Board implementation around RVA `0x217...` must not be conflated with this legacy Board.
+
+### Pool manager construction and callbacks
+
+- `ParticlePoolManager..ctor(Board)` stores the Board reference at offset `0x10` and initializes the `Dictionary<ParticleType,ObjectPool<Particle>>` at offset `0x18`.
+- Its constructor builds type-to-pool entries using `ObjectPool<Particle>` instances and callbacks routed to the manager's create/acquire/release/destroy methods. The disposed flag is at offset `0x20`.
+- `CreateParticle(ParticleType)` resolves the prefab for the requested type, obtains/instantiates its GameObject, attaches or initializes the legacy `Particle`, writes `particleType` at `0x20`, associates the Board at `0x30`, and initializes its pool reference at `0x38`.
+- `GetParticle(Particle)` invokes the object's acquire callback and activates its GameObject.
+- `ReleaseParticle(Particle)` checks Board-side tracking, removes the object from active tracking when applicable, invokes its release callback, and deactivates the GameObject. It is not just a blind `SetActive(false)`.
+- `DestroyParticle(Particle)` removes/detaches the object from pool ownership and destroys its GameObject rather than returning it for reuse.
+- `Dispose()` marks the manager disposed, drains/destroys pooled objects and disposes the pool/dictionary structures. Board destruction calls this method.
+
+### Legacy Particle initialization, playback, sorting and release
+
+- `CacheParticle()` at RVA `0x3F231E4` caches the primary ParticleSystem at field `0x28`, a cached ParticleSystem collection at `0x50`, renderer/sorting data at `0x58` and `0x60`, and transform position/rotation values used by `InitData()`.
+- `InitData()` at RVA `0x3F234F8` refreshes the cache, calls `StopAndClear()`, restores cached local position and rotation to the particle Transform, and clears `IsReleased` (`0x44`).
+- `Play()` at RVA `0x3F2355C` calls `CacheParticle()` and derives a row sorting base from the Board row helper (`0x3EF8C80`). If no Board is available, the fallback is `row * 100`. The SortingGroup receives `base + 2`; cached child renderers receive their cached sorting values offset by the row base. The primary ParticleSystem is played when present, and cached systems are processed as part of the same playback path.
+- `OnUpdate(dt)` at RVA `0x3F23764` exits immediately when `IsReleased` is true. Otherwise it iterates cached ParticleSystems and checks their playback state; when a system has completed, it enters `Die()`.
+- `Die()` at RVA `0x3F23864` is idempotent through `IsReleased`. If the object has a pool reference (`0x38`), it returns through the pool release callback; otherwise it clears Board-side tracking, stops/clears systems, deactivates, and follows the destruction path.
+- `ResetForPool()` at RVA `0x3F23980` calls `InitData()`, marks `IsReleased = true`, then calls `StopAndClear()` again.
+- `StopAndClear()` at RVA `0x3F23430` iterates cached ParticleSystems and applies stop/clear behavior to each non-null system.
+
+These findings provide the core row-sorting and lifecycle contract needed by a port adapter. They remain Android ARM64 evidence: exact serialized prefab contents, Unity-version behavior and iOS runtime behavior still require separate validation.
+
+
+## Run #5 artifact inspection correction
+
+The Run #5 artifact (artifact ID `17847243367`) was downloaded and inspected. This replaces earlier provisional wording where Board lifecycle and playback details had not yet been cross-checked. The verified legacy Board methods are `Board.Awake()` RVA `0x3EFFBDC` and `Board.OnDestroy()` RVA `0x3F021E4`; do not cite the newer Board methods around `0x217...` for the legacy particle-pool ownership claim.
