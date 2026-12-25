@@ -75,13 +75,20 @@ namespace PVZFusion.IOSPort.Core
 
         public bool SetHealthSnapshot(bool hasHealthComponent, float currentHealth, float maxHealth)
         {
-            if (_removed || currentHealth < 0f || maxHealth < 0f)
+            if (_removed || !IsFinite(currentHealth) || !IsFinite(maxHealth) ||
+                currentHealth < 0f || maxHealth < 0f ||
+                (hasHealthComponent && (maxHealth <= 0f || currentHealth > maxHealth)))
                 return false;
             HasHealthComponent = hasHealthComponent;
             CurrentHealth = currentHealth;
             MaxHealth = maxHealth;
             PublishStateChanged();
             return true;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         private void PublishStateChanged()
@@ -120,7 +127,9 @@ namespace PVZFusion.IOSPort.Core
             float currentHealth,
             float maxHealth)
         {
-            if (_removed)
+            if (_removed || !IsFinite(currentHealth) || !IsFinite(maxHealth) ||
+                currentHealth < 0f || maxHealth < 0f ||
+                (hasHealthComponent && (maxHealth <= 0f || currentHealth > maxHealth)))
                 return false;
 
             IsAsleep = isAsleep;
