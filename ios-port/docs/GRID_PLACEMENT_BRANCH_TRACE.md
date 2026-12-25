@@ -371,3 +371,17 @@ The C# resolver now expresses these branch-specific repair targets and moving-nu
 ### Parameter provenance correction — PotatoMine
 
 A direct re-read of the native call site at `0x3EFAAE0–0x3EFAB0C` shows that the third argument (`x2`) is loaded from `x24`, the previously captured Pumpkin-layer query result. The earlier statement that PotatoMine passes NormalPlant was incorrect. The resolver, validator and descriptions now use the Pumpkin-layer query as the `CanPlaceOrRepair` target. The moving-occupant null predicate remains the source of `allowRepair`.
+
+
+### Shared common-branch tail completion
+
+The common tail after the plant-specific gates is now represented in the resolver:
+
+1. Reject when the ignored fusion-target argument is non-null.
+2. Call `CanPlaceOrRepair` with the Pumpkin-layer query result (the native `x24` value).
+3. Set `allowRepair` from the Unity-null test of the moving-occupant argument.
+4. Return accepted only when that helper succeeds.
+
+This common tail applies to the remaining common-branch plant IDs, including the Spikeweed/Spikerock route after their dedicated Grass/support checks. The special GridType-2 IDs (16, 19, 24, 39), GraveBuster, CoffeeBean, FlowerPot, PotatoMine, Pumpkin and CobCannon retain their separate earlier branches.
+
+The PotatoMine repair target is the Pumpkin-layer query, not NormalPlant. This is confirmed by the native helper call's `x2 = x24` argument at `0x3EFAAE0`.
