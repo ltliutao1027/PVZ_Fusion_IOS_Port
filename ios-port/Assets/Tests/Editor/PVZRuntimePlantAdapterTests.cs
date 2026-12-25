@@ -76,6 +76,25 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void RefreshPlacementState_UpdatesLiveOccupancyAndHealthSnapshot()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord record;
+            adapter.TryCreateAndRegister(0, new Vector3(1.2f, -1.2f, 0f), out record);
+
+            Assert.IsTrue(adapter.RefreshPlacementState(
+                record, false, true, false, true,
+                true, false, true, true, 40f, 100f));
+
+            Assert.IsTrue(record.Placement.IsDead);
+            Assert.IsTrue(record.Placement.IsBeingGrabbed);
+            Assert.IsTrue(record.Placement.NativeState80);
+            Assert.AreEqual(40f, record.Placement.CurrentHealth);
+            Assert.AreEqual(100f, record.Placement.MaxHealth);
+        }
+
+        [Test]
         public void CobCannonCreation_RejectsSpanBeyondBoardEdge()
         {
             PVZBoardPlantRegistry board;
