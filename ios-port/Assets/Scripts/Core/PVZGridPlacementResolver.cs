@@ -56,6 +56,10 @@ namespace PVZFusion.IOSPort.Core
         public bool IsDead { get; set; }
         public bool IsOffGround { get; set; }
         public bool IsBeingGrabbed { get; set; }
+        // Raw native state bytes at offsets 0x80..0x82; names remain neutral.
+        public bool NativeState80 { get; set; }
+        public bool NativeState81 { get; set; }
+        public bool NativeState82 { get; set; }
         public bool HasHealthComponent { get; set; }
         public float CurrentHealth { get; set; }
         public float MaxHealth { get; set; }
@@ -355,8 +359,24 @@ namespace PVZFusion.IOSPort.Core
             {
                 result.FlyLayerPlant = FindPlantOnLayer(
                     cell.Occupants, PVZPlaceLayer.Fly, result.FusionTarget, movingOccupant);
-                result.Status = PVZGridPlacementStatus.RequiresSpecialPlantRule;
-                result.EvidenceNote = "CoffeeBean (35) queries the Fly layer (4) separately; the branch's occupancy/repair outcome remains to be modeled.";
+
+                // Native CoffeeBean branch requires a Fly-layer occupant,
+                // a NormalPlant in the exact IsMushroom set, and raw state
+                // bytes [0x80]=1, [0x81]=0, [0x82]=0.
+                if (result.FlyLayerPlant == null ||
+                    result.NormalPlant == null ||
+                    !PVZPlantPlacementCatalog.IsMushroom(result.NormalPlant.PlantType) ||
+                    !result.NormalPlant.NativeState80 ||
+                    result.NormalPlant.NativeState81 ||
+                    result.NormalPlant.NativeState82)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "CoffeeBean requires a Fly-layer occupant plus a NormalPlant in the exact IsMushroom set with native state bytes 0x80=1, 0x81=0, 0x82=0.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "CoffeeBean passed its recovered Fly-layer, mushroom-type, and raw native-state gates. Raw state byte meanings remain unnamed pending metadata mapping.";
                 return result;
             }
 
