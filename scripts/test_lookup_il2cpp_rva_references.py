@@ -25,10 +25,13 @@ FIXTURE = """namespace Game
 
 
 def main():
-    result = module.lookup(FIXTURE, [0x498E1B8, 0x123456])
+    result = module.lookup(FIXTURE, [0x498E1B8])
     assert 0x498E1B8 in result, result
     assert "FindVisual" in result[0x498E1B8][0]["signature"]
     assert 0x123456 not in result
+    unrelated = module.lookup(FIXTURE, [0x123456])
+    assert 0x123456 in unrelated, unrelated
+    assert "Ignore" in unrelated[0x123456][0]["signature"]
     print("PASS: native call-target RVA to managed declaration lookup")
 
 
