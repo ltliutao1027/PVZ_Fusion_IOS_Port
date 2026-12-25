@@ -11,9 +11,7 @@ namespace PVZFusion.IOSPort.Core
         RejectedMissingGrave,
         RequiresSpecialPlantRule,
         RequiresLayerCompatibility,
-        RequiresAdjacentCellValidation,
-        RejectedOccupiedLayer,
-        Allowed
+        RequiresAdjacentCellValidation
     }
 
     /// <summary>
@@ -103,6 +101,39 @@ namespace PVZFusion.IOSPort.Core
             if (recipes == null) throw new ArgumentNullException("recipes");
             _grid = grid;
             _fusionTargets = new PVZGridFusionTargetResolver(recipes);
+        }
+
+        /// <summary>
+        /// Mirrors Grid.CanPlaceOrRepair (RVA 0x3EFB018). A missing occupant
+        /// is placeable. An occupied slot is accepted only when the caller's
+        /// branch explicitly enables repair and Grid.CanRepair succeeds.
+        /// The helper does not decide which layer/occupant the caller should test.
+        /// </summary>
+        public bool CanPlaceOrRepair(
+            PVZGridPlacementOccupant occupant,
+            int incomingPlantType,
+            bool allowRepair,
+            bool wallnutFirstAidEnabled,
+            out PVZGridPlacementOccupant replacedOccupant)
+        {
+            replacedOccupant = null;
+            if (occupant == null)
+                return true;
+
+            if (!allowRepair || !occupant.HasHealthComponent)
+                return false;
+
+            if (!PVZPlantPlacementCatalog.CanRepair(
+                wallnutFirstAidEnabled,
+                incomingPlantType,
+                occupant.PlantType,
+                occupant.IsBeingGrabbed,
+                occupant.CurrentHealth,
+                occupant.MaxHealth))
+                return false;
+
+            replacedOccupant = occupant;
+            return true;
         }
 
         public PVZGridPlacementResult Analyze(
