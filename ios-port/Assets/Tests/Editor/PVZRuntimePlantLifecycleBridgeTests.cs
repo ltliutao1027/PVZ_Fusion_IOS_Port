@@ -37,7 +37,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(4, bridge.Record.Handle.Column);
                 Assert.AreEqual(2, bridge.Record.Handle.Row);
 
-                bridge.NotifyRemoved();
+                bridge.OnPlantRemoved(new object());
                 bridge.NotifyRemoved();
                 Assert.IsFalse(bridge.IsRegistered);
                 Assert.AreEqual(0, adapter.RegisteredPlantCount);
