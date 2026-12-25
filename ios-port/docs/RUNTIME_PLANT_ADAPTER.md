@@ -34,6 +34,13 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab; it rejects a replacement Transform that maps to a different cell.
 - `TransferCommittedRecordTo(replacement)` first binds the committed record to the replacement bridge, then detaches the old bridge without unregistering the shared Board/Grid record. The old GameObject can subsequently be destroyed without its `OnDestroy` removing the replacement's record.
 
+## Shared GameEntity and zombie host
+
+- `PVZGameEntityRuntimeHost` centralizes the recovered shared entity concepts: row/column, dying/removal state, component ownership, and health snapshot publication. The original dump's Board reference and exact component method semantics still require further recovery before adding a concrete Board field or claiming parity.
+- `PVZPlantEntityRuntimeHost` now layers the plant-specific movement/removal/state/death event contract over the shared host. Its death path preserves Removed-before-Died ordering.
+- `PVZZombieEntityRuntimeHost` reuses the same component and death lifecycle. It is only a structural shell; zombie movement, attack, eating, armor, stun, and special death behavior are deliberately not invented.
+- `PVZHealthComponentRuntime` can now attach to either plant or zombie hosts. Its damage/healing arithmetic is generic port scaffolding, not recovered original HealthComponent semantics.
+
 ## Reconstructed entity component ownership
 
 - `PVZEntityComponentRuntime` is the port-side base for components owned by the reconstructed plant entity.
