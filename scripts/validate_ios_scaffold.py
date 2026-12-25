@@ -290,7 +290,7 @@ chewing_runtime = (ROOT / "Assets/Scripts/Core/PVZHealWhileChewingComponentRunti
 for evidence in (
     "PVZHealWhileChewingComponentRuntime", "HealthPerSecond",
     "Mathf.FloorToInt(elapsedSeconds)", "ProcessedSeconds",
-    "health.RecoverNative(recoverValue)"
+    "health.RecoverNative(recoverValue)", "host.AttachComponent(this)"
 ):
     if evidence not in chewing_runtime:
         raise SystemExit("Chewing runtime is missing recovered timing behavior: " + evidence)
