@@ -26,14 +26,17 @@ namespace PVZFusion.IOSPort.Core
                 if (host != null)
                     host.AttachComponent(this);
             }
-            _maxHealth = Mathf.Max(1f, _maxHealth);
+            if (!IsFinite(_maxHealth) || _maxHealth <= 0f)
+                _maxHealth = 100f;
+            if (!IsFinite(_currentHealth))
+                _currentHealth = _maxHealth;
             _currentHealth = Mathf.Clamp(_currentHealth, 0f, _maxHealth);
             PublishHealth();
         }
 
         public bool Initialize(float maxHealth, float currentHealth)
         {
-            if (maxHealth <= 0f || currentHealth < 0f || Entity == null || Entity.IsRemoved)
+            if (!IsFinite(maxHealth) || !IsFinite(currentHealth) || maxHealth <= 0f || currentHealth < 0f || Entity == null || Entity.IsRemoved)
                 return false;
             _maxHealth = maxHealth;
             _currentHealth = Mathf.Clamp(currentHealth, 0f, maxHealth);
@@ -46,7 +49,7 @@ namespace PVZFusion.IOSPort.Core
         public bool ApplyDamage(float amount)
         {
             PVZPlantEntityRuntimeHost host = Entity;
-            if (amount <= 0f || host == null || host.IsRemoved || host.IsDead ||
+            if (!IsFinite(amount) || amount <= 0f || host == null || host.IsRemoved || host.IsDead ||
                 _currentHealth <= 0f)
                 return false;
 
@@ -59,7 +62,7 @@ namespace PVZFusion.IOSPort.Core
 
         public bool Heal(float amount)
         {
-            if (amount <= 0f || Entity == null || Entity.IsRemoved ||
+            if (!IsFinite(amount) || amount <= 0f || Entity == null || Entity.IsRemoved ||
                 Entity.IsDead || _currentHealth <= 0f)
                 return false;
 
@@ -73,7 +76,7 @@ namespace PVZFusion.IOSPort.Core
 
         public bool SetMaxHealth(float maxHealth, bool preserveHealthRatio)
         {
-            if (maxHealth <= 0f || Entity == null || Entity.IsRemoved)
+            if (!IsFinite(maxHealth) || maxHealth <= 0f || Entity == null || Entity.IsRemoved)
                 return false;
 
             float ratio = _maxHealth > 0f ? _currentHealth / _maxHealth : 1f;
@@ -85,6 +88,11 @@ namespace PVZFusion.IOSPort.Core
             if (_currentHealth <= 0f && !Entity.IsDead)
                 Entity.NotifyDeath();
             return true;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         private void PublishHealth()
