@@ -149,6 +149,10 @@ The stage layout is `maxHealthRatio` (offset `0x0`), `sprite` (`0x8`), `particle
 
 This behavior is now sufficiently mapped to design a faithful port, but it is **not yet implemented** in the iOS runtime. In particular, the frame-delta tolerance, selected-stage initialization semantics, particle prefab playback/positioning, and notice dispatch need to be represented together; implementing only a sprite threshold loop would be incomplete. The evidence comes from the Android ARM64 binary and does not establish iOS runtime parity.
 
+### DamageSprite runtime adapter boundary
+
+The current port-side `PVZDamageSpriteComponentRuntime` now binds the configured renderer, subscribes to the entity HealthComponent (including late component attachment), refreshes its sprite from ordered stage thresholds, and applies the recovered non-strict tolerance formula. The stage data model now also retains the native `Particle` component reference and `particleOffset` as serialized metadata. It deliberately does not instantiate that reference yet: the native `Particle` lifecycle, board/row manager registration, coordinate conversion, and cleanup contract must be recovered before playback is implemented. No Unity `ParticleSystem` substitution is made. The current implementation remains a port-side adapter and is not claimed to reproduce the native threshold-retention or particle branch fully.
+
 ### DamageSprite initialization and threshold-selection details
 
 The additional instruction-level pass confirms the initialization/notice contract:
