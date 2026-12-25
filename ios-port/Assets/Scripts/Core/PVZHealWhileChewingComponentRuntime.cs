@@ -13,6 +13,17 @@ namespace PVZFusion.IOSPort.Core
         [SerializeField, Min(0f)] private float _healthPerSecond;
         private int _processedSeconds;
 
+        private void Awake()
+        {
+            if (Entity == null)
+            {
+                PVZGameEntityRuntimeHost host = GetComponent<PVZGameEntityRuntimeHost>();
+                if (host != null) host.AttachComponent(this);
+            }
+            if (!IsFinite(_healthPerSecond) || _healthPerSecond < 0f)
+                _healthPerSecond = 0f;
+        }
+
         public float HealthPerSecond
         {
             get { return _healthPerSecond; }
