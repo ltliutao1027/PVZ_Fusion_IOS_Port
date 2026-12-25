@@ -52,3 +52,6 @@ jobs:
 
       - name: Verify native disassembly address extraction
         run: python3 scripts/test_extract_il2cpp_native_disassembly.py
+
+      - name: Verify native call-target RVA lookup
+        run: python3 scripts/test_lookup_il2cpp_rva_references.py
