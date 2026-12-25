@@ -354,3 +354,15 @@ The tail blocks resolve additional return/argument details:
 ### GraveBuster null-polarity correction
 
 The direct epilogue target is Unity `Object == null`, not a direct non-null truth test. Thus, after `hasGrave` is true, GraveBuster succeeds only when `GetNormalPlant` returns null. Any earlier statement saying it requires a non-null NormalPlant is superseded and incorrect.
+
+
+### Implemented branch outcomes after full tail decode
+
+The resolver now implements the following native tail conditions rather than leaving them as generic layer checks:
+
+- **FlowerPot (33):** NormalPlant, SupportPlant, and Pumpkin-layer results must all be null. It returns the Unity-null result of the Pumpkin-layer query.
+- **PotatoMine (4):** a usable LilyPad support rejects; otherwise the ignored fusion target must be null and `CanPlaceOrRepair` is applied to NormalPlant with `allowRepair = (moving occupant is null)`.
+- **Pumpkin (30):** if GridType is 2 and there is no usable LilyPad, NormalPlant must be Cattail (43). GridType 3 requires usable FlowerPot support (33). A NormalPlant of type CobCannon (47) rejects. The ignored fusion target must be null, then `CanPlaceOrRepair` tests the Pumpkin-layer occupant with `allowRepair = (moving occupant is null)`.
+- **CobCannon (47):** its single-cell branch rejects a non-null Pumpkin-layer occupant, requires a null ignored fusion target, and applies `CanPlaceOrRepair` to the Pumpkin-layer query. Only after this succeeds does the caller need the adjacent-cell and support-equivalence checks.
+
+The C# resolver now expresses these branch-specific repair targets and moving-null allowRepair argument. This remains a static reconstruction; the Unity scene's actual occupant snapshots and runtime behavior have not been tested.
