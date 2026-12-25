@@ -19,21 +19,32 @@ Do not confuse these with legacy/global `GridManager` TypeDefIndex 2408 or legac
 
 - `public static GridManager Instance`
 - `private Nullable<Vector2Int> highlightedGrid`
-- `public Vector3 gridStart`
+- `public Material groundView`
+- `public Vector3 gridStart` (first cell's starting corner, not its center)
+- `public Vector3 columnDirection` (X sign controls column direction; zero means +X)
+- `public Vector3 rowDirection` (Y sign controls row direction; zero means -Y)
 - `public Vector2Int gridSize`
+- `public float columnWidth`
+- `public float rowWidth`
 - `public GameObject mapPrefab`
 - `public bool showGrid`
 - `public Color gridLineColor`
 - `public float gridLineWidth`
+- `public Color highlightColor`
+- `public float highlightWidth`
+- `public float highlightFill`
 - `public int gridSortingOrder`
 - `private SpriteRenderer gridRenderer`
 - `private Sprite gridSprite`
 - `private Material gridMaterial`
+- `private Material sourceMaterial`
+- `private Material defaultMaterial`
+- `private Texture2D terrainTexture`
 - `private Grid[,] terrainSource`
 - `private GameObject mapInstance`
 - `private GameObject sourceMapPrefab`
 - `private SortingGroup mapSorting`
-- constants: `zombieOrder = 0`, `projectileOrder = 1`, `plantOrdersPerCell = 5`
+- sorting constants: `zombieOrder = 0`, `projectileOrder = 1`, `particleOrder = 2`, `previewOrder = 3`, `plantOrdersPerCell = 5`, `rowOverlayOrders = 33`
 
 ## NewPVZ.GridManager methods (34)
 
@@ -78,8 +89,12 @@ The declarations establish spatial conversion, terrain, highlight, sorting, and 
 
 Recovered `Grid` declaration (TypeDefIndex 14221):
 
+- `public int column`
+- `public int row`
 - `public GridType gridType`
 - `public List<PlantEntity> plants`
+- `public Board board`
+- `public bool hasGrave`, `hasCrater`, `hasIce`, `hasVase`
 - `CanPlace(ZombieType)`
 - `CanPlace(PlantType)`
 - `TryResolvePlantPlacement(PlantType, out PlantType, out PlantEntity, PlantEntity)`
@@ -93,7 +108,7 @@ Recovered `Grid` declaration (TypeDefIndex 14221):
 - `GetPlantOnLayer(PlaceLayer, PlantEntity, PlantEntity)`
 - `OccupiesCell(PlantEntity)`
 
-Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3.
+Recovered `GridType` values: Grass=0, Dirt=1, Water=2, Roof=3. `PlaceLayer` values are Land=0, Water=1, Pumpkin=2, Pot=3, Fly=4, LilyPad=5. `PlantPlacementRules` exposes `GetColumnSpan`, `GetPlaceLayer`, and `IsMushroom`; the inspected ARM64 body for `GetColumnSpan` returns 2 for PlantType value 47 (CobCannon), and 1 for other values.
 
 This means placement/fusion eligibility and per-cell plant occupancy belong primarily to `Grid`, not to `GridManager`. The exact layer rules, repair rules, and special Cob Cannon behavior must be recovered before porting them.
 
@@ -102,6 +117,7 @@ This means placement/fusion eligibility and per-cell plant occupancy belong prim
 Recovered NewPVZ `Board` (TypeDefIndex 14255) fields include:
 
 - `Grid[,] grids`
+- `bool hasWallnutFirstAid`
 - `List<GameEntity> plants`
 - `List<GameEntity> zombies`
 - `List<GameEntity> bullets`
@@ -122,7 +138,7 @@ Recovered Board methods include:
 - `RestartLevel()`
 - `LeaveLevel(bool victory = false)`
 
-Recovered `PlantEntity` (TypeDefIndex 14322) derives from `GameEntity`, has `PlantType thePlantType`, and an internal `Action<PlantEntity> Removed` event. `GameEntity` exposes entity component registration/query APIs.
+Recovered `GameEntity` (TypeDefIndex 14319) fields include `Board board`, `int theColumn`, `int theRow`, and `List<EntityComponent> components`. `PlantEntity` (TypeDefIndex 14322) derives from it and has `PlantType thePlantType`, placement-state flags (`isAsleep`, `isWakingUp`, `isBeingGrabbed`, `isOffGround`), plus `Removed` and `Moved` events. `GameEntity` exposes entity component registration/query APIs.
 
 The declarations support a responsibility split:
 1. `GridManager`: world/screen coordinate conversion, grid display, terrain rendering and sorting.
@@ -130,10 +146,25 @@ The declarations support a responsibility split:
 3. `Grid`: owns cell terrain type and plant occupants; determines placement/repair/fusion eligibility.
 4. `PlantEntity`: runtime plant entity and removal notification.
 
+## Native-body findings from ARM64 disassembly
+
+The following are stronger than declaration-only evidence. They were checked against `work/il2cpp-input/libil2cpp.so` in artifact #292 and the matching `dump.cs` RVAs:
+
+- `Board.RegisterPlant` RVA `0x3F03618`; `Board.UnregisterPlant` RVA `0x3F0393C`.
+- `Board.RegisterPlant` sets the plant's `board` reference to the receiving Board. If the plant already belongs to a different Board, it calls the previous Board's `UnregisterPlant` first.
+- It adds the plant to `Board.plants`, then uses the plant's inherited `theColumn` and `theRow` fields to look up occupied cells through `TryGetGrid`.
+- The registration loop covers one column for ordinary plants and two adjacent columns for CobCannon (PlantType value 47). For each found Grid, it sets `Grid.board` and adds the same PlantEntity reference to `Grid.plants`.
+- `Board.UnregisterPlant` removes the plant from `Board.plants`, iterates the same one- or two-column span, and removes the plant reference from each found Grid's `plants` list.
+- `Grid.CanPlace(ZombieType)` has a native body that returns true unconditionally. This says nothing about higher-level zombie movement/collision checks.
+- `Grid.CanPlace(PlantType)` delegates to `TryResolvePlantPlacement` with no moving plant and returns that result.
+- `PlantPlacementRules.GetColumnSpan` returns 2 only for PlantType value 47 (CobCannon), otherwise 1.
+
+These findings do not yet fully explain event subscription, health-display bookkeeping, the semantics of missing/out-of-range cells, or all failure/exception paths. Registration behavior is not a substitute for placement eligibility.
+
 ## Porting constraints and next implementation order
 
 - Keep the existing `PVZGridModel` as a deliberately simplified data model; do not claim it reproduces `Grid` placement semantics.
 - Do not put placement rules into `PVZGridManager`.
-- Next recover the bodies/field semantics for `Grid.TryResolvePlantPlacement`, `FindFusionTarget`, `CanPlaceInCell`, and Board.RegisterPlant/UnregisterPlant.
+- Next recover the remaining placement bodies: `Grid.TryResolvePlantPlacement`, `FindFusionTarget`, `CanPlaceInCell`, `CanPlaceOrRepair`, `CanRepair`, and layer lookup helpers. Board registration/unregistration now has a first-pass native-body reconstruction.
 - Then implement separate port-side components for spatial grid mapping, cell placement rules, and board/entity registration.
 - Exact world coordinate formulas, grid dimensions, terrain transitions, support-layer rules, and repair/fusion edge cases remain unverified.
