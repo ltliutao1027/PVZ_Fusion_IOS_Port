@@ -31,6 +31,7 @@ namespace PVZFusion.IOSPort.Core
         private readonly PVZBoardPlantRegistry _board;
         private readonly PVZGridSpatialLayout _layout;
         private readonly PVZGridPlacementResolver _placementResolver;
+        private long _revision;
         private readonly Dictionary<PVZBoardPlantHandle, PVZRuntimePlantRecord> _records =
             new Dictionary<PVZBoardPlantHandle, PVZRuntimePlantRecord>();
 
@@ -67,6 +68,7 @@ namespace PVZFusion.IOSPort.Core
                 return false;
 
             _records.Add(created.Handle, created);
+            _revision++;
             record = created;
             return true;
         }
@@ -81,6 +83,7 @@ namespace PVZFusion.IOSPort.Core
                 return false;
             if (!_board.MovePlant(record.Handle, cell.x, cell.y))
                 return false;
+            _revision++;
             return true;
         }
 
@@ -89,6 +92,7 @@ namespace PVZFusion.IOSPort.Core
             if (!IsRegistered(record)) return false;
             bool removed = _board.UnregisterPlant(record.Handle);
             _records.Remove(record.Handle);
+            if (removed) _revision++;
             return removed;
         }
 
@@ -123,6 +127,7 @@ namespace PVZFusion.IOSPort.Core
             state.HasHealthComponent = hasHealthComponent;
             state.CurrentHealth = currentHealth;
             state.MaxHealth = maxHealth;
+            _revision++;
             return true;
         }
 
@@ -210,6 +215,7 @@ namespace PVZFusion.IOSPort.Core
             result = _placementResolver.Analyze(
                 cellPosition.y, cellPosition.x, incomingPlantType,
                 cell, moving, wallnutFirstAidEnabled);
+            result.SnapshotRevision = _revision;
             return true;
         }
 
@@ -227,7 +233,7 @@ namespace PVZFusion.IOSPort.Core
             out PVZRuntimePlantRecord committedRecord)
         {
             committedRecord = null;
-            if (analysis == null)
+            if (analysis == null || analysis.IsCommitted || analysis.SnapshotRevision != _revision)
                 return false;
 
             bool accepted = analysis.Status == PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
@@ -282,6 +288,8 @@ namespace PVZFusion.IOSPort.Core
             }
 
             _records.Add(created.Handle, created);
+            analysis.IsCommitted = true;
+            _revision++;
             committedRecord = created;
             return true;
         }
