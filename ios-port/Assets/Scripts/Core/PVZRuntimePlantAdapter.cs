@@ -244,6 +244,8 @@ namespace PVZFusion.IOSPort.Core
             Vector2Int cell;
             if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
                 return false;
+            if (cell.y != analysis.AnalyzedRow || cell.x != analysis.AnalyzedColumn)
+                return false;
 
             int resultType = analysis.ResolvedPlantType;
             if (cell.x + PVZPlantPlacementCatalog.GetColumnSpan(resultType) > _board.ColumnCount)
