@@ -6,9 +6,14 @@ from pathlib import Path
 
 RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
 METHOD_RE = re.compile(r"\([^;{}]*\)\s*(?:;|\{\s*\})$")
+# Known call targets plus key legacy-particle lifecycle methods. Keep RVAs
+# sourced from the Run #4 Android ARM64 report; these are not iOS addresses.
 DEFAULT_TARGETS = (
     0x498E1B8, 0x498E988, 0x498E94C, 0x498D668,
     0x498CCF0, 0x4980798, 0x49833F0, 0x3F1E09C,
+    0x3EFBEC0, 0x3EFC664, 0x3EFC830, 0x3EFC870,
+    0x3EFC938, 0x3EFCA28, 0x3F0B380,
+    0x3F23430, 0x3F23864, 0x3F23980,
 )
 
 
