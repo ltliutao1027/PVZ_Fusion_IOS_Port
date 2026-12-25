@@ -29,7 +29,7 @@ namespace PVZFusion.IOSPort.Core
         public Collider2D DamageCollider { get; private set; }
         public bool IsAirborne { get; private set; }
         public bool IgnoresGroundMines { get; private set; }
-        public float DeathFallbackDelay { get; private set; } = 1f;
+        public float DeathFallbackDelay { get; private set; }
         public bool HasDeathReason { get; private set; }
         public PVZZombieDeathReason DeathReason { get; private set; }
         public bool HasLostArm { get; private set; }
