@@ -100,6 +100,8 @@ namespace PVZFusion.IOSPort.Core
         public PVZGridPlacementOccupant RepairTarget { get; internal set; }
         public PVZGridPlacementOccupant ReplacedOccupant { get; internal set; }
         public string EvidenceNote { get; internal set; }
+        internal long SnapshotRevision { get; set; }
+        internal bool IsCommitted { get; set; }
     }
 
     /// <summary>
