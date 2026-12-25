@@ -4,8 +4,8 @@ import argparse
 import re
 from pathlib import Path
 
-RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
-METHOD_RE = re.compile(r"\\([^;{}]*\\)\\s*(?:;|\\{\\s*\\})$")
+RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
+METHOD_RE = re.compile(r"\([^;{}]*\)\s*(?:;|\{\s*\})$")
 DEFAULT_TARGETS = (
     0x498E1B8, 0x498E988, 0x498E94C, 0x498D668,
     0x498CCF0, 0x4980798, 0x49833F0, 0x3F1E09C,
@@ -54,7 +54,7 @@ def main():
             for item in matches:
                 lines.append(f"dump.cs:{item['line']}: {item['signature']}")
         lines.append("")
-    Path(args.output).write_text("\\n".join(lines), encoding="utf-8")
+    Path(args.output).write_text("\n".join(lines), encoding="utf-8")
     print({"targets": len(DEFAULT_TARGETS), "matched_targets": len(found),
            "output": args.output})
 
