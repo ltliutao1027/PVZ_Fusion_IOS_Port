@@ -288,8 +288,8 @@ for evidence in (
 health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZShieldDamageMode", "Block = 0", "Bypass = 1", "HitBoth = 2",
-    "FirstArmor", "SecondArmor", "IsUnbreakable", "SetArmorSnapshot",
-    "Action<float> Damaged", "Action Changed"
+    "FirstArmor", "SecondArmor", "IsUnbreakable",
+    "Action<float> Damaged", "Action Changed", "AbsorbDamage"
 ):
     if evidence not in health_runtime:
         raise SystemExit("Health runtime is missing recovered armor contract: " + evidence)
