@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using PVZFusion.IOSPort.Data;
+
+namespace PVZFusion.IOSPort.Core
+{
+    /// <summary>
+    /// One port-side runtime record joining a stable plant identity token to
+    /// the evidence-oriented placement snapshot. It is not PlantEntity.
+    /// </summary>
+    public sealed class PVZRuntimePlantRecord
+    {
+        public PVZBoardPlantHandle Handle { get; private set; }
+        public PVZGridPlacementOccupant Placement { get; private set; }
+
+        internal PVZRuntimePlantRecord(int plantType, int column, int row)
+        {
+            Handle = new PVZBoardPlantHandle(plantType, column, row);
+            Placement = new PVZGridPlacementOccupant(plantType);
+        }
+    }
+
+    /// <summary>
+    /// Port-side bridge between spatial lookup, Board/Grid membership, and
+    /// placement analysis. Scene code supplies recovered terrain metadata and
+    /// refreshes runtime state; this adapter does not instantiate Unity plants.
+    /// </summary>
+    public sealed class PVZRuntimePlantAdapter
+    {
+        private readonly PVZBoardPlantRegistry _board;
+        private readonly PVZGridSpatialLayout _layout;
+        private readonly PVZGridPlacementResolver _placementResolver;
+        private readonly Dictionary<PVZBoardPlantHandle, PVZRuntimePlantRecord> _records =
+            new Dictionary<PVZBoardPlantHandle, PVZRuntimePlantRecord>();
+
+        public PVZRuntimePlantAdapter(
+            PVZBoardPlantRegistry board,
+            PVZGridSpatialLayout layout,
+            PVZFusionRecipeDatabase recipes)
+        {
+            if (board == null) throw new ArgumentNullException("board");
+            if (layout == null) throw new ArgumentNullException("layout");
+            if (recipes == null) throw new ArgumentNullException("recipes");
+            if (board.RowCount != layout.RowCount || board.ColumnCount != layout.ColumnCount)
+                throw new ArgumentException("Board registry and spatial layout dimensions must match.");
+            _board = board;
+            _layout = layout;
+            _placementResolver = new PVZGridPlacementResolver(
+                new PVZGridModel(board.RowCount, board.ColumnCount), recipes);
+        }
+
+        public int RegisteredPlantCount { get { return _records.Count; } }
+
+        public bool TryCreateAndRegister(int plantType, Vector3 worldPosition, out PVZRuntimePlantRecord record)
+        {
+            record = null;
+            Vector2Int cell;
+            if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
+                return false;
+
+            PVZRuntimePlantRecord created = new PVZRuntimePlantRecord(plantType, cell.x, cell.y);
+            if (!_board.RegisterPlant(created.Handle))
+                return false;
+
+            _records.Add(created.Handle, created);
+            record = created;
+            return true;
+        }
+
+        public bool TryMove(PVZRuntimePlantRecord record, Vector3 worldPosition)
+        {
+            if (!IsRegistered(record)) return false;
+            Vector2Int cell;
+            if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
+                return false;
+            if (!_board.MovePlant(record.Handle, cell.x, cell.y))
+                return false;
+            return true;
+        }
+
+        public bool Unregister(PVZRuntimePlantRecord record)
+        {
+            if (!IsRegistered(record)) return false;
+            bool removed = _board.UnregisterPlant(record.Handle);
+            _records.Remove(record.Handle);
+            return removed;
+        }
+
+        public bool TryGetRecord(PVZBoardPlantHandle handle, out PVZRuntimePlantRecord record)
+        {
+            if (handle == null)
+            {
+                record = null;
+                return false;
+            }
+            return _records.TryGetValue(handle, out record);
+        }
+
+        /// <summary>
+        /// Copies the registered cell membership into the placement snapshot,
+        /// preserving Board/Grid list order and handle identity.
+        /// Terrain flags and GridType must come from the reconstructed scene.
+        /// </summary>
+        public bool TryBuildCellState(
+            int column,
+            int row,
+            int gridType,
+            bool hasGrave,
+            bool hasCrater,
+            bool hasIce,
+            bool hasVase,
+            out PVZGridPlacementCellState cell)
+        {
+            cell = null;
+            PVZBoardPlantHandle[] handles;
+            if (!_board.TryGetGridPlants(column, row, out handles))
+                return false;
+
+            PVZGridPlacementCellState built = new PVZGridPlacementCellState(row, column)
+            {
+                GridType = gridType,
+                HasGrave = hasGrave,
+                HasCrater = hasCrater,
+                HasIce = hasIce,
+                HasVase = hasVase
+            };
+
+            for (int i = 0; i < handles.Length; i++)
+            {
+                PVZRuntimePlantRecord record;
+                if (!_records.TryGetValue(handles[i], out record))
+                    continue;
+                built.Occupants.Add(record.Placement);
+            }
+
+            cell = built;
+            return true;
+        }
+
+        public bool TryAnalyzePlacement(
+            Vector3 worldPosition,
+            int incomingPlantType,
+            int gridType,
+            bool hasGrave,
+            bool hasCrater,
+            bool hasIce,
+            bool hasVase,
+            PVZRuntimePlantRecord movingPlant,
+            bool wallnutFirstAidEnabled,
+            out PVZGridPlacementResult result)
+        {
+            result = null;
+            Vector2Int cellPosition;
+            if (!_layout.TryGetGridFromPosition(worldPosition, out cellPosition))
+                return false;
+
+            PVZGridPlacementCellState cell;
+            if (!TryBuildCellState(cellPosition.x, cellPosition.y, gridType,
+                hasGrave, hasCrater, hasIce, hasVase, out cell))
+                return false;
+
+            PVZGridPlacementOccupant moving = null;
+            if (movingPlant != null)
+            {
+                if (!IsRegistered(movingPlant))
+                    return false;
+                moving = movingPlant.Placement;
+            }
+
+            _placementResolver = _placementResolver;
+            result = _placementResolver.Analyze(
+                cellPosition.y, cellPosition.x, incomingPlantType,
+                cell, moving, wallnutFirstAidEnabled);
+            return true;
+        }
+
+        private bool IsRegistered(PVZRuntimePlantRecord record)
+        {
+            if (record == null) return false;
+            PVZRuntimePlantRecord current;
+            return _records.TryGetValue(record.Handle, out current) &&
+                   ReferenceEquals(current, record);
+        }
+    }
+}
