@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
-"""Guard the Unity raw-object reader against skipping GameObject parsing."""
+"""Guard Unity raw-object indexing against broad scene-object deserialization."""
 from pathlib import Path
 
 source = Path("scripts/analyze_unity_raw_object_index.py").read_text(encoding="utf-8")
-expected_types = (
-    "SpriteAtlas", "Sprite", "Texture2D", "GameObject", "Transform",
-    "RectTransform", "ParticleSystem", "ParticleSystemRenderer",
-    "SpriteRenderer", "SortingGroup",
+expected_asset_types = ("SpriteAtlas", "Sprite", "Texture2D")
+expected_selective_types = (
+    "GameObject", "Transform", "RectTransform", "ParticleSystem",
+    "ParticleSystemRenderer", "SpriteRenderer", "SortingGroup",
 )
-branch = next(
+eager_gate = next(
     (line.strip() for line in source.splitlines()
-     if line.strip().startswith("if typ in (") and "GameObject" in line),
+     if line.strip().startswith("if typ not in (") and "SpriteAtlas" in line),
     None,
 )
-assert branch is not None, "GameObject types must enter the Unity object read branch"
-for object_type in expected_types:
-    assert f'"{object_type}"' in branch, f"{object_type} missing from object read branch"
-assert 'data=obj.read()' in source, "Target Unity objects must be deserialized"
-assert 'row["object_name"]' in source, "Deserialized GameObject names must be retained"
-assert 'row["pointer_refs"]=walk(data)' in source, "Deserialized component PPtrs must be retained"
-print("Unity raw-object GameObject parsing contract checks passed.")
+assert eager_gate is not None, "Eager target-object gate is missing"
+for object_type in expected_asset_types:
+    assert f'"{object_type}"' in eager_gate, f"{object_type} missing from eager pass"
+for object_type in expected_selective_types:
+    assert f'"{object_type}"' not in eager_gate, f"{object_type} must not be read eagerly"
+assert "object_lookup[(fn, safe_name(getattr(obj,\"path_id\",None)))] = obj" in source
+assert 'ref.get("field_path") == "$.m_GameObject"' in source
+assert "seen_selective" in source
+assert 'typ == "GameObject" and ".m_Component" in field_path' in source
+assert '"m_Father" in field_path or "m_Children" in field_path' in source
+assert "data=obj.read()" in source
+assert 'row["object_name"]' in source
+assert 'row["pointer_refs"]=walk(data)' in source
+print("Unity raw-object selective parsing contract checks passed.")
