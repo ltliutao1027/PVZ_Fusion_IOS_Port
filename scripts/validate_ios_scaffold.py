@@ -151,7 +151,7 @@ for test_name in (
         raise SystemExit("Missing plant lifecycle bridge EditMode test: " + test_name)
 
 lifecycle_bridge = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs").read_text(encoding="utf-8")
-for required_api in ("Initialize", "BindCommittedRecord", "NotifyMoved", "RefreshPlacementState", "NotifyRemoved", "OnDestroy"):
+for required_api in ("Initialize", "BindCommittedRecord", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
     if required_api not in lifecycle_bridge:
         raise SystemExit("Plant lifecycle bridge is missing required API: " + required_api)
 
