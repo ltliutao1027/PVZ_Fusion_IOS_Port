@@ -61,6 +61,25 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void MoveCobCannonBeyondRightEdge_IsRejectedWithoutChangingOldMembership()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord record;
+            adapter.TryCreateAndRegister(47, new Vector3(5.2f, -1.2f, 0f), out record);
+
+            Assert.IsFalse(adapter.TryMove(record, new Vector3(8.2f, -1.2f, 0f)));
+
+            PVZGridPlacementCellState oldFirst;
+            PVZGridPlacementCellState oldSecond;
+            adapter.TryBuildCellState(5, 1, 0, false, false, false, false, out oldFirst);
+            adapter.TryBuildCellState(6, 1, 0, false, false, false, false, out oldSecond);
+            Assert.AreEqual(1, oldFirst.Occupants.Count);
+            Assert.AreEqual(1, oldSecond.Occupants.Count);
+            Assert.AreEqual(5, record.Handle.Column);
+        }
+
+        [Test]
         public void Unregister_RemovesRuntimeRecordAndCellOccupant()
         {
             PVZBoardPlantRegistry board;
