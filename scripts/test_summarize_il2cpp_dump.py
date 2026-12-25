@@ -154,8 +154,12 @@ def main():
         system_map = json.loads((root / "il2cpp-gameplay-system-map-report.json").read_text(encoding="utf-8"))
         systems = {item["name"]: item for item in system_map["systems"]}
         assert expected - {"BoardRow"} <= set(systems)
-        assert any("ApplyHealth(float currentHealth, float maxHealth)" in member["signature"]
-                   for member in systems["DamageSpriteComponent"]["members"])
+        apply_health = next(member for member in systems["DamageSpriteComponent"]["members"]
+                            if "ApplyHealth(float currentHealth, float maxHealth)" in member["signature"])
+        assert apply_health["rva"] == "0x00123600", apply_health
+        create_particle = next(member for member in systems["ParticleManager"]["members"]
+                               if "CreateParticle(Board board, ParticleType particleType, int theRow, Vector3 position)" in member["signature"])
+        assert create_particle["rva"] == "0x00123456", create_particle
         manager_map = systems["ParticleManager"]
         assert any("Dictionary<ParticleType, Particle> particlePrefabs" in field["declaration"]
                    for field in manager_map["fields"])
