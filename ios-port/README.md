@@ -31,6 +31,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `docs/PLANT_RUNTIME_EVIDENCE_BOUNDARIES.md`: explicitly separates legacy `Plant` from NewPVZ `PlantEntity`, and records unresolved Board registration semantics so legacy coordinates are not incorrectly reused.
 - `docs/PLANT_PLACEMENT_DECISION_TREE.md`: separates confirmed Grid placement call relationships from unresolved GraveBuster, terrain, layered-plant, repair, and CobCannon branches.
 - `docs/GRID_NATIVE_PLACEMENT_DISASSEMBLY.md`: records the recovered ARM64 control flow for `TryResolvePlantPlacement` and confirmed `CanPlaceInCell` branches.
+- `docs/BOARD_PLANT_REGISTRATION_ADAPTER.md`: evidence-backed Board/Grid registration behavior and adapter boundaries.
 - `docs/GRID_SPATIAL_LAYOUT_ADAPTER.md`: recovered spatial fields, provisional coordinate convention, and exact native parity questions for the next pass.
 - `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: details `TryResolvePlantPlacement`, `CanPlaceInCell`, repair gates, CobCannon neighbor checks, exact helper mappings, and remaining branch uncertainties.
 
@@ -50,13 +51,14 @@ The original export did not recover Unity `.unity` scene files, `.prefab` files,
 4. Configure the reflection names in `LegacySceneLifecycleBridge` only after confirming them against original metadata and serialized objects.
 5. Supply each level's actual row/column dimensions to `PVZGridModel`; do not hardcode a board size until scene evidence confirms it.
 6. Continue the NewPVZ placement path from `PVZGridPlacementResolver` and `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: keep spatial mapping in GridManager, placement/fusion eligibility in Grid, and plant collection registration in Board. The resolver is intentionally conservative and is not yet a drop-in replacement for the original `CanPlaceInCell`.
-7. Compare the native `GridManager` coordinate methods against `PVZGridSpatialLayout` before wiring input/rendering; do not treat the adapter's current rounding/center convention as verified.
-8. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
-9. Add the scenes to Build Settings in this order:
+7. Connect the Board registration adapter to the reconstructed runtime entity lifecycle, including spawn, move, removal, and board teardown; verify destroyed-entity and event ordering before claiming parity.
+8. Compare the native `GridManager` coordinate methods against `PVZGridSpatialLayout` before wiring input/rendering; do not treat the adapter's current rounding/center convention as verified.
+9. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
+10. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
    - `Assets/ANewPVZ/NewPVZ.unity`
-10. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
-11. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
+11. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
+12. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
 
 ## Evidence limits
 
