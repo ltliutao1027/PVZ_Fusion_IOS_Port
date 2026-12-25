@@ -96,7 +96,7 @@ print(json.dumps({
     "fusion_service": "preview and commit use recovered recipe database",
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,43], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
-    "grid_placement_resolver": "conservative placement analysis; includes CoffeeBean Fly/mushroom/raw-state gates, GraveBuster normal-occupant gate, and Spikeweed/Spikerock support-empty gate",
+    "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
