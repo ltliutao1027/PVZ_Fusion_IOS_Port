@@ -19,13 +19,14 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - Rejected analysis cannot mutate the Board registry.
 - A successful analysis can be committed only once and only while its adapter revision remains current.
 - Commit must use the exact cell that was analyzed.
-- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding/transfer, exact-cell replacement validation, and out-of-board rejection.
+- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding/transfer, exact-cell replacement validation, entity-host state synchronization, death/removal ordering, and out-of-board rejection.
 
-## Unity prefab lifecycle hook
+## Unity prefab lifecycle and entity event host
 
-`PVZRuntimePlantLifecycleBridge` is a port-side `MonoBehaviour` intended to be attached to reconstructed plant prefabs:
+`PVZRuntimePlantLifecycleBridge` is a port-side `MonoBehaviour` intended to be attached to reconstructed plant prefabs. `PVZPlantEntityRuntimeHost` is the companion port-side event/state host; it is not the original `NewPVZ.PlantEntity`:
 
 - `Initialize(adapter, plantType)` registers the object at its current `Transform.position`.
+- `BindEntityLifecycle(host)` subscribes the bridge to the host's `Moved`, `Removed`, and `StateChanged` events, then immediately copies the current snapshot.
 - `OnPlantMoved(Vector3)` is an event-compatible adapter for the recovered `PlantEntity.Moved` signature (`Action<Vector3>`); it reads the current transform rather than treating the event offset as an absolute position.
 - `OnPlantRemoved(object)` accepts the recovered `PlantEntity.Removed` (`Action<PlantEntity>`) argument through the delegate's reference-type variance; the removed entity argument is not needed because the bridge owns its record.
 - `RefreshPlacementState(...)` copies the live flags and HealthComponent values supplied by the reconstructed component owner.
@@ -33,12 +34,12 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab; it rejects a replacement Transform that maps to a different cell.
 - `TransferCommittedRecordTo(replacement)` first binds the committed record to the replacement bridge, then detaches the old bridge without unregistering the shared Board/Grid record. The old GameObject can subsequently be destroyed without its `OnDestroy` removing the replacement's record.
 
-The original dump declares `PlantEntity.Removed` as `Action<PlantEntity>` and `Moved` as `Action<Vector3>`. `OnDeath` and `OnDestroy` both unregister the entity from Board/Grid before flowing through `NotifyRemoved`; `NotifyMoved` invokes the Moved delegate. Because the original `PlantEntity` source/assembly is unavailable in this project, actual event subscription remains the responsibility of the reconstructed spawner/entity wrapper (for example, subscribe with a lambda that calls `bridge.NotifyRemoved()`). The bridge deliberately does not invent an original `PlantEntity` type.
+The original dump declares `PlantEntity.Removed` as `Action<PlantEntity>` and `Moved` as `Action<Vector3>`. The companion host preserves those event shapes conceptually: `Moved` carries a Vector3 offset; `Removed` is dispatched at most once; `NotifyDeath()` dispatches Removed before Died, matching the recovered `OnDeath` → `NotifyRemoved` → `NoticeType.PlantDied` order. `OnDestroy()` also enters the same at-most-once removal path. `SetRuntimeState(...)` publishes sleep/waking/grabbed/off-ground flags, neutral raw state bytes, and optional health values to the bridge snapshot. These are reconstructed port-side contracts, not proof of full original `PlantEntity` behavior.
 
 ## Deliberate boundaries
 
 - This transaction updates only the port-side data registry and placement snapshots. It does not instantiate/destroy Unity GameObjects or original PlantEntity components.
-- The caller still owns incoming seed inventory, sun/cost deductions, animation, audio, and wiring the original Moved/Removed events into the bridge.
+- The caller still owns incoming seed inventory, sun/cost deductions, animation, audio, actual original component integration, and any game-specific death effects beyond the recovered event order.
 - The caller must supply current GridType/terrain flags and refresh entity state at appropriate lifecycle points.
 - CobCannon validation is data-snapshot based: the adapter checks the adjacent cell and support equivalence itself. The caller still supplies the adjacent cell's GridType and terrain flags.
 - Spatial coordinate rounding and edge behavior remain provisional pending native method parity.
