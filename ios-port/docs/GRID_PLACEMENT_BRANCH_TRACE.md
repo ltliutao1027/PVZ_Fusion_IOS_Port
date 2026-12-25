@@ -120,3 +120,24 @@ The method:
 The support comparison is a packed-value equivalence check; the port should preserve the equality behavior rather than inventing additional plant-specific compatibility rules.
 
 These are static native-code findings only. They do not establish that the current Unity scaffold compiles or that the reconstructed scene supplies the same runtime objects.
+
+## Grid placement resolver implementation pass
+
+Added `Assets/Scripts/Core/PVZGridPlacementResolver.cs` as a conservative analyzer, not as a claim of full gameplay parity.
+
+### Confirmed logic now represented
+
+- Validate the target grid coordinate and the resolved plant's column span.
+- Resolve the first eligible fusion recipe before evaluating the resulting plant type.
+- CobCannon (47) reports `RequiresAdjacentCellValidation`; the caller must supply and validate the neighboring cell and support-layer equivalence before allowing placement.
+- GraveBuster (11) is rejected when `hasGrave` is false; when true it remains `RequiresSpecialPlantRule` because the remaining `CanPlaceOrRepair` behavior is not yet fully represented.
+- CoffeeBean (35) is routed to `RequiresSpecialPlantRule`, preserving its dedicated layer-4 occupant path.
+- Plant IDs 16, 19, 24, and 43 pass the common terrain-flag gate only when `GridType == 2`; otherwise they are rejected by the recovered gate.
+- Other types are rejected by the confirmed common gate if any of `hasGrave`, `hasCrater`, `hasIce`, or `hasVase` is set, or if `GridType` is outside 0..3 or equals 1.
+- Repair candidates use the separately decoded Board `hasWallnutFirstAid` gate and exact CanRepair predicate.
+
+### Deliberate non-decisions
+
+The resolver does not report placement success yet. A terrain-gate pass returns `RequiresLayerCompatibility` because the original method also checks normal/support/Pumpkin occupants and calls `CanPlaceOrRepair`. Those checks must be reconstructed before any caller can safely commit placement. The data snapshot also keeps `GridType` numeric rather than inventing enum labels.
+
+This keeps uncertainty explicit and prevents the port from treating incomplete evidence as permission to place a plant.
