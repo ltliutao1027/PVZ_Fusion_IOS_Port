@@ -136,6 +136,7 @@ type_counts=Counter()
 file_counts=Counter()
 targets=[]
 scriptable_objects=[]
+mono_script_identity_index={}
 object_lookup={}
 read_errors=Counter()
 mono_read_error_details=Counter()
@@ -182,6 +183,32 @@ for obj in objects:
                     if value is not None:
                         script_info[key] = safe_name(value)
             class_name = script_info.get("m_ClassName", "")
+            mono_path_id = safe_name(getattr(obj, "path_id", None))
+            data_fields = data if isinstance(data, dict) else attrs(data)
+            base_header_fields = {
+                "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset",
+                "m_GameObject", "m_Enabled", "m_EditorHideFlags", "m_Script", "m_Name"
+            }
+            custom_field_names = [
+                key for key in data_fields
+                if not key.startswith("_") and key not in base_header_fields
+            ]
+            mono_script_identity_index[(fn, mono_path_id)] = {
+                "path_id": mono_path_id,
+                "assets_file": fn,
+                "object_name": safe_name(field(data, "m_Name", "")),
+                "script": script_info,
+                "script_pointer": ptr_record(script_ptr),
+                "game_object_pointer": ptr_record(field(data, "m_GameObject")),
+                "read_mode": "typetree" if first_error is None else "base_header_fallback",
+                "serialized_field_names": [
+                    key for key in data_fields
+                    if not key.startswith("_") and key not in ("object_reader",)
+                ],
+                "custom_serialized_field_names": custom_field_names,
+                "has_custom_serialized_fields": bool(custom_field_names),
+                "byte_size": getattr(obj, "byte_size", None)
+            }
             if class_name and any(token in class_name.lower() for token in ("fusion", "recipe", "evolution", "leveldata", "particle", "board", "damage", "effect")):
                 data_fields = data if isinstance(data, dict) else attrs(data)
                 row = {"type": typ, "path_id": safe_name(getattr(obj, "path_id", None)),
@@ -405,6 +432,20 @@ while pending:
         row["read_error"]=safe_name(exc)[:300]
     targets.append(row)
 targets.sort(key=lambda x:(x["type"],x["assets_file"],int(x["path_id"]) if str(x["path_id"]).lstrip("-").isdigit() else 0))
+# Preserve script identities for every selectively read direct MonoBehaviour,
+# independently from the keyword-filtered particle/gameplay candidate list.
+direct_component_mono_behaviours = []
+for key in sorted(counted_direct_components):
+    obj = object_lookup.get(key)
+    if obj is None:
+        continue
+    direct_type = safe_name(getattr(getattr(obj, "type", None), "name", None) or getattr(obj, "type", "unknown"))
+    if direct_type != "MonoBehaviour":
+        continue
+    identity = mono_script_identity_index.get(key)
+    if identity is not None:
+        direct_component_mono_behaviours.append(identity)
+
 # Join MonoBehaviour script instances to their owning GameObjects and component lists.
 game_object_index = {
     (row["assets_file"], row["path_id"]): row
@@ -449,6 +490,9 @@ report={
   "selective_direct_component_unresolved_reference_count":selective_component_unresolved_count,
  "particle_component_links":particle_component_links,
  "particle_component_link_count":len(particle_component_links),
+ "mono_behaviour_object_count":type_counts["MonoBehaviour"],
+ "direct_component_mono_behaviour_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviours":direct_component_mono_behaviours,
  "scriptable_object_candidates":scriptable_objects,
  "scriptable_object_candidate_count":len(scriptable_objects),
  "read_errors":dict(read_errors),
@@ -469,5 +513,10 @@ print(json.dumps({"unitypy_version":report["unitypy_version"],
  "selective_direct_component_read_count":sum(selective_component_type_counts.values()),
  "selective_direct_component_unresolved_reference_count":selective_component_unresolved_count,
  "scriptable_object_candidate_count":len(scriptable_objects),
+ "direct_component_mono_behaviour_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviour_script_classes":dict(Counter(
+     item.get("script", {}).get("m_ClassName", "unknown")
+     for item in direct_component_mono_behaviours
+ )),
  "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),"mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "report":str(OUT)},ensure_ascii=False,indent=2))
