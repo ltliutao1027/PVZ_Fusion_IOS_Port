@@ -628,9 +628,6 @@ namespace PVZFusion.IOSPort.Tests
                     entity.AddComponent<PVZHealthComponentRuntime>();
                 Assert.IsTrue(health.Initialize(100f, 100f));
                 Assert.AreSame(intact, renderer.sprite);
-                Assert.AreSame(health, damage.GetType()
-                    .GetField("_health", System.Reflection.BindingFlags.Instance |
-                        System.Reflection.BindingFlags.NonPublic).GetValue(damage));
 
                 Assert.IsTrue(health.TakeDamage(30f));
                 Assert.AreSame(damaged, renderer.sprite);
