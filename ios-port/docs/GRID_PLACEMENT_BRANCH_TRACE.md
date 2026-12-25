@@ -296,3 +296,23 @@ The register data flow also corrects an earlier ambiguous note: the PlantType co
 - These predicates are later consumed by the type/GridType-specific branches; they are not universal placement permissions.
 
 The Pumpkin-layer result remains an independent query and is inspected in later branch blocks.
+
+
+### Support occupant state predicates and branch matrix (native trace)
+
+The support query result is held in `x26`. Two independent predicates are derived from this selected support occupant:
+
+- Support PlantType 16 (LilyPad): `IsLilyPadSupportUsable = occupant exists && type == 16 && byte[0x82] == 0`.
+- Support PlantType 33 (FlowerPot): `IsFlowerPotSupportUsable = occupant exists && type == 33 && byte[0x82] == 0`.
+
+These are not inferred from the Pumpkin-layer query. The port result now exposes both booleans, while retaining the neutral raw-state representation.
+
+Additional control-flow facts visible in the current native trace:
+
+- For Spikeweed (21) and Spikerock (46), the dedicated branch requires GridType 0 and rejects any non-null SupportPlant.
+- In the support-dependent branch, a usable LilyPad predicate bypasses the GridType-2/Pumpkin-only sub-branch.
+- When that LilyPad predicate is false and GridType is 2, the branch admits only incoming Pumpkin (30), then requires a non-null NormalPlant whose PlantType is 43 (Cattail) before proceeding to the repair/occupancy checks.
+- The later FlowerPot predicate is consumed in a separate GridType-3 / Pumpkin (30) path. It is not a general permission for FlowerPot placement.
+- Incoming FlowerPot (33) has a distinct branch that checks NormalPlant and SupportPlant independently; its final repair target is still being traced.
+
+Do not collapse these predicates into a generic “support exists” rule. The native method uses first-match support selection (LilyPad first, otherwise Pot), then checks type and grabbed state.
