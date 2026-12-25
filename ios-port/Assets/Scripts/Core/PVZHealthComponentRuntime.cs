@@ -1,7 +1,16 @@
+using System;
 using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
 {
+    /// <summary>Recovered enum values only; native damage routing is not implemented.</summary>
+    public enum PVZShieldDamageMode
+    {
+        Block = 0,
+        Bypass = 1,
+        HitBoth = 2
+    }
+
     /// <summary>
     /// Reconstructed health component for port-side plant entities.
     /// Damage/healing rules are intentionally generic until plant-specific
@@ -15,6 +24,28 @@ namespace PVZFusion.IOSPort.Core
 
         public float CurrentHealth { get { return _currentHealth; } }
         public float MaxHealth { get { return _maxHealth; } }
+        public float FirstArmor { get; private set; }
+        public float SecondArmor { get; private set; }
+        public bool IsUnbreakable { get; private set; }
+
+        // Original dump declares these event shapes. Invocation conditions
+        // are unknown, so generic damage methods deliberately do not raise them.
+        public event Action<float> Damaged;
+        public event Action Changed;
+
+        /// <summary>Stores declaration-backed armor data only; no depletion or routing.</summary>
+        public bool SetArmorSnapshot(float firstArmor, float secondArmor, bool unbreakable)
+        {
+            if (!IsFinite(firstArmor) || !IsFinite(secondArmor) ||
+                firstArmor < 0f || secondArmor < 0f ||
+                Entity == null || Entity.IsRemoved)
+                return false;
+
+            FirstArmor = firstArmor;
+            SecondArmor = secondArmor;
+            IsUnbreakable = unbreakable;
+            return true;
+        }
         public bool IsAlive { get { return _currentHealth > 0f && Entity != null && !Entity.IsDead; } }
 
         private void Awake()
@@ -104,6 +135,13 @@ namespace PVZFusion.IOSPort.Core
         protected override void OnAttached()
         {
             PublishHealth();
+        }
+
+        protected override void OnDestroy()
+        {
+            Damaged = null;
+            Changed = null;
+            base.OnDestroy();
         }
 
         protected override void OnDetached()
