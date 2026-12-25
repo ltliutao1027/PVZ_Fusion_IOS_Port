@@ -223,3 +223,10 @@ The same Run #5 disassembly also resolves the initial-threshold question left op
 The port runtime now initializes its cached threshold to negative infinity, matching the legacy native constructor write (bit pattern 0xFF800000 at field offset 0x40). Each successful ApplyHealth retains the previous threshold and reports a damage transition only when the selected threshold is finite, the new threshold is lower than the previous threshold, and deltaTime is greater than zero. Recovery to a higher threshold, an unchanged threshold, and zero-delta-time refreshes do not report a damage transition. The selected stage Particle component is exposed only for that transition; no spawn or pool operation is fabricated.
 
 Editor test source now covers constructor initialization, initial synchronization, downward damage transition, upward recovery, unchanged threshold, and zero delta time. These are authored NUnit tests; they are not evidence of Unity Test Runner execution. The scaffold CI validates source/contracts but does not compile or execute Unity EditMode tests.
+
+
+## Serialized asset-analysis extension for legacy particle mapping
+
+The Unity raw-object index now retains additional MonoBehaviour candidates whose resolved script class names contain `Particle`, `Board`, `Damage`, or `Effect`, in addition to the existing fusion/configuration classes. Each candidate records the script PPtr (when UnityPy exposes it), bounded serialized field summaries, and nested PPtr references. This is intended to surface serialized Board, particle-manager, DamageSprite, and effect references that were previously filtered out of the raw-object report.
+
+This is a discovery pass, not a recovered mapping: UnityPy may only expose base MonoBehaviour headers when custom typetrees are unavailable, and a script-class name or PPtr does not prove which runtime prefab is selected. The next manual Unity asset-analysis run must be inspected for particle-related scriptable candidates, their referenced GameObjects/Transforms, and any stable links to the legacy enum IDs 0–21. If those links are absent, the mapping remains unresolved rather than guessed.
