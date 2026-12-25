@@ -67,11 +67,22 @@ def summarize(folder):
             cursor += 1
             if opened and depth <= 0:
                 break
+        enum_values = []
+        if match.group(1) == "enum":
+            for offset, enum_line in enumerate(block[1:], 2):
+                value = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\\s*(?:=\\s*([^,]+))?,?\\s*$", enum_line)
+                if value:
+                    enum_values.append({
+                        "name": value.group(1),
+                        "value": value.group(2).strip() if value.group(2) else None,
+                        "line": index + offset,
+                    })
         focused_types.append({
             "kind": match.group(1),
             "name": match.group(2),
             "line_number": index + 1,
             "declaration_block": block,
+            "enum_values": enum_values,
         })
     result["status"] = "dump_generated"
     result["dump_cs"] = {
