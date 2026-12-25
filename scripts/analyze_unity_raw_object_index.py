@@ -180,11 +180,11 @@ for obj in objects:
                     if value is not None:
                         script_info[key] = safe_name(value)
             class_name = script_info.get("m_ClassName", "")
-            if class_name and any(token in class_name.lower() for token in ("fusion", "recipe", "evolution", "leveldata")):
+            if class_name and any(token in class_name.lower() for token in ("fusion", "recipe", "evolution", "leveldata", "particle", "board", "damage", "effect")):
                 data_fields = data if isinstance(data, dict) else attrs(data)
                 row = {"type": typ, "path_id": safe_name(getattr(obj, "path_id", None)),
                        "assets_file": fn, "byte_size": getattr(obj, "byte_size", None),
-                       "script": script_info, "object_name": safe_name(field(data, "m_Name", ""))}
+                       "script": script_info, "script_pointer": ptr_record(script_ptr), "object_name": safe_name(field(data, "m_Name", ""))}
                 try:
                     row["serialized_fields"] = {k: compact_value(v) for k, v in list(data_fields.items())[:120]
                                                 if not k.startswith("_") and k not in ("object_reader", "m_Script")}
