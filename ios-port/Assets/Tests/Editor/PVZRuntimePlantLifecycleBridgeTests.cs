@@ -610,10 +610,8 @@ namespace PVZFusion.IOSPort.Tests
                 body.transform.SetParent(visual.transform, false);
                 SpriteRenderer renderer = body.AddComponent<SpriteRenderer>();
 
-                PVZHealthComponentRuntime health =
-                    entity.AddComponent<PVZHealthComponentRuntime>();
-                Assert.IsTrue(health.Initialize(100f, 100f));
-
+                // Attach DamageSprite before HealthComponent. The entity host must
+                // resolve this late dependency when HealthComponent is attached.
                 PVZDamageSpriteComponentRuntime damage =
                     entity.AddComponent<PVZDamageSpriteComponentRuntime>();
                 damage.VisualRoot = visual.transform;
@@ -625,10 +623,14 @@ namespace PVZFusion.IOSPort.Tests
                     new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.75f, Sprite = damaged },
                     new PVZDamageSpriteStageRuntime { MaxHealthRatio = 0.5f, Sprite = critical }
                 };
-                Assert.IsTrue(damage.RefreshVisualBinding());
-                Assert.IsTrue(damage.RefreshHealthBinding());
-                Assert.IsTrue(damage.RefreshFromEntityHealth());
+
+                PVZHealthComponentRuntime health =
+                    entity.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsTrue(health.Initialize(100f, 100f));
                 Assert.AreSame(intact, renderer.sprite);
+                Assert.AreSame(health, damage.GetType()
+                    .GetField("_health", System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic).GetValue(damage));
 
                 Assert.IsTrue(health.TakeDamage(30f));
                 Assert.AreSame(damaged, renderer.sprite);
