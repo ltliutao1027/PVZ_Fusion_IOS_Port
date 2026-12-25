@@ -172,3 +172,8 @@ The final comparison in `CanPlaceCobCannon` requires the two cells' `GetSupportP
 ### Corrected GridType==2 bitmask decode
 
 A fresh numeric decode of the native 64-bit mask at `CanPlaceInCell` shows set bits `16, 19, 24, 39` (not 43). The earlier list mistakenly inferred 43 from its Water place-layer mapping. These are separate concepts: Cattail (43) maps to Water in `GetPlaceLayer`, but it is not selected by this GridType==2 bitmask. The resolver now uses the exact ID set 16, 19, 24, and 39.
+
+
+### CobCannon pair completion helper
+
+The native `CanPlaceCobCannon` path first requires the adjacent Grid, then requires `CanPlaceInCell(47, ...)` to succeed on that adjacent cell, and finally compares the two cells' `GetSupportPlant` results. The code now exposes `CanCompleteCobCannonPair` to combine those three verified prerequisites. It does not pretend to implement the adjacent cell's own `CanPlaceInCell` decision tree; the caller must supply that result from the separately reconstructed single-cell rule engine.
