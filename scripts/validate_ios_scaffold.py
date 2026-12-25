@@ -275,6 +275,19 @@ for path in ROOT.rglob("*.cs"):
     if source.count("{") != source.count("}"):
         raise SystemExit(f"Unbalanced brace count in {path}")
 
+health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
+for evidence in (
+    "PVZShieldDamageMode", "Block = 0", "Bypass = 1", "HitBoth = 2",
+    "FirstArmor", "SecondArmor", "IsUnbreakable", "SetArmorSnapshot",
+    "Action<float> Damaged", "Action Changed"
+):
+    if evidence not in health_runtime:
+        raise SystemExit("Health runtime is missing recovered armor contract: " + evidence)
+
+health_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
+if "HealthComponent_StoresRecoveredArmorAndShieldModeContracts" not in health_tests:
+    raise SystemExit("Missing recovered HealthComponent armor contract test")
+
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZZombieDeathReason", "Normal = 0", "Ash = 1", "InstantDisappear = 2",
