@@ -73,10 +73,7 @@ namespace PVZFusion.IOSPort.Core
             NativeState80 = nativeState80;
             NativeState81 = nativeState81;
             NativeState82 = nativeState82;
-            if (!SetHealthSnapshot(hasHealthComponent, currentHealth, maxHealth))
-                return false;
-            PublishStateChanged();
-            return true;
+            return SetHealthSnapshot(hasHealthComponent, currentHealth, maxHealth);
         }
 
         public override bool NotifyDeath()
