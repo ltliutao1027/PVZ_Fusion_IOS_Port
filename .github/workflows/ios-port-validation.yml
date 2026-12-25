@@ -58,3 +58,6 @@ jobs:
 
       - name: Verify focused IL2CPP declaration extraction
         run: python3 scripts/test_extract_il2cpp_particle_declarations.py
+
+      - name: Verify DamageSprite threshold transition contracts
+        run: python3 scripts/test_damage_sprite_contracts.py
