@@ -9,6 +9,9 @@ namespace PVZFusion.IOSPort.Core
         RejectedOutOfBounds,
         RejectedByRecoveredTerrainGate,
         RejectedMissingGrave,
+        RejectedMissingNormalPlant,
+        RejectedByRecoveredOccupancyGate,
+        AcceptedByRecoveredSpecialRule,
         RequiresSpecialPlantRule,
         RequiresLayerCompatibility,
         RequiresAdjacentCellValidation
@@ -336,8 +339,15 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                result.Status = PVZGridPlacementStatus.RequiresSpecialPlantRule;
-                result.EvidenceNote = "GraveBuster passed the grave gate; its remaining CanPlaceOrRepair outcome is not fully modeled.";
+                if (result.NormalPlant == null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedMissingNormalPlant;
+                    result.EvidenceNote = "Native GraveBuster branch returns the GetNormalPlant result after the hasGrave gate; an empty NormalPlant result therefore rejects placement.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a non-null GetNormalPlant result, then returns true.";
                 return result;
             }
 
@@ -384,6 +394,13 @@ namespace PVZFusion.IOSPort.Core
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredTerrainGate;
                     result.EvidenceNote = "Spikeweed (21) and Spikerock (46) require GridType 0 (Grass) in their dedicated native branch.";
+                    return result;
+                }
+
+                if (result.SupportPlant != null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "The native Spikeweed/Spikerock branch rejects a non-null GetSupportPlant result after the Grass gate.";
                     return result;
                 }
             }
