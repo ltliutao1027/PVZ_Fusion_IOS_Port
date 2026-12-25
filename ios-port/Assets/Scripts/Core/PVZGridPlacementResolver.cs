@@ -418,9 +418,12 @@ namespace PVZFusion.IOSPort.Core
             // there is no moving occupant.
             if (type == 4)
             {
+                PVZGridPlacementOccupant potatoRepairTarget;
+                bool potatoCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
+                    movingOccupant == null, wallnutFirstAidEnabled, out potatoRepairTarget);
+                result.RepairTarget = potatoRepairTarget;
                 if (result.IsLilyPadSupportUsable || result.FusionTarget != null ||
-                    !CanPlaceOrRepair(result.NormalPlant, type, movingOccupant == null,
-                        wallnutFirstAidEnabled, out result.RepairTarget))
+                    !potatoCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
                     result.EvidenceNote = "PotatoMine rejects usable LilyPad support and requires a null fusion target before CanPlaceOrRepair(NormalPlant, allowRepair = moving is null).";
@@ -437,9 +440,12 @@ namespace PVZFusion.IOSPort.Core
             // adjacent Grid/support pair is a separate caller-side condition.
             if (type == 47)
             {
+                PVZGridPlacementOccupant cobRepairTarget;
+                bool cobCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
+                    movingOccupant == null, wallnutFirstAidEnabled, out cobRepairTarget);
+                result.RepairTarget = cobRepairTarget;
                 if (result.PumpkinPlant != null || result.FusionTarget != null ||
-                    !CanPlaceOrRepair(result.PumpkinPlant, type, movingOccupant == null,
-                        wallnutFirstAidEnabled, out result.RepairTarget))
+                    !cobCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
                     result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query and no ignored fusion target; CanPlaceOrRepair is evaluated on the Pumpkin-layer occupant.";
@@ -455,6 +461,11 @@ namespace PVZFusion.IOSPort.Core
             // Pumpkin-layer occupant through CanPlaceOrRepair.
             if (type == 30)
             {
+                PVZGridPlacementOccupant pumpkinRepairTarget;
+                bool pumpkinCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
+                    movingOccupant == null, wallnutFirstAidEnabled, out pumpkinRepairTarget);
+                result.RepairTarget = pumpkinRepairTarget;
+
                 if (!result.IsLilyPadSupportUsable && cell.GridType == 2 &&
                     (result.NormalPlant == null || result.NormalPlant.PlantType != 43))
                 {
@@ -472,8 +483,7 @@ namespace PVZFusion.IOSPort.Core
 
                 if ((result.NormalPlant != null && result.NormalPlant.PlantType == 47) ||
                     result.FusionTarget != null ||
-                    !CanPlaceOrRepair(result.PumpkinPlant, type, movingOccupant == null,
-                        wallnutFirstAidEnabled, out result.RepairTarget))
+                    !pumpkinCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
                     result.EvidenceNote = "Pumpkin rejects a CobCannon NormalPlant, requires no ignored fusion target, and tests the Pumpkin-layer occupant via CanPlaceOrRepair.";
