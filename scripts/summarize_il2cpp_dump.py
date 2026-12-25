@@ -48,7 +48,7 @@ def summarize(folder):
     # method signatures, offsets and RVAs without shipping the 170MB dump.
     focused_types = []
     declaration = re.compile(
-        r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|\\s)+)?"
+        r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*"
         r"(class|struct|enum|interface)\\s+([^\\s:{<]+)"
     )
     for index, line in enumerate(lines):
@@ -57,13 +57,15 @@ def summarize(folder):
             continue
         block = [line.strip()[:500]]
         depth = line.count("{") - line.count("}")
+        opened = "{" in line
         cursor = index + 1
         while cursor < len(lines) and len(block) < 500:
             current = lines[cursor]
             block.append(current.strip()[:500])
             depth += current.count("{") - current.count("}")
+            opened = opened or "{" in current
             cursor += 1
-            if depth <= 0 and "{" in line:
+            if opened and depth <= 0:
                 break
         focused_types.append({
             "kind": match.group(1),
