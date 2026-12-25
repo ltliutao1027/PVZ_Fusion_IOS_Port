@@ -1,52 +1,60 @@
 # Plant Placement Decision Tree — Evidence and Remaining Work
 
-This note separates confirmed native behavior from unresolved branches. It is a research boundary, not an implementation of the original placement algorithm.
+This note separates confirmed native behavior from unresolved branches. It is a research boundary, not a claim that the complete original placement algorithm has been implemented.
 
 ## Confirmed call relationships
 
 - `Grid.CanPlace(PlantType)` delegates to `TryResolvePlantPlacement` with no moving plant and returns its boolean result.
-- `Grid.FindFusionTarget` scans the cell's `plants` list in list order, skips the moving entity, requires `OccupiesCell`, rejects `isBeingGrabbed`, and returns the first recipe match.
-- `Grid.OccupiesCell` rejects entities that are dying or `isOffGround`.
-- `Grid.GetNormalPlant` selects the first occupying Land/Water-layer entity after excluding the ignored and moving entities.
-- `Grid.GetSupportPlant` checks LilyPad first, then Pot.
-- `Grid.GetPlantOnLayer` matches the layer returned by `PlantPlacementRules.GetPlaceLayer`, with ignored/moving/non-occupying entities excluded.
-- `Grid.CanPlaceOrRepair` may return an existing occupant via its `repaired` out parameter when repair is enabled and `CanRepair` succeeds.
-- `Grid.CanRepair` accepts only same-type Wall-nut (3), Tall-nut (1020), or Pumpkin (30), rejects grabbed occupants, and requires current health < floor(2 * MaxHealth / 3).
-- CobCannon (47) has a two-column span; the inspected other plant types have a one-column span.
+- `TryResolvePlantPlacement` validates Board/grid identity, resolves the first fusion target, checks the resolved type's column span, calls `CanPlaceInCell`, and additionally calls `CanPlaceCobCannon` for type 47.
+- `FindFusionTarget` scans the cell's plant list in order, skips the moving entity, requires a live occupying entity, rejects grabbed candidates, and returns the first recipe match.
+- `OccupiesCell` rejects null/destroyed Unity objects, dying entities, and off-ground plants. It does not itself reject grabbed plants.
+- `GetNormalPlant` selects the first occupying Land/Water-layer entity after excluding the ignored and moving entities.
+- `GetSupportPlant` checks LilyPad first, then Pot.
+- `GetPlantOnLayer` matches the exact layer returned by `PlantPlacementRules.GetPlaceLayer`, after excluding ignored/moving/non-occupying entities.
+- `CanPlaceOrRepair` returns true for an empty tested slot. For an occupied slot it can return true only when repair is enabled and `CanRepair` succeeds; it then writes that exact occupant to the repaired out parameter.
+- `CanRepair` requires Board.hasWallnutFirstAid, a HealthComponent, a non-grabbed occupant, equal incoming/occupant type, type 3 (Wall-nut), 1020 (Tall-nut), or 30 (Pumpkin), positive MaxHealth, and CurrentHealth < floor(2 * MaxHealth / 3).
+- CobCannon (47) has a two-column span and requires a neighboring Grid, a successful neighboring `CanPlaceInCell(47,...)`, and equivalent support-plant presence/type across the two cells. The native path also rejects grabbed support plants.
 
 ## Confirmed layer mapping
 
 | Plant type ID | Name | PlaceLayer |
 |---:|---|---|
-| 16 | LilyPad | LilyPad |
-| 19 | TangleKelp | Water |
-| 24 | SeaShroom | Water |
-| 30 | Pumpkin | Pumpkin |
-| 33 | FlowerPot | Pot |
-| 43 | Cattail | Fly |
-| Other observed values | — | Land |
+| 16 | LilyPad | LilyPad (5) |
+| 19 | TangleKelp | Water (1) |
+| 24 | SeaShroom | Water (1) |
+| 30 | Pumpkin | Pumpkin (2) |
+| 33 | FlowerPot | Pot (3) |
+| 35 | CoffeeBean | Fly (4) |
+| 43 | Cattail | Water (1) |
+| Other observed values | — | Land (0) |
 
-## Not yet proven — do not implement as game rules yet
+Important: CoffeeBean (35), not Cattail (43), maps to Fly. Cattail is Water. The separate GridType==2 bitmask branch selects exact IDs 16, 19, 24, and 39; this is not the same thing as the PlaceLayer mapping.
 
-- The complete branch order and return semantics of `TryResolvePlantPlacement`.
-- How `CanPlaceInCell` combines normal-plant, support-plant, fusion, and repair candidates.
-- Whether GraveBuster (and the grave terrain flag) has special placement eligibility, and the exact predicate.
-- Whether FlowerPot is required on Roof, how it interacts with existing occupants, and whether it is treated as support in every case.
-- The exact Water/LilyPad/TangleKelp/SeaShroom/Cattail compatibility matrix.
-- The exact Pumpkin overlay constraints and whether it can wrap each eligible plant category.
-- CobCannon's two-cell validation: required neighbor state, terrain equality, occupancy constraints, and failure rollback.
-- How terrain flags (grave, crater, ice, vase) affect placement and whether they are checked before or after fusion lookup.
-- Whether preview/UI state is mutated during resolution or only after a successful placement.
-- Out-of-bounds/missing-grid behavior and all null/exception paths.
+## Confirmed terrain/type gates in CanPlaceInCell
+
+- Grid fields: `hasGrave`, `hasCrater`, `hasIce`, `hasVase`, and `gridType`.
+- The common branch rejects any of the four terrain flags, GridType outside 0..3, or GridType==1.
+- A distinct native bitmask branch selects PlantType IDs 16, 19, 24, and 39; after the terrain-flag checks it requires GridType==2.
+- Spikeweed (21) and Spikerock (46) have a dedicated gate requiring GridType==0 after the common terrain gate.
+- GraveBuster (11), CoffeeBean (35), PotatoMine (4), Pumpkin (30), FlowerPot (33), and CobCannon (47) have explicit type-specific branches. Their complete occupancy/repair outcomes must be interpreted from each branch's call and return flow; a type comparison alone is not enough to infer permission.
+
+## Current port implementation boundary
+
+`PVZGridPlacementResolver` currently resolves fusion, the recovered first-match occupant queries, confirmed terrain gates, and explicit unresolved statuses. It exposes normal/support/Pumpkin/Fly query results and the repair helper, but it deliberately does not return placement success for unresolved layer branches.
+
+The following are still not proven completely:
+- The exact per-type selection of NormalPlant, SupportPlant, PumpkinPlant, and FlyLayerPlant passed to `CanPlaceOrRepair`.
+- The complete compatibility matrix for Land, Water, LilyPad, Pot, Pumpkin, and Fly occupants.
+- The exact PotatoMine, GraveBuster, CoffeeBean, Pumpkin, and FlowerPot branch return conditions.
+- The complete interaction of fusion target and repair target for every branch.
+- Whether all recovered conditions match runtime behavior in the reconstructed Unity scene.
+
+The static scaffold validator is not a C# compiler. No Unity compilation or gameplay parity test has been completed.
 
 ## Next native-analysis sequence
 
-1. Recover the full ARM64 body and basic-block boundaries for `Grid.TryResolvePlantPlacement`.
-2. Follow each conditional branch into `CanPlaceInCell`, `CanPlaceCobCannon`, `CanPlaceOrRepair`, `FindFusionTarget`, `GetNormalPlant`, and `GetSupportPlant`.
-3. Recover the relevant enum comparisons and field reads for `hasGrave`, `hasCrater`, `hasIce`, and `hasVase`.
-4. Build a branch table with input conditions, called helper, out-parameter writes, and return value.
-5. Only then implement a port-side placement resolver and tests for each recovered branch.
-
-## Current implementation boundary
-
-The existing `PVZGridModel`, `PVZPlantPlacementCatalog`, `PVZGridFusionTargetResolver`, and `PVZPlantFusionService` are partial port-side components. They do not yet form an integrated placement pipeline. The static scaffold validator is not a C# compiler, and no Unity compile or gameplay test has been completed.
+1. Reconstruct each basic block of `CanPlaceInCell` with branch target, tested occupant, helper arguments, out-parameter writes, and return polarity.
+2. Decode each helper predicate used by those blocks, rather than inferring behavior from plant names.
+3. Convert the recovered branch table into focused tests before allowing the resolver to report success.
+4. Integrate the single-cell decision with CobCannon's adjacent-cell call.
+5. Run one consolidated static workflow check; Unity compilation remains a separate macOS/Unity requirement.
