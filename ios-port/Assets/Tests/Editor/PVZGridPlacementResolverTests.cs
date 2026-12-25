@@ -231,6 +231,85 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void PlacementService_CommitsAcceptedSingleCellPlacement()
+        {
+            PVZGridPlacementService service = new PVZGridPlacementService(
+                _grid, new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+                {
+                    recipes = new PVZFusionRecipe[0]
+                }));
+            PVZGridPlacementCellState cell = Cell();
+
+            PVZGridPlacementCommitResult result = service.TryPlace(
+                1, 1, 0, cell, null, false);
+
+            Assert.AreEqual(PVZGridPlacementCommitStatus.Committed, result.Status);
+            Assert.AreEqual(1, _grid.GetPlantCount(1, 1));
+            Assert.AreEqual(0, _grid.GetPlantCount(1, 1) - 1 + cell.Occupants[0].PlantType);
+            Assert.AreEqual(0, cell.Occupants[0].PlantType);
+        }
+
+        [Test]
+        public void PlacementService_ReplacesExactFusionTargetSlot()
+        {
+            PVZGridModel grid = new PVZGridModel(5, 9);
+            grid.TryAddPlantType(1, 1, 1);
+            PVZFusionRecipeDatabase recipes = new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+            {
+                recipes = new[] { new PVZFusionRecipe { incoming = 0, existing = 1, result = 1000 } }
+            });
+            PVZGridPlacementService service = new PVZGridPlacementService(grid, recipes);
+            PVZGridPlacementCellState cell = Cell();
+            cell.Occupants.Add(Plant(1));
+
+            PVZGridPlacementCommitResult result = service.TryPlace(
+                1, 1, 0, cell, null, false);
+
+            int[] types;
+            Assert.AreEqual(PVZGridPlacementCommitStatus.Committed, result.Status);
+            Assert.IsTrue(grid.TryGetPlantTypes(1, 1, out types));
+            CollectionAssert.AreEqual(new[] { 1000 }, types);
+            Assert.AreEqual(1000, cell.Occupants[0].PlantType);
+        }
+
+        [Test]
+        public void PlacementService_RefusesStaleSnapshotWithoutMutation()
+        {
+            PVZGridPlacementService service = new PVZGridPlacementService(
+                _grid, new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+                {
+                    recipes = new PVZFusionRecipe[0]
+                }));
+            _grid.TryAddPlantType(1, 1, 2);
+            PVZGridPlacementCellState stale = Cell();
+
+            PVZGridPlacementCommitResult result = service.TryPlace(
+                1, 1, 0, stale, null, false);
+
+            Assert.AreEqual(PVZGridPlacementCommitStatus.SnapshotMismatch, result.Status);
+            Assert.AreEqual(1, _grid.GetPlantCount(1, 1));
+            Assert.AreEqual(0, stale.Occupants.Count);
+        }
+
+        [Test]
+        public void PlacementService_DefersCobCannonUntilAdjacentValidation()
+        {
+            PVZGridPlacementService service = new PVZGridPlacementService(
+                _grid, new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+                {
+                    recipes = new PVZFusionRecipe[0]
+                }));
+            PVZGridPlacementCellState cell = Cell();
+
+            PVZGridPlacementCommitResult result = service.TryPlace(
+                1, 1, 47, cell, null, false);
+
+            Assert.AreEqual(PVZGridPlacementCommitStatus.RequiresAdjacentCellValidation, result.Status);
+            Assert.AreEqual(0, _grid.GetPlantCount(1, 1));
+            Assert.AreEqual(0, cell.Occupants.Count);
+        }
+
+        [Test]
         public void CobCannonPair_RequiresNeighborPlacementAndEquivalentSupport()
         {
             Assert.IsTrue(PVZGridPlacementResolver.CanCompleteCobCannonPair(true, true, null, null));
