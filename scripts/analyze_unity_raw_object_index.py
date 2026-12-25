@@ -136,6 +136,7 @@ type_counts=Counter()
 file_counts=Counter()
 targets=[]
 scriptable_objects=[]
+object_lookup={}
 read_errors=Counter()
 mono_read_error_details=Counter()
 objects=list(env.objects)
@@ -143,6 +144,7 @@ for obj in objects:
     typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
     typ=safe_name(typ)
     fn=file_name(obj)
+    object_lookup[(fn, safe_name(getattr(obj,"path_id",None)))]=obj
     type_counts[typ]+=1
     file_counts[fn]+=1
     if typ == "MonoBehaviour":
@@ -197,11 +199,11 @@ for obj in objects:
             error_key = type(exc).__name__ + ": " + safe_name(exc)[:180]
             mono_read_error_details[error_key] += 1
         continue
-    if typ not in ("SpriteAtlas","Sprite","Texture2D","GameObject","Transform","RectTransform","ParticleSystem","ParticleSystemRenderer","SpriteRenderer","SortingGroup"):
+    if typ not in ("SpriteAtlas","Sprite","Texture2D"):
         continue
     row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
          "assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
-    if typ in ("SpriteAtlas","Sprite","Texture2D","GameObject","Transform","RectTransform","ParticleSystem","ParticleSystemRenderer","SpriteRenderer","SortingGroup"):
+    if typ in ("SpriteAtlas","Sprite","Texture2D"):
         try:
             data=obj.read()
             row["data_class"]=type(data).__name__
@@ -322,6 +324,51 @@ for obj in objects:
             row["read_error"]=safe_name(exc)[:300]
     targets.append(row)
 
+# Selectively deserialize particle owners, attached components, and Transform ancestry.
+selective_types={"GameObject","Transform","RectTransform","ParticleSystem",
+                 "ParticleSystemRenderer","SpriteRenderer","SortingGroup"}
+pending=[]
+for component in scriptable_objects:
+    for ref in component.get("pointer_refs", []):
+        if ref.get("field_path") == "$.m_GameObject" and ref.get("path_id") not in (None,"0"):
+            pending.append((component["assets_file"], ref["path_id"]))
+seen_selective=set()
+while pending:
+    key=pending.pop()
+    if key in seen_selective:
+        continue
+    seen_selective.add(key)
+    obj=object_lookup.get(key)
+    if obj is None:
+        continue
+    typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
+    if typ not in selective_types:
+        continue
+    fn=key[0]
+    row={"type":typ,"path_id":key[1],"assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
+    try:
+        data=obj.read()
+        data_fields=data if isinstance(data,dict) else attrs(data)
+        row["data_class"]=type(data).__name__
+        row["object_name"]=safe_name(data_fields.get("m_Name",""))
+        row["top_level_fields"]={k:compact_value(v) for k,v in list(data_fields.items())[:100]
+                                 if not k.startswith("_") and k not in ("object_reader",)}
+        row["pointer_refs"]=walk(data)
+        for ref in row["pointer_refs"]:
+            pid=ref.get("path_id")
+            field_path=ref.get("field_path","")
+            if pid in (None,"0"):
+                continue
+            if typ == "GameObject" and ".m_Component" in field_path:
+                pending.append((fn,pid))
+            elif typ in ("Transform","RectTransform") and (
+                "m_Father" in field_path or "m_Children" in field_path
+            ):
+                pending.append((fn,pid))
+    except Exception as exc:
+        read_errors[typ]+=1
+        row["read_error"]=safe_name(exc)[:300]
+    targets.append(row)
 targets.sort(key=lambda x:(x["type"],x["assets_file"],int(x["path_id"]) if str(x["path_id"]).lstrip("-").isdigit() else 0))
 # Join MonoBehaviour script instances to their owning GameObjects and component lists.
 game_object_index = {
@@ -366,7 +413,7 @@ report={
  "read_errors":dict(read_errors),
  "mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "limitations":[
-  "This report indexes objects exposed by UnityPy from the input bundle; it does not claim all external files or serialized dependencies are loaded.",
+  "This report indexes SpriteAtlas/Sprite/Texture2D objects and selectively follows particle owner GameObjects, attached components, and Transform ancestry; it does not deserialize every scene object.",
   "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
   "Texture2D metadata is read for object names, dimensions, and references where exposed by UnityPy; pixel extraction and atlas reconstruction are not performed."
  ]
