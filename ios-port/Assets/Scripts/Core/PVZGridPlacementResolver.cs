@@ -277,6 +277,7 @@ namespace PVZFusion.IOSPort.Core
                 if (occupant == null) continue;
                 PVZPlantOccupant candidate = new PVZPlantOccupant(occupant.PlantType)
                 {
+                    IsUnityObjectNull = occupant.IsUnityObjectNull,
                     IsDead = occupant.IsDead,
                     IsOffGround = occupant.IsOffGround,
                     IsBeingGrabbed = occupant.IsBeingGrabbed
