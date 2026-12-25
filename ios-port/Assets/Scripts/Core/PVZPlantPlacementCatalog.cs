@@ -17,14 +17,13 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
-    /// Small, evidence-backed subset of NewPVZ.PlantPlacementRules and Grid.CanRepair.
-    /// This does not replace the full Grid placement/fusion algorithm.
+    /// Evidence-backed helpers recovered from NewPVZ.PlantPlacementRules and Grid.
+    /// This is not the complete Grid placement decision tree.
     /// </summary>
     public static class PVZPlantPlacementCatalog
     {
         /// <summary>
-        /// Recovered GetColumnSpan behavior: CobCannon (47) spans two columns;
-        /// all other observed enum values span one.
+        /// CobCannon (47) spans two columns; all other observed types span one.
         /// </summary>
         public static int GetColumnSpan(int plantType)
         {
@@ -32,7 +31,9 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
-        /// Recovered GetPlaceLayer mapping. Unlisted plant types use Land.
+        /// Exact switch behavior recovered from PlantPlacementRules.GetPlaceLayer
+        /// (RVA 0x3EFB2E4). Notably CoffeeBean (35) is Fly, while Cattail (43)
+        /// is Water; do not infer layers from display names.
         /// </summary>
         public static PVZPlaceLayer GetPlaceLayer(int plantType)
         {
@@ -40,26 +41,30 @@ namespace PVZFusion.IOSPort.Core
             {
                 case 16: return PVZPlaceLayer.LilyPad;
                 case 19:
-                case 24: return PVZPlaceLayer.Water;
+                case 24:
+                case 43: return PVZPlaceLayer.Water;
                 case 30: return PVZPlaceLayer.Pumpkin;
                 case 33: return PVZPlaceLayer.Pot;
-                case 43: return PVZPlaceLayer.Fly;
+                case 35: return PVZPlaceLayer.Fly;
                 default: return PVZPlaceLayer.Land;
             }
         }
 
         /// <summary>
-        /// Recovered Grid.CanRepair predicate. The caller must already have
-        /// resolved a non-null occupant and any surrounding placement conditions.
+        /// Recovered Grid.CanRepair predicate. The Board feature flag is an
+        /// independent prerequisite; callers must pass its current value.
         /// </summary>
         public static bool CanRepair(
+            bool wallnutFirstAidEnabled,
             int incomingPlantType,
             int occupantPlantType,
             bool isBeingGrabbed,
             float currentHealth,
             float maxHealth)
         {
-            if (isBeingGrabbed || incomingPlantType != occupantPlantType)
+            if (!wallnutFirstAidEnabled ||
+                isBeingGrabbed ||
+                incomingPlantType != occupantPlantType)
                 return false;
 
             if (incomingPlantType != 3 &&
@@ -67,8 +72,35 @@ namespace PVZFusion.IOSPort.Core
                 incomingPlantType != 30)
                 return false;
 
+            if (maxHealth <= 0f)
+                return false;
+
             float repairThreshold = (float)Math.Floor((2f * maxHealth) / 3f);
             return currentHealth < repairThreshold;
+        }
+
+        /// <summary>
+        /// Exact ID set decoded from PlantPlacementRules.IsMushroom
+        /// (RVA 0x3EFAFC8): 8, 9, 10, 12-15, 24, 31, and 42.
+        /// </summary>
+        public static bool IsMushroom(int plantType)
+        {
+            switch (plantType)
+            {
+                case 8:
+                case 9:
+                case 10:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                case 24:
+                case 31:
+                case 42:
+                    return true;
+                default:
+                    return false;
+            }
         }
     }
 }
