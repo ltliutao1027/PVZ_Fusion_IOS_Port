@@ -197,7 +197,7 @@ for obj in objects:
             error_key = type(exc).__name__ + ": " + safe_name(exc)[:180]
             mono_read_error_details[error_key] += 1
         continue
-    if typ not in ("SpriteAtlas","Sprite","Texture2D"):
+    if typ not in ("SpriteAtlas","Sprite","Texture2D","GameObject","Transform","RectTransform","ParticleSystem","ParticleSystemRenderer","SpriteRenderer","SortingGroup"):
         continue
     row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
          "assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
@@ -309,6 +309,13 @@ for obj in objects:
                     except Exception:
                         continue
                 row["sprite_serialized_identity"] = identity_fields
+            if typ in ("GameObject","Transform","RectTransform","ParticleSystem","ParticleSystemRenderer","SpriteRenderer","SortingGroup"):
+                data_fields = data if isinstance(data, dict) else attrs(data)
+                row["object_name"] = safe_name(data_fields.get("m_Name", ""))
+                row["top_level_fields"] = {
+                    k: compact_value(v) for k, v in list(data_fields.items())[:100]
+                    if not k.startswith("_") and k not in ("object_reader",)
+                }
             row["pointer_refs"]=walk(data)
         except Exception as exc:
             read_errors[typ]+=1
@@ -316,6 +323,33 @@ for obj in objects:
     targets.append(row)
 
 targets.sort(key=lambda x:(x["type"],x["assets_file"],int(x["path_id"]) if str(x["path_id"]).lstrip("-").isdigit() else 0))
+# Join MonoBehaviour script instances to their owning GameObjects and component lists.
+game_object_index = {
+    (row["assets_file"], row["path_id"]): row
+    for row in targets if row["type"] == "GameObject"
+}
+particle_component_links = []
+for component in scriptable_objects:
+    game_object_ptr = next((ref for ref in component.get("pointer_refs", [])
+                            if ref.get("field_path") == "$.m_GameObject"), None)
+    if not game_object_ptr or game_object_ptr.get("path_id") in (None, "0"):
+        continue
+    owner = game_object_index.get((component["assets_file"], game_object_ptr["path_id"]))
+    particle_component_links.append({
+        "component_path_id": component["path_id"],
+        "component_class": component.get("script", {}).get("m_ClassName"),
+        "namespace": component.get("script", {}).get("m_Namespace"),
+        "assembly": component.get("script", {}).get("m_AssemblyName"),
+        "assets_file": component["assets_file"],
+        "game_object_path_id": game_object_ptr["path_id"],
+        "game_object_found": owner is not None,
+        "game_object_name": owner.get("object_name") if owner else None,
+        "game_object_component_refs": [
+            ref for ref in (owner.get("pointer_refs", []) if owner else [])
+            if ".m_Component" in ref.get("field_path", "")
+        ]
+    })
+
 report={
  "input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "environment_object_count":len(objects),
@@ -325,6 +359,8 @@ report={
  "target_object_counts":dict(Counter(x["type"] for x in targets)),
  "target_objects":targets,
  "target_object_total":len(targets),
+ "particle_component_links":particle_component_links,
+ "particle_component_link_count":len(particle_component_links),
  "scriptable_object_candidates":scriptable_objects,
  "scriptable_object_candidate_count":len(scriptable_objects),
  "read_errors":dict(read_errors),
