@@ -33,9 +33,9 @@ The three occupant query results are held separately throughout the decision tre
 ## CanPlaceOrRepair (RVA `0x3EFB018`)
 
 - Always clears the `repaired` out parameter first.
-- If the occupant is null, returns false.
-- If repair is not allowed, returns false.
-- If `CanRepair(occupant, incomingType)` returns true, writes the occupant to `repaired` and returns true.
+- If the occupant is null, returns true (empty slot).
+- If the occupant is non-null and repair is not allowed, returns false.
+- If repair is enabled and `CanRepair(occupant, incomingType)` returns true, writes the occupant to `repaired` and returns true.
 - Otherwise returns false.
 
 ## CanRepair (RVA `0x3EFB0E4`)
@@ -177,3 +177,29 @@ A fresh numeric decode of the native 64-bit mask at `CanPlaceInCell` shows set b
 ### CobCannon pair completion helper
 
 The native `CanPlaceCobCannon` path first requires the adjacent Grid, then requires `CanPlaceInCell(47, ...)` to succeed on that adjacent cell, and finally compares the two cells' `GetSupportPlant` results. The code now exposes `CanCompleteCobCannonPair` to combine those three verified prerequisites. It does not pretend to implement the adjacent cell's own `CanPlaceInCell` decision tree; the caller must supply that result from the separately reconstructed single-cell rule engine.
+
+
+### Compiler-generated occupant query predicates
+
+The dump identifies the two compiler-generated predicates and their native bodies:
+
+- `Grid.<>c__DisplayClass17_0.<GetNormalPlant>b__0` at RVA `0x3EFB21C`.
+- `Grid.<>c__DisplayClass19_0.<GetPlantOnLayer>b__0` at RVA `0x3EFB350`.
+
+Both predicates apply the same initial filters in source-list order:
+
+1. Candidate is not the `ignored` entity.
+2. Candidate is not the `moving` entity.
+3. Candidate passes `Grid.OccupiesCell`.
+4. They do **not** independently reject a grabbed candidate.
+
+`OccupiesCell` (RVA `0x3EFACC0`) rejects null/destroyed Unity objects, entities whose `GameEntity.dying` flag is set (exposed as `IsDead`), and `PlantEntity.isOffGround`. It does not inspect `isBeingGrabbed`.
+
+The predicates then diverge:
+
+- `GetNormalPlant`: accepts candidates whose `GetPlaceLayer(plantType) < 2`, i.e. Land (0) or Water (1).
+- `GetPlantOnLayer(layer)`: accepts only exact `GetPlaceLayer(plantType) == layer`.
+
+`GetSupportPlant` uses the exact-layer query for LilyPad (5) first, and only falls back to Pot (3) if no LilyPad candidate is found. The port resolver now implements `FindNormalPlant`, `FindPlantOnLayer`, and `FindSupportPlant` with these filters and first-match ordering.
+
+This corrects an easy-to-miss distinction: grabbed-state filtering belongs to selected later placement branches, not to the shared occupant-query predicates themselves.
