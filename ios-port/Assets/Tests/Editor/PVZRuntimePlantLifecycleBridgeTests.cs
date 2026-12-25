@@ -311,6 +311,41 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void ZombieEntity_UsesSharedComponentAndDeathLifecycle()
+        {
+            GameObject gameObject = new GameObject("ZombieEntityRuntimeHost");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie =
+                    gameObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+
+                Assert.IsTrue(zombie.SetGridPosition(4, 2));
+                Assert.AreEqual(4, zombie.TheColumn);
+                Assert.AreEqual(2, zombie.TheRow);
+                Assert.AreEqual(1, zombie.ComponentCount);
+                Assert.AreSame(health, zombie.GetEntityComponent<PVZHealthComponentRuntime>());
+
+                bool diedAfterRemoval = false;
+                zombie.EntityDied += delegate(PVZGameEntityRuntimeHost entity)
+                {
+                    diedAfterRemoval = entity.IsRemoved &&
+                                       entity.ComponentCount == 0;
+                };
+                Assert.IsTrue(health.ApplyDamage(100f));
+                Assert.IsTrue(zombie.IsDead);
+                Assert.IsTrue(zombie.IsRemoved);
+                Assert.IsTrue(diedAfterRemoval);
+                Assert.IsFalse(health.Heal(10f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
