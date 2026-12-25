@@ -90,6 +90,40 @@ namespace PVZFusion.IOSPort.Core
             return removed;
         }
 
+        /// <summary>
+        /// Refreshes the evidence-oriented state copied from a live Unity
+        /// PlantEntity. Raw byte fields intentionally retain neutral names.
+        /// </summary>
+        public bool RefreshPlacementState(
+            PVZRuntimePlantRecord record,
+            bool isUnityObjectNull,
+            bool isDead,
+            bool isOffGround,
+            bool isBeingGrabbed,
+            bool nativeState80,
+            bool nativeState81,
+            bool nativeState82,
+            bool hasHealthComponent,
+            float currentHealth,
+            float maxHealth)
+        {
+            if (!IsRegistered(record))
+                return false;
+
+            PVZGridPlacementOccupant state = record.Placement;
+            state.IsUnityObjectNull = isUnityObjectNull;
+            state.IsDead = isDead;
+            state.IsOffGround = isOffGround;
+            state.IsBeingGrabbed = isBeingGrabbed;
+            state.NativeState80 = nativeState80;
+            state.NativeState81 = nativeState81;
+            state.NativeState82 = nativeState82;
+            state.HasHealthComponent = hasHealthComponent;
+            state.CurrentHealth = currentHealth;
+            state.MaxHealth = maxHealth;
+            return true;
+        }
+
         public bool TryGetRecord(PVZBoardPlantHandle handle, out PVZRuntimePlantRecord record)
         {
             if (handle == null)
