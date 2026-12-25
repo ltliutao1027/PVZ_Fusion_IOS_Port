@@ -154,3 +154,12 @@ Review of the successful artifact exposed a metric edge case: an object first re
 The parser now tracks successfully read objects separately from direct-component identities. A repeated queue entry can therefore add the direct-component count exactly once without re-reading the object. Missing direct component references are also counted once. This changes accounting only; it does not broaden traversal or deserialize additional scene objects.
 
 Next stage: use the 152 MonoBehaviour component identities and 112 script candidates to prioritize serialized payload decoding (TypeTree/typeless data and MonoScript mapping), while keeping the confirmed Board-scoped legacy particle path separate from the newer lease-based manager. Do not schedule another full asset extraction merely to repeat Run #297; first improve the parser and evidence contracts, then run one targeted validation when the code is ready.
+
+
+## Direct MonoBehaviour script inventory follow-up
+
+The raw-object parser now maintains a script-identity index for MonoBehaviour objects independently of the keyword-filtered particle/gameplay candidate list. After selective GameObject component traversal, it emits a dedicated `direct_component_mono_behaviours` inventory containing only MonoBehaviours that were actually reached as direct components of the selected owners.
+
+Each inventory row records the object path and serialized file, object name, MonoScript class/namespace/assembly when resolvable, the stored `m_Script` and `m_GameObject` pointers, whether UnityPy used normal TypeTree reading or the base-header fallback, and the visible serialized field names. Fields outside the known Unity MonoBehaviour base header are reported as candidate custom serialized fields; this is evidence of field availability, not proof that every custom field is semantically decoded.
+
+The separate particle/gameplay candidate list remains keyword-filtered and continues to drive the bounded owner/hierarchy traversal. The new inventory does not enqueue additional GameObjects, expand Transform ancestry, or trigger a second full asset scan. This lets the next report account for all direct MonoBehaviour components without turning script inventory into an unbounded scene traversal.
