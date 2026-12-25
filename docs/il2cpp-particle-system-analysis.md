@@ -163,3 +163,10 @@ The raw-object parser now maintains a script-identity index for MonoBehaviour ob
 Each inventory row records the object path and serialized file, object name, MonoScript class/namespace/assembly when resolvable, the stored `m_Script` and `m_GameObject` pointers, whether UnityPy used normal TypeTree reading or the base-header fallback, and the visible serialized field names. Fields outside the known Unity MonoBehaviour base header are reported as candidate custom serialized fields; this is evidence of field availability, not proof that every custom field is semantically decoded.
 
 The separate particle/gameplay candidate list remains keyword-filtered and continues to drive the bounded owner/hierarchy traversal. The new inventory does not enqueue additional GameObjects, expand Transform ancestry, or trigger a second full asset scan. This lets the next report account for all direct MonoBehaviour components without turning script inventory into an unbounded scene traversal.
+
+
+## Direct MonoBehaviour inventory coverage diagnostics
+
+The parser now reports the number of successfully read direct MonoBehaviour components independently from the number of rows emitted in the script-identity inventory. It also reports how many direct components are missing an identity row, how many inventory rows lack a resolved MonoScript class name, how many expose candidate custom serialized fields, and the TypeTree-versus-base-header-fallback distribution.
+
+These counters prevent a partial inventory from being mistaken for complete script identity coverage. The custom-field count remains a structural signal only: it does not claim that field values or gameplay semantics have been decoded. The next full Unity asset analysis should compare these counters against the Run #297 baseline of 152 direct MonoBehaviours and inspect unresolved identities before selecting a TypeTree/serialized-file mapping strategy.
