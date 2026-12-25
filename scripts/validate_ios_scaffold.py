@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Static preflight for the partial Unity iOS source scaffold; not a C# compiler."""
+import json
+from pathlib import Path
+
+ROOT = Path("ios-port")
+REQUIRED = [
+    ROOT / "ProjectSettings/ProjectVersion.txt",
+    ROOT / "Packages/manifest.json",
+    ROOT / "Assets/Scripts/Compatibility/LegacySceneLifecycleBridge.cs",
+    ROOT / "Assets/Scripts/Compatibility/LegacySceneLifetimeHost.cs",
+    ROOT / "Assets/Scripts/Core/PVZManagerContracts.cs",
+    ROOT / "Assets/Scripts/Core/PVZManagerBootstrap.cs",
+    ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
+    ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
+    ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
+    ROOT / "Assets/Editor/IOSPortPreflight.cs",
+]
+missing = [str(path) for path in REQUIRED if not path.is_file()]
+if missing:
+    raise SystemExit("Missing iOS scaffold files:\n - " + "\n - ".join(missing))
+
+manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
+if not isinstance(manifest.get("dependencies"), dict):
+    raise SystemExit("Unity package manifest has no dependencies object.")
+
+version = (ROOT / "ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-8")
+if "m_EditorVersion: 2022.3.62f1" not in version:
+    raise SystemExit("ProjectVersion.txt does not target Unity 2022.3.62f1.")
+
+# Lightweight delimiter sanity check only. Strings/comments are not parsed,
+# so this is deliberately not reported as C# compilation.
+for path in ROOT.rglob("*.cs"):
+    source = path.read_text(encoding="utf-8")
+    if source.count("{") != source.count("}"):
+        raise SystemExit(f"Unbalanced brace count in {path}")
+
+print(json.dumps({
+    "status": "passed",
+    "required_files": len(REQUIRED),
+    "csharp_files_checked": len(list(ROOT.rglob("*.cs"))),
+    "unity_editor": "2022.3.62f1",
+    "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
+}, indent=2))
