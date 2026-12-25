@@ -275,6 +275,16 @@ for path in ROOT.rglob("*.cs"):
     if source.count("{") != source.count("}"):
         raise SystemExit(f"Unbalanced brace count in {path}")
 
+native_health_evidence = (ROOT / "docs/RUNTIME_PLANT_ADAPTER.md").read_text(encoding="utf-8")
+for evidence in (
+    "TakeDamage(float, ZombieDeathReason, ShieldDamageMode, bool)",
+    "0x3F0A7BC", "0x3F0B11C", "0x3F11400", "0x3F0B1B4",
+    "FirstArmorComponent", "SecondArmorComponent",
+    "Block", "Bypass", "HitBoth", "Damaged(float)",
+):
+    if evidence not in native_health_evidence:
+        raise SystemExit("Native HealthComponent evidence is missing: " + evidence)
+
 health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZShieldDamageMode", "Block = 0", "Bypass = 1", "HitBoth = 2",
