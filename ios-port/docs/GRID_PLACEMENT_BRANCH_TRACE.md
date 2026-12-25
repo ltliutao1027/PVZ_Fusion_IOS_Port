@@ -329,3 +329,14 @@ The tail of `CanPlaceInCell` (RVA `0x3EFA900–0x3EFAB24`) gives these additiona
 - **CobCannon (47):** its single-cell branch rejects when a Pumpkin-layer occupant exists, before the caller performs the second-cell validation.
 
 The method tail calls `CanPlaceOrRepair` with different occupant references depending on the branch (including the Pumpkin-layer result and NormalPlant result). The boolean argument is derived from ignored/moving-object null checks. The exact argument mapping and all allow-repair polarities are not yet considered complete; the resolver therefore continues to report unresolved compatibility rather than general success for these paths.
+
+
+### Important null-check polarity correction (native direct call)
+
+A final review of the GraveBuster epilogue confirms that RVA `0x3EFA664` tail-branches to Unity `Object == null` (helper `0x49840D4`) with the `GetNormalPlant` result in `x0`. Therefore the true rule is:
+
+- `hasGrave == false` → reject.
+- `hasGrave == true` and `NormalPlant != null` → reject.
+- `hasGrave == true` and `NormalPlant == null` → accept.
+
+This reverses the earlier written interpretation that required a NormalPlant. The resolver and validator status have been corrected to `RejectedExistingNormalPlant`. The old opposite wording in earlier history is superseded by this direct helper-target trace.
