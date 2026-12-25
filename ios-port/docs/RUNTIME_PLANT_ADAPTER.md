@@ -85,3 +85,27 @@ The matching `HealthComponent` declaration (TypeDefIndex 14289) includes private
 ## HealthComponent armor declaration adapter
 
 The port-side health component now preserves the recovered `FirstArmor`, `SecondArmor`, and `unbreakable` state concepts, plus the exact `ShieldDamageMode` values `Block=0`, `Bypass=1`, and `HitBoth=2`. The declared `Damaged(Action<float>)` and `Changed(Action)` event shapes are exposed but intentionally not raised by generic damage methods: their exact invocation conditions and ordering have not yet been recovered. `SetArmorSnapshot` only stores validated snapshot data; it does not perform armor depletion, shield routing, or native damage semantics. A static contract test covers the fields and enum values. Unity Test Runner execution remains outstanding.
+
+
+## HealthComponent native combat pass (Android ARM64)
+
+Artifact `pvz-unity-assets-analysis` (run 51751193601, artifact 17836043225) was restored and the matching `dump.cs` and Android ARM64 `libil2cpp.so` were inspected together. This confirms the following native entry points for TypeDefIndex 14289:
+
+- `HealthComponent.TakeDamage(float, ZombieDeathReason, ShieldDamageMode, bool)`: RVA `0x3F0A7BC`.
+- `HealthComponent.RefreshArmor()`: RVA `0x3F0B11C`.
+- `HealthComponent.Recover(float)`: RVA `0x3F11400`.
+- `ArmorComponent.AbsorbDamage(float, bool)`: RVA `0x3F0B1B4`.
+
+The declaration corrects an important modeling detail: `HealthComponent.FirstArmor` and `SecondArmor` are references to `FirstArmorComponent` and `SecondArmorComponent`, not numeric armor values. Each armor component inherits `ArmorComponent`, whose `maxHealth` is at offset `0x18`, `Health` at `0x38`, `Changed` delegate at `0x40`, and damage-sprite reference at `0x48`. The health component stores the two armor-component references at offsets `0x20` and `0x28`; its own health and max health are at `0x18` and `0x1C`, event delegates at `0x30` and `0x38`, and `unbreakable` at `0x40`.
+
+The disassembled `TakeDamage` control flow establishes these rules:
+
+- Non-positive damage is ignored. A missing entity, an already-dying entity, or `unbreakable` also exits without applying damage.
+- The second armor component is considered unless the mode is `Bypass`. The first armor component is then considered when present.
+- `Block` forwards the remaining amount from second armor into first armor. `HitBoth` sends the original amount to first armor even after second armor is processed, so both armor layers can take the full hit. `Bypass` skips second armor and proceeds to first armor.
+- `ArmorComponent.AbsorbDamage` subtracts at most the armor's current health, publishes the armor's Changed delegate when armor health changes, updates its damage-sprite state, and returns unabsorbed damage only when the overflow argument is enabled; otherwise it returns zero after absorption.
+- Remaining damage is applied to HealthComponent health with a zero floor. The method then updates zombie body visuals and, on the death path, dispatches `ZombieEntity.Die(deathReason)`. The method also contains a `Damaged(float)` delegate call whose argument is the measured health loss, not the original incoming hit.
+
+The restored `Recover(float)` entry point increases the health property through its setter, updates zombie body visuals, and continues into entity/notice and visual feedback paths. Those downstream calls are not yet mapped to named high-level effects, so no stronger claim is made here. `RefreshArmor()` resolves the first and second armor components from the owning entity and assigns the references; exact subscription/initialization side effects still require a complete call-path pass.
+
+This is native-body evidence from the Android build, not an iOS binary or Unity runtime test. The port-side `PVZHealthComponentRuntime` still has a simplified float armor snapshot API and generic damage behavior; it must not be treated as a faithful implementation. The next implementation pass must replace that snapshot model with component references and reproduce armor absorption, health loss, delegate ordering, recovery, and zombie death propagation together. No Unity compilation or NUnit/EditMode execution is claimed.
