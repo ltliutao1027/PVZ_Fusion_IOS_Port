@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Tests for focused IL2CPP native-disassembly address extraction."""
+import importlib.util
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("extract_il2cpp_native_disassembly.py")
+spec = importlib.util.spec_from_file_location("native_disassembly", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+FIXTURE = """namespace Game
+{
+    public class ParticleManager
+    {
+        // RVA: 0x00123456
+        // Offset: 0x00123456
+        public Particle CreateParticle(Board board, ParticleType type, int row, Vector3 position);
+    }
+
+    public class DamageSpriteComponent
+    {
+        // RVA: 0x003F0B380
+        public void ApplyHealth(float currentHealth, float maxHealth);
+    }
+
+    public class UnrelatedManager
+    {
+        // RVA: 0x00111111
+        public void Ignore();
+    }
+}
+"""
+
+
+def main():
+    methods = module.parse_target_methods(FIXTURE)
+    assert len(methods) == 2, methods
+    assert methods[0]["type"] == "ParticleManager"
+    assert methods[0]["rva"] == 0x00123456
+    assert "CreateParticle" in methods[0]["signature"]
+    assert methods[1]["type"] == "DamageSpriteComponent"
+    assert methods[1]["rva"] == 0x003F0B380
+    segments = [
+        {"p_type": "PT_LOAD", "p_vaddr": 0x1000, "p_filesz": 0x2000, "p_offset": 0x400},
+        {"p_type": "PT_LOAD", "p_vaddr": 0x5000, "p_filesz": 0x100, "p_offset": 0x3000},
+    ]
+    assert module.map_rva_to_file_offset(0x1234, segments) == 0x634
+    assert module.map_rva_to_file_offset(0x5001, segments) == 0x3001
+    assert module.map_rva_to_file_offset(0x9000, segments) is None
+    print("PASS: target method RVAs and ELF PT_LOAD address mapping")
+
+
+if __name__ == "__main__":
+    main()
