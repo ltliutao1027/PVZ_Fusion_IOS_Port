@@ -412,7 +412,7 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // PotatoMine uses NormalPlant as its repair/occupancy target.
+            // PotatoMine shares the native Pumpkin-layer repair target used by the tail call.
             // A usable LilyPad is a hard rejection; otherwise the native tail
             // requires no ignored fusion target and permits repair only when
             // there is no moving occupant.
@@ -432,12 +432,12 @@ namespace PVZFusion.IOSPort.Core
                 if (!potatoCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on NormalPlant with allowRepair = (moving occupant is null).";
+                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on the Pumpkin layer with allowRepair = (moving occupant is null).";
                     return result;
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "PotatoMine passed its recovered LilyPad, fusion-target, and NormalPlant repair gates.";
+                result.EvidenceNote = "PotatoMine passed its recovered LilyPad, fusion-target, and Pumpkin-layer repair gates.";
                 return result;
             }
 
@@ -548,10 +548,30 @@ namespace PVZFusion.IOSPort.Core
                 }
             }
 
-            // Remaining plant IDs still have branch-specific layer predicates
-            // not yet fully reconstructed; never infer success from terrain alone.
-            result.Status = PVZGridPlacementStatus.RequiresLayerCompatibility;
-            result.EvidenceNote = "Recovered terrain gate passed. This plant type still has unresolved native layer-compatibility conditions.";
+            // The shared native tail used by the remaining common-branch
+            // plants checks that the ignored fusion-target argument is null,
+            // then calls CanPlaceOrRepair with the Pumpkin-layer query and
+            // allowRepair = (moving occupant is null).
+            if (result.FusionTarget != null)
+            {
+                result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                result.EvidenceNote = "The common CanPlaceInCell tail rejects a non-null ignored fusion-target argument.";
+                return result;
+            }
+
+            PVZGridPlacementOccupant commonRepairTarget;
+            bool commonCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
+                movingOccupant == null, wallnutFirstAidEnabled, out commonRepairTarget);
+            result.RepairTarget = commonRepairTarget;
+            if (!commonCellAccepted)
+            {
+                result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                result.EvidenceNote = "The common CanPlaceInCell tail failed CanPlaceOrRepair on the Pumpkin layer.";
+                return result;
+            }
+
+            result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+            result.EvidenceNote = "Recovered terrain, support, fusion-target, and Pumpkin-layer repair gates passed; no further common-tail condition remains.";
             return result;
         }
     }
