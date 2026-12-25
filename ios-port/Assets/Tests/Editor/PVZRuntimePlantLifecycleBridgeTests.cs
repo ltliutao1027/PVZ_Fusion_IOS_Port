@@ -370,6 +370,49 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void ArmorComponents_OnBrokenRestoreCoveredSpriteAndSwapSecondArmorArms()
+        {
+            GameObject gameObject = new GameObject("ArmorBrokenVisuals");
+            try
+            {
+                gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                GameObject covered = new GameObject("Covered");
+                covered.transform.SetParent(gameObject.transform, false);
+                SpriteRenderer coveredRenderer = covered.AddComponent<SpriteRenderer>();
+                PVZFirstArmorComponentRuntime first =
+                    gameObject.AddComponent<PVZFirstArmorComponentRuntime>();
+                first.CoveredRendererPath = "Covered";
+                Assert.IsTrue(first.RefreshVisualBinding());
+                Assert.IsFalse(coveredRenderer.enabled);
+                Assert.IsTrue(first.Initialize(10f, 10f));
+                Assert.AreEqual(0f, first.AbsorbDamage(10f));
+                Assert.IsTrue(coveredRenderer.enabled);
+
+                GameObject holding = new GameObject("HoldingArm");
+                holding.transform.SetParent(gameObject.transform, false);
+                SpriteRenderer holdingRenderer = holding.AddComponent<SpriteRenderer>();
+                GameObject normal = new GameObject("NormalArm");
+                normal.transform.SetParent(gameObject.transform, false);
+                SpriteRenderer normalRenderer = normal.AddComponent<SpriteRenderer>();
+                holdingRenderer.enabled = true;
+                normalRenderer.enabled = false;
+
+                PVZSecondArmorComponentRuntime second =
+                    gameObject.AddComponent<PVZSecondArmorComponentRuntime>();
+                second.HoldingArmPaths = new[] { "HoldingArm" };
+                second.NormalArmPaths = new[] { "NormalArm" };
+                Assert.IsTrue(second.Initialize(5f, 5f));
+                Assert.AreEqual(0f, second.AbsorbDamage(5f));
+                Assert.IsFalse(holdingRenderer.enabled);
+                Assert.IsTrue(normalRenderer.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void HealthComponent_BypassSkipsSecondArmorAndOverflowFalseStopsAtArmor()
         {
             GameObject gameObject = new GameObject("RecoveredArmorBypass");
