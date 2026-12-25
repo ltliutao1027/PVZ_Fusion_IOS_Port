@@ -66,12 +66,12 @@ namespace PVZFusion.IOSPort.Core
 
         /// <summary>
         /// Exact native CanPlaceInCell bitmask set for the GridType == 2 branch:
-        /// IDs 16, 19, 24, and 39. This is distinct from PlaceLayer mapping.
+        /// IDs 16, 19, 24, and 43. This is distinct from PlaceLayer mapping.
         /// </summary>
         public static bool IsSpecialGridTypeTwoPlant(int plantType)
         {
             return plantType == 16 || plantType == 19 ||
-                   plantType == 24 || plantType == 39;
+                   plantType == 24 || plantType == 43;
         }
 
         /// <summary>
