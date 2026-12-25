@@ -107,6 +107,17 @@ jobs:
             echo "Android ARM64 binary or dump.cs unavailable; native disassembly skipped." > native-disassembly-report.txt
           fi
 
+      - name: Resolve focused native call-target RVAs
+        if: always()
+        run: |
+          if [ -s work/dump/android-arm64/dump.cs ]; then
+            python3 scripts/lookup_il2cpp_rva_references.py \\
+              --dump work/dump/android-arm64/dump.cs \\
+              --output rva-reference-report.txt
+          else
+            echo "Android ARM64 dump.cs unavailable; RVA lookup skipped." > rva-reference-report.txt
+          fi
+
       - name: Generate compact structure report
         if: always()
         run: |
@@ -141,6 +152,7 @@ jobs:
             analysis-summary.txt
             il2cpp-gameplay-system-map-report.json
             native-disassembly-report.txt
+            rva-reference-report.txt
             work/dump/**/dumper.log
             work/dump/**/exit-code.txt
           if-no-files-found: warn
