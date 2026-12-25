@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
@@ -28,9 +29,67 @@ namespace PVZFusion.IOSPort.Core
         public float CurrentHealth { get; private set; }
         public float MaxHealth { get; private set; }
         public bool IsRemoved { get { return _removed; } }
+        public int ComponentCount { get { return _components.Count; } }
 
+        private readonly List<PVZEntityComponentRuntime> _components =
+            new List<PVZEntityComponentRuntime>();
         private bool _removed;
         private bool _deathNotified;
+
+        private void Awake()
+        {
+            PVZEntityComponentRuntime[] attached =
+                GetComponents<PVZEntityComponentRuntime>();
+            for (int i = 0; i < attached.Length; i++)
+                AttachComponent(attached[i]);
+        }
+
+        public bool AttachComponent(PVZEntityComponentRuntime component)
+        {
+            if (_removed || component == null || _components.Contains(component))
+                return false;
+            if (!component.AttachTo(this))
+                return false;
+            _components.Add(component);
+            return true;
+        }
+
+        public bool DetachComponent(PVZEntityComponentRuntime component)
+        {
+            if (component == null || !_components.Remove(component))
+                return false;
+            component.DetachFrom(this);
+            return true;
+        }
+
+        public T GetEntityComponent<T>() where T : PVZEntityComponentRuntime
+        {
+            for (int i = 0; i < _components.Count; i++)
+            {
+                T match = _components[i] as T;
+                if (match != null)
+                    return match;
+            }
+            return null;
+        }
+
+        public bool SetHealthSnapshot(bool hasHealthComponent, float currentHealth, float maxHealth)
+        {
+            if (_removed || currentHealth < 0f || maxHealth < 0f)
+                return false;
+            HasHealthComponent = hasHealthComponent;
+            CurrentHealth = currentHealth;
+            MaxHealth = maxHealth;
+            PublishStateChanged();
+            return true;
+        }
+
+        private void PublishStateChanged()
+        {
+            Action<PVZPlantEntityRuntimeHost> callback = StateChanged;
+            if (callback != null)
+                callback(this);
+        }
 
         /// <summary>
         /// Called by the reconstructed movement controller after Transform
@@ -75,9 +134,7 @@ namespace PVZFusion.IOSPort.Core
             CurrentHealth = currentHealth;
             MaxHealth = maxHealth;
 
-            Action<PVZPlantEntityRuntimeHost> callback = StateChanged;
-            if (callback != null)
-                callback(this);
+            PublishStateChanged();
             return true;
         }
 
@@ -120,6 +177,13 @@ namespace PVZFusion.IOSPort.Core
                 return;
 
             _removed = true;
+            for (int i = _components.Count - 1; i >= 0; i--)
+            {
+                PVZEntityComponentRuntime component = _components[i];
+                _components.RemoveAt(i);
+                if (component != null)
+                    component.DetachFrom(this);
+            }
             Action<PVZPlantEntityRuntimeHost> callback = Removed;
             Removed = null;
             Moved = null;
