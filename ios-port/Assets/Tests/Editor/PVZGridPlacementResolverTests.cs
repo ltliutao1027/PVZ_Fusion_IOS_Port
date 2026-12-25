@@ -213,6 +213,24 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void Pumpkin_MovingOccupantDisablesRepair()
+        {
+            PVZGridPlacementCellState cell = Cell();
+            PVZGridPlacementOccupant moving = Plant(1);
+            PVZGridPlacementOccupant damagedPumpkin = Plant(30);
+            damagedPumpkin.HasHealthComponent = true;
+            damagedPumpkin.CurrentHealth = 20;
+            damagedPumpkin.MaxHealth = 100;
+            cell.Occupants.Add(moving);
+            cell.Occupants.Add(damagedPumpkin);
+
+            PVZGridPlacementResult result = _resolver.Analyze(
+                1, 1, 30, cell, moving, true);
+            Assert.AreEqual(PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate, result.Status);
+            Assert.IsNull(result.RepairTarget);
+        }
+
+        [Test]
         public void CobCannonPair_RequiresNeighborPlacementAndEquivalentSupport()
         {
             Assert.IsTrue(PVZGridPlacementResolver.CanCompleteCobCannonPair(true, true, null, null));
