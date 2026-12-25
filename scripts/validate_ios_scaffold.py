@@ -129,6 +129,7 @@ for test_name in (
     if test_name not in runtime_tests:
         raise SystemExit("Missing runtime plant adapter EditMode test: " + test_name)
 
+placement_resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
 runtime_adapter = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs").read_text(encoding="utf-8")
 for required_api in ("TryCommitPlacement", "SnapshotRevision", "AnalyzedRow", "AnalyzedColumn", "AnalyzeCobCannonAdjacent", "CobCannonPairValidated"):
     if required_api not in runtime_adapter and required_api not in placement_resolver:
