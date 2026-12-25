@@ -366,3 +366,8 @@ The resolver now implements the following native tail conditions rather than lea
 - **CobCannon (47):** its single-cell branch rejects a non-null Pumpkin-layer occupant, requires a null ignored fusion target, and applies `CanPlaceOrRepair` to the Pumpkin-layer query. Only after this succeeds does the caller need the adjacent-cell and support-equivalence checks.
 
 The C# resolver now expresses these branch-specific repair targets and moving-null allowRepair argument. This remains a static reconstruction; the Unity scene's actual occupant snapshots and runtime behavior have not been tested.
+
+
+### Parameter provenance correction — PotatoMine
+
+A direct re-read of the native call site at `0x3EFAAE0–0x3EFAB0C` shows that the third argument (`x2`) is loaded from `x24`, the previously captured Pumpkin-layer query result. The earlier statement that PotatoMine passes NormalPlant was incorrect. The resolver, validator and descriptions now use the Pumpkin-layer query as the `CanPlaceOrRepair` target. The moving-occupant null predicate remains the source of `allowRepair`.
