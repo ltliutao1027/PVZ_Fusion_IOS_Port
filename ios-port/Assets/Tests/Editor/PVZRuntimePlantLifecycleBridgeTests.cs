@@ -288,27 +288,84 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void HealthComponent_StoresRecoveredArmorAndShieldModeContracts()
+        public void HealthComponent_UsesArmorComponentReferencesAndRecoveredShieldRouting()
         {
-            GameObject gameObject = new GameObject("RecoveredHealthArmorSnapshot");
+            GameObject gameObject = new GameObject("RecoveredHealthArmorComponents");
             try
             {
                 PVZPlantEntityRuntimeHost host =
                     gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZFirstArmorComponentRuntime first =
+                    gameObject.AddComponent<PVZFirstArmorComponentRuntime>();
+                PVZSecondArmorComponentRuntime second =
+                    gameObject.AddComponent<PVZSecondArmorComponentRuntime>();
                 PVZHealthComponentRuntime health =
                     gameObject.AddComponent<PVZHealthComponentRuntime>();
 
-                Assert.IsTrue(health.SetArmorSnapshot(50f, 25f, true));
-                Assert.AreEqual(50f, health.FirstArmor);
-                Assert.AreEqual(25f, health.SecondArmor);
-                Assert.IsTrue(health.IsUnbreakable);
-                Assert.IsFalse(health.SetArmorSnapshot(-1f, 0f, false));
-                Assert.IsFalse(health.SetArmorSnapshot(0f, float.PositiveInfinity, false));
+                Assert.IsTrue(first.Initialize(50f, 50f));
+                Assert.IsTrue(second.Initialize(30f, 30f));
+                Assert.IsTrue(health.Initialize(100f, 100f));
+                Assert.IsTrue(health.RefreshArmor());
+                Assert.AreSame(first, health.FirstArmor);
+                Assert.AreSame(second, health.SecondArmor);
+                Assert.AreEqual(180f, health.TotalHealth);
+
+                float firstLost = 0f;
+                float secondLost = 0f;
+                first.Changed += delegate { firstLost++; };
+                second.Changed += delegate { secondLost++; };
+                Assert.IsTrue(health.TakeDamage(60f, PVZZombieDeathReason.Normal,
+                    PVZShieldDamageMode.Block, true));
+                Assert.AreEqual(20f, second.Health);
+                Assert.AreEqual(20f, first.Health);
+                Assert.AreEqual(100f, health.CurrentHealth);
+                Assert.AreEqual(1f, firstLost);
+                Assert.AreEqual(1f, secondLost);
+
+                Assert.IsTrue(health.TakeDamage(60f, PVZZombieDeathReason.Normal,
+                    PVZShieldDamageMode.HitBoth, true));
+                Assert.AreEqual(0f, first.Health);
+                Assert.AreEqual(0f, second.Health);
+                Assert.AreEqual(80f, health.CurrentHealth);
 
                 Assert.AreEqual(0, (int)PVZShieldDamageMode.Block);
                 Assert.AreEqual(1, (int)PVZShieldDamageMode.Bypass);
                 Assert.AreEqual(2, (int)PVZShieldDamageMode.HitBoth);
-                Assert.AreEqual(1, host.ComponentCount);
+                Assert.AreEqual(3, host.ComponentCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void HealthComponent_BypassSkipsSecondArmorAndOverflowFalseStopsAtArmor()
+        {
+            GameObject gameObject = new GameObject("RecoveredArmorBypass");
+            try
+            {
+                gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZFirstArmorComponentRuntime first =
+                    gameObject.AddComponent<PVZFirstArmorComponentRuntime>();
+                PVZSecondArmorComponentRuntime second =
+                    gameObject.AddComponent<PVZSecondArmorComponentRuntime>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsTrue(first.Initialize(25f, 25f));
+                Assert.IsTrue(second.Initialize(40f, 40f));
+                Assert.IsTrue(health.Initialize(100f, 100f));
+
+                Assert.IsTrue(health.TakeDamage(30f, PVZZombieDeathReason.Normal,
+                    PVZShieldDamageMode.Bypass, true));
+                Assert.AreEqual(0f, first.Health);
+                Assert.AreEqual(40f, second.Health);
+                Assert.AreEqual(95f, health.CurrentHealth);
+
+                Assert.IsTrue(health.TakeDamage(10f, PVZZombieDeathReason.Normal,
+                    PVZShieldDamageMode.Block, false));
+                Assert.AreEqual(30f, second.Health);
+                Assert.AreEqual(95f, health.CurrentHealth);
             }
             finally
             {
