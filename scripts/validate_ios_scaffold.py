@@ -12,6 +12,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZManagerContracts.cs",
     ROOT / "Assets/Scripts/Core/PVZManagerBootstrap.cs",
     ROOT / "Assets/Scripts/Core/PVZGridModel.cs",
+    ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -42,6 +43,11 @@ for required_api in ("IsInBounds", "TryAddPlantType", "TryRemovePlantType", "Try
     if required_api not in grid:
         raise SystemExit("Grid model is missing required API: " + required_api)
 
+fusion = (ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs").read_text(encoding="utf-8")
+for required_api in ("TryPreviewFusion", "TryCommitFusion", "TryResolve"):
+    if required_api not in fusion:
+        raise SystemExit("Plant fusion service is missing required API: " + required_api)
+
 # Lightweight delimiter sanity check only. Strings/comments are not parsed,
 # so this is deliberately not reported as C# compilation.
 for path in ROOT.rglob("*.cs"):
@@ -55,6 +61,7 @@ print(json.dumps({
     "csharp_files_checked": len(list(ROOT.rglob("*.cs"))),
     "plant_type_catalog_entries": 29,
     "grid_model": "configurable dimensions; no fixed placement rules assumed",
+    "fusion_service": "preview and commit use recovered recipe database",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
 }, indent=2))
