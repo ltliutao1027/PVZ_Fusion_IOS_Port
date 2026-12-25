@@ -11,7 +11,9 @@ namespace PVZFusion.IOSPort.Core
         RejectedMissingGrave,
         RequiresSpecialPlantRule,
         RequiresLayerCompatibility,
-        RequiresAdjacentCellValidation
+        RequiresAdjacentCellValidation,
+        RejectedOccupiedLayer,
+        Allowed
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ namespace PVZFusion.IOSPort.Core
         public int RequiredColumnSpan { get; internal set; }
         public PVZGridPlacementOccupant FusionTarget { get; internal set; }
         public PVZGridPlacementOccupant RepairTarget { get; internal set; }
+        public PVZGridPlacementOccupant ReplacedOccupant { get; internal set; }
         public string EvidenceNote { get; internal set; }
     }
 
