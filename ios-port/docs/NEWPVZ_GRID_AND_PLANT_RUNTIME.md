@@ -172,7 +172,7 @@ Additional disassembly was performed against artifact #292's `work/il2cpp-input/
 - `PlantFusionRecipes.TryGetFusionResult` (RVA `0x3F1AF40`) queries the serialized recipe collection using the incoming and existing plant types and returns the recipe result. This is the same four-field recipe model already extracted from the Unity asset.
 - `Grid.OccupiesCell` (RVA `0x3EFACC0`) excludes a dying entity and an entity whose `isOffGround` flag is set. `FindFusionTarget` adds the separate `isBeingGrabbed` exclusion.
 - The relevant NewPVZ entity flags are confirmed in `PlantEntity`: `isAsleep` at 0x80, `isWakingUp` at 0x81, `isBeingGrabbed` at 0x82, and `isOffGround` at 0x83. The base `GameEntity.dying` flag is at 0x68.
-- `Grid.GetSupportPlant` queries the Pot layer first and falls back to the Pumpkin layer. `Grid.GetPlantOnLayer` compares the result of `PlantPlacementRules.GetPlaceLayer` while excluding the ignored and moving entities and entities that do not occupy the cell.
+- `Grid.GetSupportPlant` queries the LilyPad layer first and falls back to the Pot layer. `Grid.GetPlantOnLayer` compares the result of `PlantPlacementRules.GetPlaceLayer` while excluding the ignored and moving entities and entities that do not occupy the cell.
 - `Grid.GetNormalPlant` returns the first occupying entity whose place layer is Land or Water, excluding the ignored and moving entities.
 - `PlantPlacementRules.GetPlaceLayer` maps LilyPad (16) to LilyPad; TangleKelp (19) and SeaShroom (24) to Water; Pumpkin (30) to Pumpkin; FlowerPot (33) to Pot; Cattail (43) to Fly; other values to Land.
 
