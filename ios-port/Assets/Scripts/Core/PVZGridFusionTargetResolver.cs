@@ -11,6 +11,7 @@ namespace PVZFusion.IOSPort.Core
     public sealed class PVZPlantOccupant
     {
         public int PlantType { get; private set; }
+        public bool IsUnityObjectNull { get; set; }
         public bool IsDead { get; set; }
         public bool IsOffGround { get; set; }
         public bool IsBeingGrabbed { get; set; }
@@ -25,7 +26,7 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public bool IsEligibleFusionOccupant
         {
-            get { return !IsDead && !IsOffGround && !IsBeingGrabbed; }
+            get { return !IsUnityObjectNull && !IsDead && !IsOffGround && !IsBeingGrabbed; }
         }
     }
 
