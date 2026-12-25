@@ -275,6 +275,24 @@ for path in ROOT.rglob("*.cs"):
     if source.count("{") != source.count("}"):
         raise SystemExit(f"Unbalanced brace count in {path}")
 
+zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
+for evidence in (
+    "PVZZombieDeathReason", "Normal = 0", "Ash = 1", "InstantDisappear = 2",
+    "ZombieTypeId", "DamageCollider", "IsAirborne", "IgnoresGroundMines",
+    "DeathFallbackDelay", "HasLostArm", "HasLostHead",
+    "SetZombieRuntimeState", "NotifyZombieDeath"
+):
+    if evidence not in zombie_host:
+        raise SystemExit("Zombie entity host is missing recovered contract: " + evidence)
+
+zombie_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
+for test_name in (
+    "ZombieEntity_UsesSharedComponentAndDeathLifecycle",
+    "ZombieEntity_RecoversDeclaredStateAndDeathReasonValues"
+):
+    if test_name not in zombie_tests:
+        raise SystemExit("Missing zombie entity contract test: " + test_name)
+
 print(json.dumps({
     "status": "passed",
     "required_files": len(REQUIRED),
@@ -287,7 +305,7 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
-    "runtime_entity_hosts": "shared GameEntity component ownership and health lifecycle reused by plant and zombie hosts; zombie-specific combat semantics remain unrecovered",
+    "runtime_entity_hosts": "shared GameEntity component ownership and health lifecycle reused by plant and zombie hosts; ZombieEntity declaration fields and death-reason enum statically checked; native behavior remains unrecovered",
     "runtime_plant_adapter": "connects spatial lookup, Board membership, placement transactions, and a plant-specific event host layered over the shared GameEntity runtime; original PlantEntity behavior and Unity runtime parity remain unverified",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
