@@ -18,8 +18,13 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 
 - `Assets/Scripts/Core/PVZManagerContracts.cs`: explicit port-side manager lifecycle contract for Grid, Input, Camera, UI, Cursor, Level, and Audio.
 - `Assets/Scripts/Core/PVZManagerBootstrap.cs`: validates unique manager IDs, initializes Inspector-assigned adapters in configured order, and shuts down successfully initialized adapters in reverse order.
+- `Assets/Scripts/Data/PVZLevelConfig.cs`: DTO for observed level fields (wave count, starting sun, zombie IDs, preset plants, multipliers).
+- `Assets/Scripts/Data/PVZPlantEvolutionConfig.cs`: DTO for the observed plant evolution route hierarchy.
+- `Assets/Scripts/Data/PVZJsonConfigLoader.cs`: validated TextAsset JSON loading helpers for level and evolution data.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
+
+The data DTOs intentionally preserve numeric IDs. The original enum meanings are not inferred here. The evolution route and stage fields are a first-pass mapping based on exported JSON shape and must be checked against actual sample payloads before gameplay use. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency.
 
 ## Current blockers
 
