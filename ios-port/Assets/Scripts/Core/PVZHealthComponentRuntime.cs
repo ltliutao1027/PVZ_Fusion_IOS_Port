@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
 {
-    /// <summary>Recovered enum values only; native damage routing is not implemented.</summary>
     public enum PVZShieldDamageMode
     {
         Block = 0,
@@ -11,119 +10,152 @@ namespace PVZFusion.IOSPort.Core
         HitBoth = 2
     }
 
-    /// <summary>
-    /// Reconstructed health component for port-side plant entities.
-    /// Damage/healing rules are intentionally generic until plant-specific
-    /// armor, damage types, and death effects are recovered.
-    /// </summary>
     [DisallowMultipleComponent]
     public sealed class PVZHealthComponentRuntime : PVZEntityComponentRuntime
     {
         [SerializeField, Min(1f)] private float _maxHealth = 100f;
         [SerializeField, Min(0f)] private float _currentHealth = 100f;
+        [SerializeField] private bool _unbreakable;
 
         public float CurrentHealth { get { return _currentHealth; } }
         public float MaxHealth { get { return _maxHealth; } }
-        public float FirstArmor { get; private set; }
-        public float SecondArmor { get; private set; }
-        public bool IsUnbreakable { get; private set; }
+        public float TotalHealth
+        {
+            get
+            {
+                return _currentHealth +
+                    (FirstArmor != null ? FirstArmor.Health : 0f) +
+                    (SecondArmor != null ? SecondArmor.Health : 0f);
+            }
+        }
+        public PVZFirstArmorComponentRuntime FirstArmor { get; private set; }
+        public PVZSecondArmorComponentRuntime SecondArmor { get; private set; }
+        public bool FirstArmorActive { get { return FirstArmor != null && FirstArmor.Health > 0f; } }
+        public bool SecondArmorActive { get { return SecondArmor != null && SecondArmor.Health > 0f; } }
+        public bool IsUnbreakable { get { return _unbreakable; } set { _unbreakable = value; } }
+        public bool IsAlive { get { return _currentHealth > 0f && Entity != null && !Entity.IsDead; } }
 
-        // Original dump declares these event shapes. Invocation conditions
-        // are unknown, so generic damage methods deliberately do not raise them.
         public event Action<float> Damaged;
         public event Action Changed;
-
-        /// <summary>Stores declaration-backed armor data only; no depletion or routing.</summary>
-        public bool SetArmorSnapshot(float firstArmor, float secondArmor, bool unbreakable)
-        {
-            if (!IsFinite(firstArmor) || !IsFinite(secondArmor) ||
-                firstArmor < 0f || secondArmor < 0f ||
-                Entity == null || Entity.IsRemoved)
-                return false;
-
-            FirstArmor = firstArmor;
-            SecondArmor = secondArmor;
-            IsUnbreakable = unbreakable;
-            return true;
-        }
-        public bool IsAlive { get { return _currentHealth > 0f && Entity != null && !Entity.IsDead; } }
 
         private void Awake()
         {
             if (Entity == null)
             {
-                PVZGameEntityRuntimeHost host =
-                    GetComponent<PVZGameEntityRuntimeHost>();
-                if (host != null)
-                    host.AttachComponent(this);
+                PVZGameEntityRuntimeHost host = GetComponent<PVZGameEntityRuntimeHost>();
+                if (host != null) host.AttachComponent(this);
             }
-            if (!IsFinite(_maxHealth) || _maxHealth <= 0f)
-                _maxHealth = 100f;
-            if (!IsFinite(_currentHealth))
-                _currentHealth = _maxHealth;
-            _currentHealth = Mathf.Clamp(_currentHealth, 0f, _maxHealth);
+            if (!IsFinite(_maxHealth) || _maxHealth <= 0f) _maxHealth = 100f;
+            if (!IsFinite(_currentHealth)) _currentHealth = _maxHealth;
+            _currentHealth = Mathf.Max(0f, _currentHealth);
+            RefreshArmor();
             PublishHealth();
         }
 
         public bool Initialize(float maxHealth, float currentHealth)
         {
-            if (!IsFinite(maxHealth) || !IsFinite(currentHealth) || maxHealth <= 0f || currentHealth < 0f || Entity == null || Entity.IsRemoved)
-                return false;
+            if (!IsFinite(maxHealth) || !IsFinite(currentHealth) ||
+                maxHealth <= 0f || currentHealth < 0f ||
+                Entity == null || Entity.IsRemoved) return false;
             _maxHealth = maxHealth;
-            _currentHealth = Mathf.Clamp(currentHealth, 0f, maxHealth);
-            PublishHealth();
-            if (_currentHealth <= 0f)
-                Entity.NotifyDeath();
+            SetHealth(currentHealth);
             return true;
+        }
+
+        public bool RefreshArmor()
+        {
+            if (Entity == null || Entity.IsRemoved) return false;
+            FirstArmor = Entity.GetEntityComponent<PVZFirstArmorComponentRuntime>();
+            SecondArmor = Entity.GetEntityComponent<PVZSecondArmorComponentRuntime>();
+            return true;
+        }
+
+        public bool TakeDamage(
+            float amount,
+            PVZZombieDeathReason deathReason = PVZZombieDeathReason.Normal,
+            PVZShieldDamageMode shieldDamage = PVZShieldDamageMode.Block,
+            bool overFlow = true)
+        {
+            PVZGameEntityRuntimeHost host = Entity;
+            if (!IsFinite(amount) || amount <= 0f || host == null ||
+                host.IsRemoved || host.IsDead || _currentHealth <= 0f ||
+                _unbreakable || !IsValidShieldMode(shieldDamage))
+                return false;
+
+            float remaining = amount;
+            if (shieldDamage != PVZShieldDamageMode.Bypass && SecondArmor != null)
+            {
+                float secondRemaining = SecondArmor.AbsorbDamage(remaining, overFlow);
+                if (shieldDamage == PVZShieldDamageMode.Block)
+                    remaining = secondRemaining;
+            }
+
+            if (FirstArmor != null)
+                remaining = FirstArmor.AbsorbDamage(remaining, overFlow);
+
+            float previousHealth = _currentHealth;
+            if (remaining > 0f)
+                SetHealth(Mathf.Max(0f, _currentHealth - remaining));
+
+            float lostHealth = previousHealth - _currentHealth;
+            if (lostHealth > 0f)
+            {
+                Action<float> damaged = Damaged;
+                if (damaged != null) damaged(lostHealth);
+            }
+
+            if (_currentHealth <= 0f)
+            {
+                PVZZombieEntityRuntimeHost zombie = host as PVZZombieEntityRuntimeHost;
+                if (zombie != null)
+                    zombie.NotifyZombieDeath(deathReason);
+                else
+                    host.NotifyDeath();
+            }
+            return lostHealth > 0f || remaining <= 0f ||
+                   (FirstArmor != null && FirstArmor.Health <= 0f) ||
+                   (SecondArmor != null && SecondArmor.Health <= 0f);
         }
 
         public bool ApplyDamage(float amount)
         {
-            PVZGameEntityRuntimeHost host = Entity;
-            if (!IsFinite(amount) || amount <= 0f || host == null || host.IsRemoved || host.IsDead ||
-                _currentHealth <= 0f)
-                return false;
-
-            _currentHealth = Mathf.Max(0f, _currentHealth - amount);
-            PublishHealth();
-            if (_currentHealth <= 0f)
-                host.NotifyDeath();
-            return true;
+            return TakeDamage(amount, PVZZombieDeathReason.Normal,
+                PVZShieldDamageMode.Block, true);
         }
 
+        // Compatibility helper for port-side UI/gameplay. Native Recover(float)
+        // has additional percentage, notice and visual behavior not fully ported.
         public bool Heal(float amount)
         {
-            if (!IsFinite(amount) || amount <= 0f || Entity == null || Entity.IsRemoved ||
-                Entity.IsDead || _currentHealth <= 0f)
+            if (!IsFinite(amount) || amount <= 0f || Entity == null ||
+                Entity.IsRemoved || Entity.IsDead || _currentHealth <= 0f)
                 return false;
-
             float healed = Mathf.Min(_maxHealth, _currentHealth + amount);
-            if (Mathf.Approximately(healed, _currentHealth))
-                return false;
-            _currentHealth = healed;
-            PublishHealth();
+            if (Mathf.Approximately(healed, _currentHealth)) return false;
+            SetHealth(healed);
             return true;
         }
 
         public bool SetMaxHealth(float maxHealth, bool preserveHealthRatio)
         {
-            if (!IsFinite(maxHealth) || maxHealth <= 0f || Entity == null || Entity.IsRemoved)
-                return false;
-
+            if (!IsFinite(maxHealth) || maxHealth <= 0f ||
+                Entity == null || Entity.IsRemoved) return false;
             float ratio = _maxHealth > 0f ? _currentHealth / _maxHealth : 1f;
             _maxHealth = maxHealth;
-            _currentHealth = preserveHealthRatio
-                ? Mathf.Clamp(maxHealth * ratio, 0f, maxHealth)
-                : Mathf.Clamp(_currentHealth, 0f, maxHealth);
-            PublishHealth();
-            if (_currentHealth <= 0f && !Entity.IsDead)
-                Entity.NotifyDeath();
+            SetHealth(preserveHealthRatio
+                ? Mathf.Max(0f, maxHealth * ratio)
+                : Mathf.Min(_currentHealth, maxHealth));
             return true;
         }
 
-        private static bool IsFinite(float value)
+        private void SetHealth(float value)
         {
-            return !float.IsNaN(value) && !float.IsInfinity(value);
+            float next = Mathf.Max(0f, value);
+            if (Mathf.Approximately(next, _currentHealth)) return;
+            _currentHealth = next;
+            PublishHealth();
+            Action changed = Changed;
+            if (changed != null) changed();
         }
 
         private void PublishHealth()
@@ -132,9 +164,28 @@ namespace PVZFusion.IOSPort.Core
                 Entity.SetHealthSnapshot(true, _currentHealth, _maxHealth);
         }
 
+        private static bool IsValidShieldMode(PVZShieldDamageMode mode)
+        {
+            return mode == PVZShieldDamageMode.Block ||
+                   mode == PVZShieldDamageMode.Bypass ||
+                   mode == PVZShieldDamageMode.HitBoth;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
         protected override void OnAttached()
         {
+            RefreshArmor();
             PublishHealth();
+        }
+
+        protected override void OnDetached()
+        {
+            FirstArmor = null;
+            SecondArmor = null;
         }
 
         protected override void OnDestroy()
@@ -142,12 +193,6 @@ namespace PVZFusion.IOSPort.Core
             Damaged = null;
             Changed = null;
             base.OnDestroy();
-        }
-
-        protected override void OnDetached()
-        {
-            if (Entity != null && !Entity.IsRemoved)
-                Entity.SetHealthSnapshot(false, 0f, 0f);
         }
     }
 }
