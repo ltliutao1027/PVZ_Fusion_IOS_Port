@@ -42,6 +42,12 @@ def main():
     assert "Hit = 1" in "\n".join(enum["lines"])
     particle = next(x for x in result if x["name"] == "Particle")
     assert particle["namespace"] == "NewSystem"
+    duplicate_enums = module.extract("public enum ParticleType // TypeDefIndex: 13\n{\n    LegacyLast = 21,\n}\npublic enum ParticleType // TypeDefIndex: 14\n{\n    NewLast = 185,\n}\n")
+    assert len(duplicate_enums) == 2, duplicate_enums
+    assert {x["typedef"] for x in duplicate_enums} == {"13", "14"}
+    enum_blocks = ["\\n".join(x["lines"]) for x in duplicate_enums]
+    assert any("LegacyLast = 21" in block for block in enum_blocks)
+    assert any("NewLast = 185" in block for block in enum_blocks)
     rendered = module.render(result)
     assert "particlePoolManager" in rendered
     assert "generation" in rendered
