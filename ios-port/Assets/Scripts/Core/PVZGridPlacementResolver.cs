@@ -107,7 +107,7 @@ namespace PVZFusion.IOSPort.Core
             int column,
             int incomingPlantType,
             PVZGridPlacementCellState cell,
-            PVZPlantOccupant movingFusionOccupant,
+            PVZGridPlacementOccupant movingOccupant,
             bool wallnutFirstAidEnabled)
         {
             PVZGridPlacementResult result = new PVZGridPlacementResult
@@ -131,6 +131,8 @@ namespace PVZFusion.IOSPort.Core
             // Reuse the already recovered first-match fusion semantics. The
             // placement snapshot is converted without changing source order.
             List<PVZPlantOccupant> fusionCandidates = new List<PVZPlantOccupant>();
+            List<PVZGridPlacementOccupant> sourceCandidates = new List<PVZGridPlacementOccupant>();
+            PVZPlantOccupant moving = null;
             for (int i = 0; i < cell.Occupants.Count; i++)
             {
                 PVZGridPlacementOccupant occupant = cell.Occupants[i];
@@ -142,9 +144,11 @@ namespace PVZFusion.IOSPort.Core
                     IsBeingGrabbed = occupant.IsBeingGrabbed
                 };
                 fusionCandidates.Add(candidate);
+                sourceCandidates.Add(occupant);
+                if (ReferenceEquals(occupant, movingOccupant))
+                    moving = candidate;
             }
 
-            PVZPlantOccupant moving = movingFusionOccupant;
             PVZPlantOccupant fusionTarget;
             int fusionResult;
             if (_fusionTargets.TryFindTarget(
@@ -152,13 +156,11 @@ namespace PVZFusion.IOSPort.Core
                 out fusionTarget, out fusionResult))
             {
                 result.ResolvedPlantType = fusionResult;
-                // Keep the exact target mapping by list index; matching is by
-                // source order and plant type, with duplicate types handled once.
                 for (int i = 0; i < fusionCandidates.Count; i++)
                 {
                     if (ReferenceEquals(fusionCandidates[i], fusionTarget))
                     {
-                        result.FusionTarget = cell.Occupants[i];
+                        result.FusionTarget = sourceCandidates[i];
                         break;
                     }
                 }
