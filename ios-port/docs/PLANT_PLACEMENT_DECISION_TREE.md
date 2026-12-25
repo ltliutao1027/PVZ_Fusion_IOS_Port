@@ -183,3 +183,25 @@ The bitmask at `0x3EFA76C–0x3EFA788` decodes to exactly `[16, 19, 24, 43]`; th
 3. Returns the latter null-comparison result.
 
 The catalog ID set and resolver now reflect this exact branch. All four IDs leave the prior `RequiresLayerCompatibility` state and return accepted/rejected according to the recovered NormalPlant/SupportPlant gates.
+
+
+### Superseding audit: Unity object-comparison helper polarity and call arguments
+
+The helper bodies were disassembled directly. This corrects several earlier interpretations in this document:
+
+- `0x49840D4` tail-branches to the shared object comparator and returns **Unity Object equality** (`== null` when the second argument is null).
+- `0x49833F0` inverts that comparator and returns **inequality** (`!= null`).
+
+The resolver has been corrected accordingly:
+
+- **GraveBuster (11):** with `hasGrave`, requires `NormalPlant == null`.
+- **CoffeeBean (35):** requires `FlyLayerPlant == null`, while NormalPlant must be non-null, be in the exact mushroom ID set, and satisfy the three raw-state tests.
+- **GridType 2 IDs (16, 19, 24, 43):** after terrain and GridType gates, requires `NormalPlant == null` and `SupportPlant == null`.
+- **PotatoMine (4):** rejects usable LilyPad support, then calls `CanPlaceOrRepair` on NormalPlant.
+- **CobCannon (47):** first requires the Pumpkin-layer query to be null, then calls `CanPlaceOrRepair` on NormalPlant.
+- **Pumpkin (30):** calls `CanPlaceOrRepair` on the Pumpkin-layer query; its GridType-specific NormalPlant/support gates remain separate.
+- **Common tail:** calls `CanPlaceOrRepair` on the Pumpkin-layer query.
+
+At the repair call sites, the boolean is formed by two Unity equality checks: `fusionTarget == null && movingOccupant == null`. A non-null fusion target is not itself an unconditional rejection; it disables the repair allowance when the tested layer is occupied. When that tested layer is empty, `CanPlaceOrRepair` still succeeds regardless of the flag.
+
+This section supersedes previous statements that reversed the equality helper, required a non-null GraveBuster NormalPlant, required a CoffeeBean Fly-layer occupant, or enabled repair when both arguments were non-null.
