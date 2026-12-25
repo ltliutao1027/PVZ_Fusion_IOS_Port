@@ -256,7 +256,7 @@ relationship_candidate_summary = {
 }
 
 report = {
-    "source": "work/il2cpp-dump/dump.cs",
+    "source": str(dump),
     "dump_cs_bytes": dump.stat().st_size,
     "dump_line_count": len(lines),
     "all_type_declarations": len(all_types),
