@@ -161,3 +161,9 @@ The additional instruction-level pass confirms the initialization/notice contrac
 - The stage array is traversed in serialized order. The chosen stage's sprite is applied to `targetRenderer`; a damage particle is only spawned when the selected threshold moves downward from the previous threshold.
 
 The native binary's internal global scalar used by the ratio-scaled tolerance has not yet been identified by name or configuration source. The implementation must not replace it with an invented constant. Particle instantiation also depends on the original `Particle` component and Visual transform behavior, so that part remains an explicit dependency rather than a guessed `ParticleSystem` substitute.
+
+## Armor hit-sound evidence (Android ARM64)
+
+The native `ArmorComponent.PlayBulletHitSound()` at RVA `0x3F0A998` reads the configured `bulletHitSounds` array, returns when the array is absent/empty, selects an entry through the native random-range helper, and sends that sound through the active audio manager at volume `0.5`. It does not itself establish that every armor damage event plays a sound; the caller/configuration path still needs to be followed before wiring it to every hit.
+
+The second-armor break path calls its configured sound helper after the renderer swap. The referenced NewPVZ `SoundType` enum value `18` is `FirstWave` in this build. This numeric mapping is recorded as evidence only; no port-side sound playback has been added because the iOS audio manager/configuration mapping is not yet reconstructed.
