@@ -244,7 +244,7 @@ for source, target, pattern, relation in relationship_specs:
     })
 
 relationship_candidate_summary = {
-    "candidate_relation_count": sum(1 for item in relationship_candidates if item["evidence_count"]),
+    "candidate_relation_count": sum(1 for item in relationship_candidates if item.get("evidence_count", 0)),
     "relations_with_direct_static_type_links": sum(1 for item in relationship_candidates if item.get("confidence") == "static_type_reference"),
     "keyword_only_relation_count": sum(1 for item in relationship_candidates if item.get("confidence") == "source_name_pattern_only"),
     "relations_without_signature_evidence": sum(1 for item in relationship_candidates if item.get("confidence") == "none"),
