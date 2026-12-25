@@ -4,7 +4,7 @@ import json, re
 from collections import Counter
 from pathlib import Path
 
-dump = Path("work/il2cpp-dump/dump.cs")
+dump = Path(__import__("os").environ.get("IL2CPP_DUMP_CS", "work/il2cpp-dump/dump.cs"))
 if not dump.is_file():
     raise SystemExit("Missing work/il2cpp-dump/dump.cs")
 lines = dump.read_text(encoding="utf-8", errors="replace").splitlines()
