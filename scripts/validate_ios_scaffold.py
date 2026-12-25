@@ -21,6 +21,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZBoardPlantRegistry.cs",
     ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs",
     ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs",
+    ROOT / "Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -157,9 +158,19 @@ if "IsRecordAtWorldPosition" not in runtime_adapter:
     raise SystemExit("Runtime plant adapter is missing exact-cell record validation.")
 
 lifecycle_bridge = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs").read_text(encoding="utf-8")
-for required_api in ("Initialize", "BindCommittedRecord", "TransferCommittedRecordTo", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
+for required_api in ("Initialize", "BindCommittedRecord", "TransferCommittedRecordTo", "BindEntityLifecycle", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
     if required_api not in lifecycle_bridge:
         raise SystemExit("Plant lifecycle bridge is missing required API: " + required_api)
+
+entity_host = (ROOT / "Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs").read_text(encoding="utf-8")
+for required_api in ("Moved", "Removed", "StateChanged", "Died", "SetRuntimeState", "NotifyMoved", "NotifyDeath", "NotifyRemoved", "OnDestroy"):
+    if required_api not in entity_host:
+        raise SystemExit("Plant entity runtime host is missing required API: " + required_api)
+
+lifecycle_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
+for test_name in ("EntityHost_BindsMovementStateAndDeathRemovalOrder", "EntityHost_DestroyDispatchesRemovedOnlyOnce"):
+    if test_name not in lifecycle_tests:
+        raise SystemExit("Missing plant entity lifecycle EditMode test: " + test_name)
 
 manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
 if not isinstance(manifest.get("dependencies"), dict):
@@ -253,7 +264,7 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
-    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, revision-guarded fusion/repair commits, internal CobCannon pair validation, and a Unity MonoBehaviour lifecycle hook with exact-cell committed-record transfer for replacement prefabs; actual PlantEntity event wiring remains an integration task",
+    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, revision-guarded fusion/repair commits, internal CobCannon pair validation, and a Unity MonoBehaviour lifecycle bridge bound to a port-side PlantEntity event host; original PlantEntity implementation and Unity runtime parity remain unverified",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
