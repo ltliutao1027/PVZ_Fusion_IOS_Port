@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
@@ -13,6 +14,7 @@ namespace PVZFusion.IOSPort.Core
         private PVZRuntimePlantAdapter _adapter;
         private PVZRuntimePlantRecord _record;
         private bool _initialized;
+        private PVZPlantEntityRuntimeHost _entityHost;
 
         public PVZRuntimePlantRecord Record { get { return _record; } }
         public bool IsRegistered { get { return _record != null; } }
@@ -85,6 +87,51 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Connects the reconstructed PlantEntity lifecycle host to this
+        /// registry bridge. The host is a port-side event source, not the
+        /// unavailable original NewPVZ.PlantEntity class.
+        /// </summary>
+        public bool BindEntityLifecycle(PVZPlantEntityRuntimeHost entityHost)
+        {
+            if (!_initialized || _adapter == null || _record == null ||
+                entityHost == null || _entityHost != null)
+                return false;
+
+            _entityHost = entityHost;
+            entityHost.Moved += OnPlantMoved;
+            entityHost.Removed += OnPlantRemoved;
+            entityHost.StateChanged += OnEntityStateChanged;
+            SyncEntityState(entityHost);
+            return true;
+        }
+
+        private void OnEntityStateChanged(PVZPlantEntityRuntimeHost entityHost)
+        {
+            if (ReferenceEquals(entityHost, _entityHost))
+                SyncEntityState(entityHost);
+        }
+
+        private void SyncEntityState(PVZPlantEntityRuntimeHost entityHost)
+        {
+            RefreshPlacementState(
+                false, entityHost.IsDead, entityHost.IsOffGround,
+                entityHost.IsBeingGrabbed, entityHost.NativeState80,
+                entityHost.NativeState81, entityHost.NativeState82,
+                entityHost.HasHealthComponent, entityHost.CurrentHealth,
+                entityHost.MaxHealth);
+        }
+
+        private void UnbindEntityLifecycle()
+        {
+            if (_entityHost == null)
+                return;
+            _entityHost.Moved -= OnPlantMoved;
+            _entityHost.Removed -= OnPlantRemoved;
+            _entityHost.StateChanged -= OnEntityStateChanged;
+            _entityHost = null;
+        }
+
+        /// <summary>
         /// Call after the plant's world position has changed. The adapter
         /// updates old/new Grid membership atomically from its data registry.
         /// </summary>
@@ -134,6 +181,7 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public void NotifyRemoved()
         {
+            UnbindEntityLifecycle();
             if (_adapter != null && _record != null)
                 _adapter.Unregister(_record);
 
