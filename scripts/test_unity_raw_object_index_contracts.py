@@ -45,3 +45,10 @@ assert "data=obj.read()" in source, "Selected objects must still be deserialized
 assert 'row["object_name"]' in source
 assert 'row["pointer_refs"]=walk(data)' in source
 print("Unity raw-object selective parsing contract checks passed.")
+
+assert 'direct_component_mono_behaviour_read_count = selective_component_type_counts["MonoBehaviour"]' in source, "Successful direct MonoBehaviour reads must be counted independently"
+assert '"direct_component_mono_behaviour_inventory_count":len(direct_component_mono_behaviours)' in source
+assert '"direct_component_mono_behaviour_identity_missing_count":direct_component_mono_behaviour_identity_missing_count' in source
+assert '"direct_component_mono_behaviour_script_identity_unresolved_count":direct_component_mono_behaviour_script_identity_unresolved_count' in source
+assert '"direct_component_mono_behaviour_custom_field_object_count":direct_component_mono_behaviour_custom_field_object_count' in source
+assert '"direct_component_mono_behaviour_read_mode_counts":direct_component_mono_behaviour_read_mode_counts' in source
