@@ -23,6 +23,9 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Data/PVZGameplayDataIndex.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantTypeCatalog.cs",
     ROOT / "Assets/Editor/IOSPortPreflight.cs",
+    ROOT / "Assets/Scripts/PVZFusion.IOSPort.Runtime.asmdef",
+    ROOT / "Assets/Tests/Editor/PVZFusion.IOSPort.EditModeTests.asmdef",
+    ROOT / "Assets/Tests/Editor/PVZGridPlacementResolverTests.cs",
     ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
 ]
@@ -34,9 +37,31 @@ placement_contract_tests = Path("scripts/test_placement_branch_contracts.py")
 if not placement_contract_tests.is_file():
     raise SystemExit("Missing placement branch source-contract test script.")
 
+editmode_tests = (ROOT / "Assets/Tests/Editor/PVZGridPlacementResolverTests.cs").read_text(encoding="utf-8")
+for test_name in (
+    "NormalPlantQuery_SkipsNullDeadAndOffGround_ButKeepsGrabbed",
+    "SupportQuery_PrefersLilyPadToPot",
+    "LayerQuery_ExcludesFusionTargetAndMovingOccupant",
+    "CanRepair_RequiresFeatureFlagAndStrictlyBelowTwoThirds",
+    "GraveBuster_RequiresGraveAndEmptyNormalPlant",
+    "CoffeeBean_RequiresEmptyFlyLayerAndValidMushroomState",
+    "GridTypeTwoSpecialPlant_RequiresBothQueriesEmpty",
+    "FlowerPot_RequiresThreeRelevantQueriesEmpty",
+    "PotatoMine_RejectsUsableLilyPad",
+    "CobCannon_RequiresEmptyPumpkinLayerAndReturnsAdjacentValidation",
+    "Pumpkin_RepairsOnlyMatchingDamagedPumpkinOnPumpkinLayer",
+    "Pumpkin_ExistingFusionTargetDisablesRepairButEmptyTargetStillPasses",
+    "Pumpkin_MovingOccupantDisablesRepair",
+    "CobCannonPair_RequiresNeighborPlacementAndEquivalentSupport",
+):
+    if test_name not in editmode_tests:
+        raise SystemExit("Missing Unity EditMode test: " + test_name)
+
 manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
 if not isinstance(manifest.get("dependencies"), dict):
     raise SystemExit("Unity package manifest has no dependencies object.")
+if manifest["dependencies"].get("com.unity.test-framework") != "1.1.33":
+    raise SystemExit("Unity Test Framework 1.1.33 is required for EditMode tests.")
 
 version = (ROOT / "ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-8")
 if "m_EditorVersion: 2022.3.62f1" not in version:
