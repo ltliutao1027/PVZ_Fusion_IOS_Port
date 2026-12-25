@@ -21,8 +21,8 @@ namespace PVZFusion.IOSPort.Core
         {
             if (Entity == null)
             {
-                PVZPlantEntityRuntimeHost host =
-                    GetComponent<PVZPlantEntityRuntimeHost>();
+                PVZGameEntityRuntimeHost host =
+                    GetComponent<PVZGameEntityRuntimeHost>();
                 if (host != null)
                     host.AttachComponent(this);
             }
