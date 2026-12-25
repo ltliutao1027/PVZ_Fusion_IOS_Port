@@ -638,6 +638,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_startup_argument_flow.py
           python3 scripts/analyze_unity_startup_argument_flow.py
 
+      - name: Deeply inspect scene lifecycle callback and delegate provenance
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_lifecycle_deep.py
+          python3 scripts/analyze_unity_startup_lifecycle_deep.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -739,6 +745,7 @@ jobs:
             unity-startup-chain-report.json
             unity-startup-native-call-report.json
             unity-startup-argument-flow-report.json
+            unity-startup-lifecycle-deep-report.json
             unity-startup-global-callers-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
