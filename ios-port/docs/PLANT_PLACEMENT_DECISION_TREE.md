@@ -104,3 +104,14 @@ Additional control-flow facts visible in the current native trace:
 - Incoming FlowerPot (33) has a distinct branch that checks NormalPlant and SupportPlant independently; its final repair target is still being traced.
 
 Do not collapse these predicates into a generic “support exists” rule. The native method uses first-match support selection (LilyPad first, otherwise Pot), then checks type and grabbed state.
+
+
+## Further recovered branch gates
+
+- PotatoMine (4) is explicitly rejected when the selected SupportPlant is a usable LilyPad (16, raw state byte `0x82 == 0`). This negative gate is now implemented in the resolver.
+- Pumpkin (30) on GridType 2 without a usable LilyPad requires a NormalPlant of type 43 (Cattail). On GridType 3, the same route additionally requires a usable FlowerPot support (33).
+- FlowerPot (33)'s dedicated route rejects if either NormalPlant or SupportPlant is present.
+- Pumpkin (30) rejects a NormalPlant of type 47 (CobCannon).
+- CobCannon (47) rejects a non-null Pumpkin-layer occupant before its adjacent-cell validation.
+
+The final `CanPlaceOrRepair` argument selection is branch-specific and remains pending. These gates are not a complete placement allow decision.
