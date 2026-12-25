@@ -93,6 +93,8 @@ namespace PVZFusion.IOSPort.Core
         public PVZGridPlacementOccupant FusionTarget { get; internal set; }
         public PVZGridPlacementOccupant NormalPlant { get; internal set; }
         public PVZGridPlacementOccupant SupportPlant { get; internal set; }
+        public bool IsLilyPadSupportUsable { get; internal set; }
+        public bool IsFlowerPotSupportUsable { get; internal set; }
         public PVZGridPlacementOccupant PumpkinPlant { get; internal set; }
         public PVZGridPlacementOccupant FlyLayerPlant { get; internal set; }
         public PVZGridPlacementOccupant RepairTarget { get; internal set; }
@@ -318,6 +320,15 @@ namespace PVZFusion.IOSPort.Core
             // its plant-type branch tree. Preserve their first-match results.
             result.NormalPlant = FindNormalPlant(cell.Occupants, result.FusionTarget, movingOccupant);
             result.SupportPlant = FindSupportPlant(cell.Occupants, result.FusionTarget, movingOccupant);
+            // Native branch derives separate non-grabbed predicates from the
+            // selected SupportPlant when its PlantType is LilyPad (16) or
+            // FlowerPot (33). The raw 0x82 byte is preserved without naming it.
+            result.IsLilyPadSupportUsable = result.SupportPlant != null &&
+                result.SupportPlant.PlantType == 16 &&
+                !result.SupportPlant.NativeState82;
+            result.IsFlowerPotSupportUsable = result.SupportPlant != null &&
+                result.SupportPlant.PlantType == 33 &&
+                !result.SupportPlant.NativeState82;
             result.PumpkinPlant = FindPlantOnLayer(cell.Occupants, PVZPlaceLayer.Pumpkin, result.FusionTarget, movingOccupant);
             result.RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(type);
             if (column + result.RequiredColumnSpan > _grid.ColumnCount)
