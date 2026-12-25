@@ -57,9 +57,16 @@ for item in all_types:
             and not re.search(r"particle|effect|board|row", name, re.I)):
         continue
     members, fields, enum_values = [], [], []
+    pending_rva = None
     for n, raw in item["body_lines"]:
         s = raw.strip()
-        if not s or s in ("{", "}") or s.startswith("//"):
+        if not s or s in ("{", "}"):
+            continue
+        rva_match = re.match(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)", s)
+        if rva_match:
+            pending_rva = rva_match.group(1)
+            continue
+        if s.startswith("//"):
             continue
         if item["kind"] == "enum":
             value = (re.match(r"^(?:public\s+)?const\s+\w+\s+([A-Za-z_][\w]*)\s*=\s*([^;,]+)", s)
@@ -84,7 +91,9 @@ for item in all_types:
         if ("(" in s and ")" in s) or s.startswith("["):
             refs = sorted({token for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_.]*\b", s)
                            if token in type_names and token != name})
-            members.append({"line": n, "signature": s[:600], "type_references": refs})
+            members.append({"line": n, "signature": s[:600], "type_references": refs,
+                            "rva": pending_rva})
+            pending_rva = None
     # Classify method signatures into gameplay responsibilities. These are
     # evidence labels based on declared names, not inferred runtime call order.
     method_groups = {
