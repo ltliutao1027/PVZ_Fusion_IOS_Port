@@ -77,6 +77,8 @@ namespace PVZFusion.IOSPort.Core
             Vector2Int cell;
             if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
                 return false;
+            if (cell.x + PVZPlantPlacementCatalog.GetColumnSpan(record.Handle.PlantType) > _board.ColumnCount)
+                return false;
             if (!_board.MovePlant(record.Handle, cell.x, cell.y))
                 return false;
             return true;
