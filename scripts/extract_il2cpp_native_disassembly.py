@@ -9,10 +9,11 @@ TARGET_TYPES = {
     "DamageSpriteComponent", "DamageSpriteStage", "Board",
 }
 TYPE_RE = re.compile(
-    r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
-    r"(?:class|struct|enum|interface)\s+([^\s:{<]+)"
+    r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*"
+    r"(?:class|struct|enum|interface)\\s+([^\\s:{<]+)"
 )
-RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
+RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
+METHOD_END_RE = re.compile(r"(?:;|\\{\\s*\\})$")
 
 
 def parse_target_methods(dump_text):
@@ -32,7 +33,7 @@ def parse_target_methods(dump_text):
             rva_match = RVA_RE.match(line)
             if rva_match:
                 pending_rva = rva_match.group(1)
-            elif ("(" in line and ")" in line and line.endswith(";")
+            elif ("(" in line and ")" in line and METHOD_END_RE.search(line)
                   and not line.startswith("//")):
                 if active_type in TARGET_TYPES and pending_rva:
                     methods.append({
@@ -71,6 +72,11 @@ def extract(binary_path, dump_path, output_path, max_bytes=1536):
 
     methods = parse_target_methods(Path(dump_path).read_text(
         encoding="utf-8", errors="replace"))
+    if not methods:
+        raise SystemExit(
+            "No target methods with RVA markers were parsed from dump.cs; "
+            "check IL2CPP dump method-body formatting."
+        )
     methods.sort(key=lambda item: (item["rva"], item["type"], item["signature"]))
     with open(binary_path, "rb") as binary:
         elf = ELFFile(binary)
@@ -83,6 +89,7 @@ def extract(binary_path, dump_path, output_path, max_bytes=1536):
             "PVZ Fusion Android ARM64 focused IL2CPP disassembly",
             "Addresses are dump.cs RVAs mapped through ELF PT_LOAD segments.",
             "Windows/Android machine code is analysis evidence only; it is not an iOS binary.",
+            f"Parsed target methods: {len(methods)}",
             "",
         ]
         extracted = 0
@@ -115,7 +122,12 @@ def extract(binary_path, dump_path, output_path, max_bytes=1536):
                         f"{ins.mnemonic} {ins.op_str}".rstrip()
                     )
             output.append("")
-    Path(output_path).write_text("\n".join(output), encoding="utf-8")
+    Path(output_path).write_text("\\n".join(output), encoding="utf-8")
+    if extracted == 0:
+        raise SystemExit(
+            f"Parsed {len(methods)} target methods, but decoded no ARM64 instructions; "
+            "check RVA-to-ELF mapping and binary architecture."
+        )
     return {"method_count": len(methods), "disassembled_count": extracted,
             "output": str(output_path)}
 
