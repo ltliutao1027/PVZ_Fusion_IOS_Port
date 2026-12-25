@@ -33,6 +33,12 @@ assert 'expand = expand or typ in ("GameObject","Transform","RectTransform")' in
 assert "key,expand,is_direct_component=pending.pop()" in source
 assert "if is_direct_component and key not in counted_direct_components:" in source, "Direct component counts must be recorded once after successful reads"
 assert 'data=obj.read(check_read=False)' in source, "MonoBehaviour base-header fallback is required"
+assert "mono_script_identity_index={}" in source, "All MonoBehaviour script identities must be indexed independently of keyword filtering"
+assert '"custom_serialized_field_names"' in source, "MonoBehaviour custom serialized field availability must be reported"
+assert '"read_mode": "typetree" if first_error is None else "base_header_fallback"' in source
+assert "direct_component_mono_behaviours = []" in source, "Direct MonoBehaviour component identities must have a dedicated inventory"
+assert '"direct_component_mono_behaviours":direct_component_mono_behaviours' in source
+assert "if class_name and any(token in class_name.lower()" in source, "Particle/gameplay candidates must remain separately filtered"
 assert '"selective_direct_component_counts"' in source
 assert '"selective_direct_component_unresolved_reference_count"' in source
 assert "data=obj.read()" in source, "Selected objects must still be deserialized"
