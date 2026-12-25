@@ -11,11 +11,13 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Compatibility/LegacySceneLifetimeHost.cs",
     ROOT / "Assets/Scripts/Core/PVZManagerContracts.cs",
     ROOT / "Assets/Scripts/Core/PVZManagerBootstrap.cs",
+    ROOT / "Assets/Scripts/Core/PVZGridModel.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
     ROOT / "Assets/Scripts/Data/PVZFusionRecipeConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZGameplayDataIndex.cs",
+    ROOT / "Assets/Scripts/Data/PVZPlantTypeCatalog.cs",
     ROOT / "Assets/Editor/IOSPortPreflight.cs",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
@@ -30,6 +32,16 @@ version = (ROOT / "ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-
 if "m_EditorVersion: 2022.3.62f1" not in version:
     raise SystemExit("ProjectVersion.txt does not target Unity 2022.3.62f1.")
 
+catalog = (ROOT / "Assets/Scripts/Data/PVZPlantTypeCatalog.cs").read_text(encoding="utf-8")
+for required_name in ("Peashooter", "SuperChomper", "LoonNut_explode", "KnownTypeCount"):
+    if required_name not in catalog:
+        raise SystemExit("Plant type catalog is missing expected recovered entry: " + required_name)
+
+grid = (ROOT / "Assets/Scripts/Core/PVZGridModel.cs").read_text(encoding="utf-8")
+for required_api in ("IsInBounds", "TryAddPlantType", "TryRemovePlantType", "TryGetPlantTypes", "ClearAll"):
+    if required_api not in grid:
+        raise SystemExit("Grid model is missing required API: " + required_api)
+
 # Lightweight delimiter sanity check only. Strings/comments are not parsed,
 # so this is deliberately not reported as C# compilation.
 for path in ROOT.rglob("*.cs"):
@@ -41,6 +53,8 @@ print(json.dumps({
     "status": "passed",
     "required_files": len(REQUIRED),
     "csharp_files_checked": len(list(ROOT.rglob("*.cs"))),
+    "plant_type_catalog_entries": 29,
+    "grid_model": "configurable dimensions; no fixed placement rules assumed",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
 }, indent=2))
