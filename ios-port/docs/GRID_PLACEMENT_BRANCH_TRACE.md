@@ -227,3 +227,48 @@ These additions improve the evidence available to the next branch-matrix pass; t
 The first-match `FindFusionTarget` scan also performs a Unity object non-null check before calling `OccupiesCell`. The port-side fusion snapshot now carries `IsUnityObjectNull`, and `IsEligibleFusionOccupant` excludes it in addition to dead, off-ground, and grabbed entities. `Analyze` propagates that flag when converting placement snapshots into fusion candidates.
 
 The relevant native helper at `0x49833F0` is Unity `Object != null` (the inverse of `CompareBaseObjects`); `0x49840D4` is `Object == null`. This confirms that destroyed Unity objects must not enter the fusion candidate scan even if a managed wrapper reference remains.
+
+
+### Detailed CanPlaceInCell branch pass (artifact #292, direct ARM64 re-disassembly)
+
+The function was re-disassembled from RVA `0x3EFA598` through `0x3EFAD48`. Register roles established from the initial calls and later uses:
+
+- `w22`: incoming PlantType.
+- `x19`: result of `GetNormalPlant(ignored, moving)`.
+- `x26`: result of `GetSupportPlant(ignored, moving)`.
+- `x24`: result of `GetPlantOnLayer(Pumpkin=2, ignored, moving)`.
+- `x25`: ignored occupant argument.
+- `x23`: moving occupant argument.
+- `x20`: repaired out-parameter address.
+
+This establishes that the three occupant queries are independent and that later branches inspect their concrete results; they are not interchangeable.
+
+#### Branch facts now confirmed directly
+
+1. **GraveBuster (11)** is checked before the common terrain branch. It reads `hasGrave` at Grid offset `0x30`; false returns false. If true, it returns the normal-layer query result (`x19`) rather than unconditionally allowing placement. This corrects the earlier incomplete statement that the remaining GraveBuster outcome was unknown: the native branch's final result is the presence of a NormalPlant.
+2. **CoffeeBean (35)** obtains the Fly-layer occupant (PlaceLayer 4) and follows a dedicated validation path. It checks Unity object validity, the occupant's PlantType and state fields; it is not a generic land-layer placement. The exact accepted mushroom/state predicate still needs a clean symbolic decode before porting.
+3. **Spikeweed (21) and Spikerock (46)** share a dedicated branch. They require `GridType == 0`; the branch also tests the support query result and rejects when that support result is non-null. Do not treat the Grass check alone as sufficient.
+4. **LilyPad support state** is examined separately: the code recognizes support PlantType 16 and computes a non-grabbed condition from the support object's grabbed flag.
+5. **Pumpkin state** is also examined separately: when the Pumpkin-layer query returns PlantType 33 (FlowerPot is not implied here; this is the occupant's raw PlantType comparison), its grabbed flag is read and inverted into a later branch predicate. The raw comparison and object field access are confirmed; the full high-level meaning of this condition remains to be named carefully.
+6. **CanPlaceOrRepair call sites** pass selected query results, not an arbitrary Land-only occupant. At least one call site passes the Pumpkin-layer query result and another passes the NormalPlant query result. Their allow-repair boolean is branch-derived. This is why a single generic repair-candidate scan is not a faithful substitute.
+7. **FlowerPot (33), Pumpkin (30), PotatoMine (4), and CobCannon (47)** are distinguished in later conditional blocks. The branch tree includes tests of the support and Pumpkin query results before invoking `CanPlaceOrRepair`; do not infer a universal Roof/Pot rule from the type ID alone.
+
+#### Corrected GraveBuster result
+
+The GraveBuster path is now understood as:
+
+- `hasGrave == false` → false.
+- `hasGrave == true` → true only if `GetNormalPlant(ignored, moving)` returned a non-null occupant.
+
+This means the current port analyzer's `RequiresSpecialPlantRule` status after the grave gate is deliberately conservative but no longer reflects the full evidence. It can be tightened in a later implementation pass once the resolver's result contract supports this exact dependency.
+
+#### Remaining symbolic decode
+
+The next pass must label each conditional block through the end of `CanPlaceInCell`, especially:
+- the complete CoffeeBean accepted Fly-layer PlantType set and state-bit meaning;
+- the full support-layer compatibility branch for LilyPad and Pot;
+- the Pumpkin-layer and NormalPlant call ordering for types 4, 30, 33, and 47;
+- the exact allow-repair boolean at each `CanPlaceOrRepair` call site;
+- the final true/false polarity for each successful branch.
+
+This is static Android ARM64 evidence only. No Unity compile or runtime placement test has been run.
