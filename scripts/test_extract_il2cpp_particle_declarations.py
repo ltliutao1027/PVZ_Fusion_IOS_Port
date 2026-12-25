@@ -39,9 +39,9 @@ def main():
     assert board["namespace"] == "Legacy"
     assert board["typedef"] == "10"
     enum = next(x for x in result if x["name"] == "ParticleType")
-    assert "Hit = 1" in "\\n".join(enum["lines"])
-    particles = [x for x in result if x["name"] == "Particle"]
-    assert particles[0]["namespace"] == "NewSystem"
+    assert "Hit = 1" in "\n".join(enum["lines"])
+    particle = next(x for x in result if x["name"] == "Particle")
+    assert particle["namespace"] == "NewSystem"
     rendered = module.render(result)
     assert "particlePoolManager" in rendered
     assert "generation" in rendered
