@@ -23,6 +23,11 @@ assert 'ref.get("field_path") == "$.m_GameObject"' in source
 assert "seen_selective" in source, "Selective traversal must deduplicate reads"
 assert 'typ == "GameObject" and ".m_Component" in field_path' in source
 assert '"m_Father" in field_path or "m_Children" in field_path' in source
+assert 'pending.append(((fn,pid),False))' in source, "Direct components must be queued without graph expansion"
+assert 'if expand:' in source, "Only owner/hierarchy nodes may expand references"
+assert 'data=obj.read(check_read=False)' in source, "MonoBehaviour base-header fallback is required"
+assert '"selective_direct_component_counts"' in source
+assert '"selective_direct_component_unresolved_reference_count"' in source
 assert "data=obj.read()" in source, "Selected objects must still be deserialized"
 assert 'row["object_name"]' in source
 assert 'row["pointer_refs"]=walk(data)' in source
