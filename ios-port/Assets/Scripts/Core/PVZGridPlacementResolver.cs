@@ -261,6 +261,37 @@ namespace PVZFusion.IOSPort.Core
             PVZGridPlacementOccupant movingOccupant,
             bool wallnutFirstAidEnabled)
         {
+            return AnalyzeCore(row, column, incomingPlantType, cell,
+                movingOccupant, null, wallnutFirstAidEnabled, true);
+        }
+
+        /// <summary>
+        /// Runs the adjacent-grid CanPlaceInCell(47, ignored, moving)
+        /// branch used by CobCannon pairing. It deliberately does not perform
+        /// a second fusion lookup and preserves the first cell's ignored target.
+        /// </summary>
+        public PVZGridPlacementResult AnalyzeCobCannonAdjacent(
+            int row,
+            int column,
+            PVZGridPlacementCellState cell,
+            PVZGridPlacementOccupant ignoredOccupant,
+            PVZGridPlacementOccupant movingOccupant,
+            bool wallnutFirstAidEnabled)
+        {
+            return AnalyzeCore(row, column, 47, cell,
+                movingOccupant, ignoredOccupant, wallnutFirstAidEnabled, false);
+        }
+
+        private PVZGridPlacementResult AnalyzeCore(
+            int row,
+            int column,
+            int incomingPlantType,
+            PVZGridPlacementCellState cell,
+            PVZGridPlacementOccupant movingOccupant,
+            PVZGridPlacementOccupant externallyIgnoredOccupant,
+            bool wallnutFirstAidEnabled,
+            bool resolveFusion)
+        {
             PVZGridPlacementResult result = new PVZGridPlacementResult
             {
                 IncomingPlantType = incomingPlantType,
@@ -305,7 +336,7 @@ namespace PVZFusion.IOSPort.Core
 
             PVZPlantOccupant fusionTarget;
             int fusionResult;
-            if (_fusionTargets.TryFindTarget(
+            if (resolveFusion && _fusionTargets.TryFindTarget(
                 fusionCandidates, moving, incomingPlantType,
                 out fusionTarget, out fusionResult))
             {
@@ -320,12 +351,14 @@ namespace PVZFusion.IOSPort.Core
                 }
             }
 
+            PVZGridPlacementOccupant ignoredForQueries =
+                result.FusionTarget ?? externallyIgnoredOccupant;
             int type = result.ResolvedPlantType;
 
             // CanPlaceInCell performs these independent queries before entering
             // its plant-type branch tree. Preserve their first-match results.
-            result.NormalPlant = FindNormalPlant(cell.Occupants, result.FusionTarget, movingOccupant);
-            result.SupportPlant = FindSupportPlant(cell.Occupants, result.FusionTarget, movingOccupant);
+            result.NormalPlant = FindNormalPlant(cell.Occupants, ignoredForQueries, movingOccupant);
+            result.SupportPlant = FindSupportPlant(cell.Occupants, ignoredForQueries, movingOccupant);
             // Native branch derives separate non-grabbed predicates from the
             // selected SupportPlant when its PlantType is LilyPad (16) or
             // FlowerPot (33). The raw 0x82 byte is preserved without naming it.
@@ -335,7 +368,7 @@ namespace PVZFusion.IOSPort.Core
             result.IsFlowerPotSupportUsable = result.SupportPlant != null &&
                 result.SupportPlant.PlantType == 33 &&
                 !result.SupportPlant.NativeState82;
-            result.PumpkinPlant = FindPlantOnLayer(cell.Occupants, PVZPlaceLayer.Pumpkin, result.FusionTarget, movingOccupant);
+            result.PumpkinPlant = FindPlantOnLayer(cell.Occupants, PVZPlaceLayer.Pumpkin, ignoredForQueries, movingOccupant);
             result.RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(type);
             if (column + result.RequiredColumnSpan > _grid.ColumnCount)
             {
@@ -368,7 +401,7 @@ namespace PVZFusion.IOSPort.Core
             if (type == 35)
             {
                 result.FlyLayerPlant = FindPlantOnLayer(
-                    cell.Occupants, PVZPlaceLayer.Fly, result.FusionTarget, movingOccupant);
+                    cell.Occupants, PVZPlaceLayer.Fly, ignoredForQueries, movingOccupant);
 
                 // Native CoffeeBean branch requires the Fly layer to be empty,
                 // a NormalPlant in the exact IsMushroom set, and raw state
