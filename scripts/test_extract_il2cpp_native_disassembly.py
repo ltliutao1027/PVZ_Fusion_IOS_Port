@@ -8,25 +8,26 @@ spec = importlib.util.spec_from_file_location("native_disassembly", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
+# Il2CppDumper's actual dump.cs emits method bodies as "{ }", not ";".
 FIXTURE = """namespace Game
 {
     public class ParticleManager
     {
         // RVA: 0x00123456
         // Offset: 0x00123456
-        public Particle CreateParticle(Board board, ParticleType type, int row, Vector3 position);
+        public Particle CreateParticle(Board board, ParticleType type, int row, Vector3 position) { }
     }
 
     public class DamageSpriteComponent
     {
         // RVA: 0x003F0B380
-        public void ApplyHealth(float currentHealth, float maxHealth);
+        public void ApplyHealth(float currentHealth, float maxHealth) { }
     }
 
     public class UnrelatedManager
     {
         // RVA: 0x00111111
-        public void Ignore();
+        public void Ignore() { }
     }
 }
 """
@@ -47,7 +48,7 @@ def main():
     assert module.map_rva_to_file_offset(0x1234, segments) == 0x634
     assert module.map_rva_to_file_offset(0x5001, segments) == 0x3001
     assert module.map_rva_to_file_offset(0x9000, segments) is None
-    print("PASS: target method RVAs and ELF PT_LOAD address mapping")
+    print("PASS: actual dump.cs method bodies, target RVAs, and ELF PT_LOAD mapping")
 
 
 if __name__ == "__main__":
