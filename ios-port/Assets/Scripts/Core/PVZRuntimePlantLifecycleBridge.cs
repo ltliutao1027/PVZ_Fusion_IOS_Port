@@ -80,6 +80,7 @@ namespace PVZFusion.IOSPort.Core
             if (!replacement.BindCommittedRecord(adapter, record))
                 return false;
 
+            UnbindEntityLifecycle();
             _record = null;
             _adapter = null;
             _initialized = false;
