@@ -61,6 +61,19 @@ namespace PVZFusion.IOSPort.Core
                     GetEntityComponent<PVZHealthComponentRuntime>();
                 if (health != null) health.RefreshArmor();
             }
+            if (component is PVZHealthComponentRuntime)
+            {
+                PVZDamageSpriteComponentRuntime[] damageSprites =
+                    GetComponents<PVZDamageSpriteComponentRuntime>();
+                for (int i = 0; i < damageSprites.Length; i++)
+                {
+                    if (damageSprites[i] != null)
+                    {
+                        damageSprites[i].RefreshHealthBinding();
+                        damageSprites[i].RefreshFromEntityHealth();
+                    }
+                }
+            }
             return true;
         }
 
