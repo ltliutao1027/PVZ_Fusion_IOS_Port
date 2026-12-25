@@ -349,6 +349,14 @@ for evidence in (
     if evidence not in native_health_evidence:
         raise SystemExit("Armor audio native evidence is missing: " + evidence)
 
+for evidence in (
+    "HealthComponent.Recover(float)", "currentHealth + MaxHealth * (-0.1f) * value",
+    "HealWhileChewingComponent.Recover(float elapsed)", "processedSeconds",
+    "whole-second accumulation", "not a conventional heal"
+):
+    if evidence not in native_health_evidence:
+        raise SystemExit("Native Recover behavior evidence is missing: " + evidence)
+
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZZombieDeathReason", "Normal = 0", "Ash = 1", "InstantDisappear = 2",
