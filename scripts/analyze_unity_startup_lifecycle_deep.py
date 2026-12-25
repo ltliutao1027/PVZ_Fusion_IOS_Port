@@ -39,7 +39,7 @@ with BINARY.open("rb") as f:
                 reads=[]; writes=[]
             insns.append({"address":hex(ins.address),"instruction":ins.mnemonic+" "+ins.op_str,
                           "registers_read":reads,"registers_written":writes})
-            if stop_at_ret and ins.group(CS_GRP_RET): break
+            if stop_at_ret and (ins.group(CS_GRP_RET) or ins.mnemonic.lower() in ("b","br","braa","brab")): break
         return {"status":"decoded","start":hex(start),"instruction_count":len(insns),"instructions":insns}
 
     methods=[]
