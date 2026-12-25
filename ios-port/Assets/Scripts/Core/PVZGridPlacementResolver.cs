@@ -66,6 +66,10 @@ namespace PVZFusion.IOSPort.Core
             get { return PVZPlantPlacementCatalog.GetPlaceLayer(PlantType); }
         }
 
+        /// <summary>
+        /// Mirrors Grid.OccupiesCell: dead and off-ground entities do not
+        /// occupy the cell. Grabbed state is intentionally not part of this test.
+        /// </summary>
         public bool IsLiveCellOccupant
         {
             get { return !IsDead && !IsOffGround; }
@@ -104,6 +108,74 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Mirrors the compiler-generated predicate used by GetNormalPlant:
+        /// skip ignored/moving entities, require OccupiesCell, then accept
+        /// PlaceLayer values below 2 (Land or Water). Grabbed is not filtered.
+        /// </summary>
+        public static PVZGridPlacementOccupant FindNormalPlant(
+            IList<PVZGridPlacementOccupant> occupants,
+            PVZGridPlacementOccupant ignored,
+            PVZGridPlacementOccupant moving)
+        {
+            if (occupants == null) return null;
+            for (int i = 0; i < occupants.Count; i++)
+            {
+                PVZGridPlacementOccupant candidate = occupants[i];
+                if (candidate == null ||
+                    ReferenceEquals(candidate, ignored) ||
+                    ReferenceEquals(candidate, moving) ||
+                    !candidate.IsLiveCellOccupant)
+                    continue;
+
+                if ((int)candidate.PlaceLayer < 2)
+                    return candidate;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Mirrors the compiler-generated predicate used by GetPlantOnLayer:
+        /// skip ignored/moving entities, require OccupiesCell, then require
+        /// exact PlaceLayer equality. Grabbed is not filtered by this query.
+        /// </summary>
+        public static PVZGridPlacementOccupant FindPlantOnLayer(
+            IList<PVZGridPlacementOccupant> occupants,
+            PVZPlaceLayer layer,
+            PVZGridPlacementOccupant ignored,
+            PVZGridPlacementOccupant moving)
+        {
+            if (occupants == null) return null;
+            for (int i = 0; i < occupants.Count; i++)
+            {
+                PVZGridPlacementOccupant candidate = occupants[i];
+                if (candidate == null ||
+                    ReferenceEquals(candidate, ignored) ||
+                    ReferenceEquals(candidate, moving) ||
+                    !candidate.IsLiveCellOccupant)
+                    continue;
+
+                if (candidate.PlaceLayer == layer)
+                    return candidate;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Mirrors GetSupportPlant: return the first LilyPad occupant if any;
+        /// otherwise return the first Pot occupant.
+        /// </summary>
+        public static PVZGridPlacementOccupant FindSupportPlant(
+            IList<PVZGridPlacementOccupant> occupants,
+            PVZGridPlacementOccupant ignored,
+            PVZGridPlacementOccupant moving)
+        {
+            PVZGridPlacementOccupant support = FindPlantOnLayer(
+                occupants, PVZPlaceLayer.LilyPad, ignored, moving);
+            return support ?? FindPlantOnLayer(
+                occupants, PVZPlaceLayer.Pot, ignored, moving);
+        }
+
+        /// <summary>
         /// Mirrors the final conjunction in Grid.CanPlaceCobCannon. The caller
         /// must obtain neighborCellPlacementAccepted by running the native
         /// CanPlaceInCell(47, ...) equivalent on the adjacent Grid; this helper
@@ -120,12 +192,6 @@ namespace PVZFusion.IOSPort.Core
                    HasEquivalentSupportOccupant(firstSupport, secondSupport);
         }
 
-        /// <summary>
-        /// Mirrors Grid.CanPlaceOrRepair (RVA 0x3EFB018). A missing occupant
-        /// is placeable. An occupied slot is accepted only when the caller's
-        /// branch explicitly enables repair and Grid.CanRepair succeeds.
-        /// The helper does not decide which layer/occupant the caller should test.
-        /// </summary>
         /// <summary>
         /// Mirrors the final support comparison in Grid.CanPlaceCobCannon:
         /// both cells must either have no support occupant, or have the same
