@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SUMMARIZER = ROOT / "scripts" / "summarize_il2cpp_dump.py"
+ANALYZER = ROOT / "scripts" / "analyze_il2cpp_gameplay_system_map.py"
 
 FIXTURE = """namespace Game
 {
@@ -27,6 +28,11 @@ FIXTURE = """namespace Game
         public Vector3 Position;
         // Offset: 0x18
         public int State;
+    }
+
+    public class Board
+    {
+        public int RowCount;
     }
 
     public enum ParticleType
@@ -70,7 +76,21 @@ def main():
         assert "Offset: 0x18" in particle
         assert "public int State" in particle
         assert "UnrelatedManager" not in manager
-        print("PASS: focused IL2CPP declarations, fields, nested blocks, and RVA/offset markers")
+
+        import os
+        env = os.environ.copy()
+        env["IL2CPP_DUMP_CS"] = str(dump_dir / "dump.cs")
+        subprocess.run([sys.executable, str(ANALYZER)], cwd=root, env=env, check=True)
+        system_map = json.loads((root / "il2cpp-gameplay-system-map-report.json").read_text(encoding="utf-8"))
+        systems = {item["name"]: item for item in system_map["systems"]}
+        assert {"ParticleManager", "Particle", "Board", "BoardRow"} <= set(systems)
+        manager_map = systems["ParticleManager"]
+        assert any("Dictionary<int, Particle> pool" in field["declaration"]
+                   for field in manager_map["fields"])
+        assert any("CreateParticle(Board board, int row)" in member["signature"]
+                   for member in manager_map["members"])
+        assert system_map["dump_cs_bytes"] > 0
+        print("PASS: compact summary and focused gameplay map preserve particle/board declarations, fields, signatures, and offsets")
 
 
 if __name__ == "__main__":
