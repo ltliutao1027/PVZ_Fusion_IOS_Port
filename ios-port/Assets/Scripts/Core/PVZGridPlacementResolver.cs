@@ -103,10 +103,10 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
-    /// Conservative port-side reconstruction of the front half of Grid placement.
-    /// It resolves recipe fusion and recovered geometry/terrain gates, then reports
-    /// unresolved special/layer branches instead of guessing that placement succeeds.
-    /// This class deliberately does not claim full parity with CanPlaceInCell.
+    /// Evidence-based port-side reconstruction of Grid placement.
+    /// It resolves fusion, terrain, special-plant occupancy, layer queries,
+    /// and branch-specific CanPlaceOrRepair arguments. CobCannon still requires
+    /// a separate adjacent-cell validation. Unity runtime parity remains untested.
     /// </summary>
     public sealed class PVZGridPlacementResolver
     {
