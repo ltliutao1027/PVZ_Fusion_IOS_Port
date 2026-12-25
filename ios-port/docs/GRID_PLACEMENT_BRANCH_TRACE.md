@@ -132,7 +132,7 @@ Added `Assets/Scripts/Core/PVZGridPlacementResolver.cs` as a conservative analyz
 - CobCannon (47) reports `RequiresAdjacentCellValidation`; the caller must supply and validate the neighboring cell and support-layer equivalence before allowing placement.
 - GraveBuster (11) is rejected when `hasGrave` is false; when true it remains `RequiresSpecialPlantRule` because the remaining `CanPlaceOrRepair` behavior is not yet fully represented.
 - CoffeeBean (35) is routed to `RequiresSpecialPlantRule`, preserving its dedicated layer-4 occupant path.
-- Plant IDs 16, 19, 24, and 39 pass the common terrain-flag gate only when `GridType == 2`; otherwise they are rejected by the recovered gate.
+- Plant IDs 16, 19, 24, and 43 pass the common terrain-flag gate only when `GridType == 2`; otherwise they are rejected by the recovered gate.
 - Other types are rejected by the confirmed common gate if any of `hasGrave`, `hasCrater`, `hasIce`, or `hasVase` is set, or if `GridType` is outside 0..3 or equals 1.
 - Repair candidates use the separately decoded Board `hasWallnutFirstAid` gate and exact CanRepair predicate.
 
@@ -171,7 +171,7 @@ The final comparison in `CanPlaceCobCannon` requires the two cells' `GetSupportP
 
 ### Corrected GridType==2 bitmask decode
 
-A fresh numeric decode of the native 64-bit mask at `CanPlaceInCell` shows set bits `16, 19, 24, 39` (not 43). The earlier list mistakenly inferred 43 from its Water place-layer mapping. These are separate concepts: Cattail (43) maps to Water in `GetPlaceLayer`, but it is not selected by this GridType==2 bitmask. The resolver now uses the exact ID set 16, 19, 24, and 39.
+A fresh numeric decode of the native 64-bit mask at `CanPlaceInCell` shows set bits `16, 19, 24, 39` (not 43). The earlier list mistakenly inferred 43 from its Water place-layer mapping. These are separate concepts: Cattail (43) maps to Water in `GetPlaceLayer`, but it is not selected by this GridType==2 bitmask. The resolver now uses the exact ID set 16, 19, 24, and 43.
 
 
 ### CobCannon pair completion helper
@@ -400,3 +400,14 @@ Therefore the GraveBuster epilogue at `0x3EFA684` returns `GetNormalPlant() != n
 - grave present and NormalPlant non-null → accept.
 
 This supersedes the previous null-polarity correction recorded earlier in this document. The resolver and validator have been restored to `RejectedMissingNormalPlant` for the null case.
+
+
+### GridType 2 special-plant branch — completed from the native bitmask
+
+The bitmask at `0x3EFA76C–0x3EFA788` decodes to exactly `[16, 19, 24, 43]`; the fourth ID is **43 (Cattail)**, not 39. After the common terrain flags are clear and GridType equals 2, the native branch:
+
+1. Requires `GetNormalPlant()` to be non-null (the call at `0x3EFA7BC` resolves to the Unity object-inequality helper).
+2. Requires `GetSupportPlant()` to be null (the call at `0x3EFA7D8` resolves to the Unity object-equality helper).
+3. Returns the latter null-comparison result.
+
+The catalog ID set and resolver now reflect this exact branch. All four IDs leave the prior `RequiresLayerCompatibility` state and return accepted/rejected according to the recovered NormalPlant/SupportPlant gates.
