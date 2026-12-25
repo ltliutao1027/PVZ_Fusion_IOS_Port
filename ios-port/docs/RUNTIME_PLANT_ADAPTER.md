@@ -133,3 +133,18 @@ A lifecycle-order defect was found in the first component-backed adapter: Unity 
 ## Concrete armor break visuals (Android ARM64 evidence)
 
 Targeted native-body inspection recovered the concrete break transitions. `FirstArmorComponent.InitComponent` resolves its configured `coveredRendererPath` and sets the covered `SpriteRenderer.enabled` state according to whether armor health is already depleted; `OnBroken` enables that renderer. `SecondArmorComponent.OnBroken` calls its path-based renderer helper to disable every configured holding-arm renderer and enable every configured normal-arm renderer. The port adapters now expose these path fields and reproduce those renderer-enabled transitions against the entity transform hierarchy. The second-armor hit sound (native sound enum value 18) is deliberately not mapped until its audio contract is recovered. `DamageSpriteComponent.ApplyHealth` has a more involved stage/threshold/particle path and remains unimplemented; no claim of DamageSprite parity is made.
+
+## DamageSpriteComponent native behavior (Android ARM64 evidence)
+
+The native `DamageSpriteComponent` is not a simple health-percentage sprite switch:
+
+- `InitComponent()` is at RVA `0x3F0CB54`. It resolves `rendererPath` against the owning entity, obtains the `SpriteRenderer`, and branches on `useEntityHealth`. In entity-health mode it registers for `NoticeType.TakeDamage` (0) and `NoticeType.Recover` (1), then refreshes from the entity's HealthComponent. The non-entity-health path initializes the renderer from `intactSprite`.
+- `RefreshFromEntityHealth()` is at RVA `0x3F0CCC0`. It reads the entity HealthComponent's current/max health and forwards both values to `ApplyHealth`.
+- `ApplyHealth(float currentHealth, float maxHealth)` is at RVA `0x3F0B380`. It rejects non-positive max health, computes the health ratio, walks the ordered `stages` array, selects a threshold/sprite, updates `currentThreshold`, and assigns the selected sprite to the bound renderer.
+- With `strictThresholds == true`, stage selection uses the strict ratio-versus-threshold comparison. The non-strict branch includes a time-based transition tolerance (reads a global timing value and a frame delta, with an 8x factor) and compares against the previous `currentThreshold`; therefore it has hysteresis/smoothing behavior rather than a plain stateless threshold test.
+- A particle is considered only when the newly selected threshold is below the previous threshold (damage progression), and only if the selected stage has a particle and the entity has a Visual transform. The particle is instantiated using the stage's `particleOffset`; recovery does not follow that damage-particle branch.
+- `HandleNotice(NoticeType)` is at RVA `0x3F0CD34` and routes the relevant notices back through the health refresh path.
+
+The stage layout is `maxHealthRatio` (offset `0x0`), `sprite` (`0x8`), `particle` (`0x10`), and `particleOffset` (`0x18`). Component fields are `rendererPath` (`0x18`), `useEntityHealth` (`0x20`), `strictThresholds` (`0x21`), `intactSprite` (`0x28`), `stages` (`0x30`), `targetRenderer` (`0x38`), and `currentThreshold` (`0x40`).
+
+This behavior is now sufficiently mapped to design a faithful port, but it is **not yet implemented** in the iOS runtime. In particular, the frame-delta tolerance, selected-stage initialization semantics, particle prefab playback/positioning, and notice dispatch need to be represented together; implementing only a sprite threshold loop would be incomplete. The evidence comes from the Android ARM64 binary and does not establish iOS runtime parity.
