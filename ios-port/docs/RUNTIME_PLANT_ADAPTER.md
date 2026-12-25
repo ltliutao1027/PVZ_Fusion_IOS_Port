@@ -155,12 +155,12 @@ The additional instruction-level pass confirms the initialization/notice contrac
 
 - `InitComponent()` resolves the owning entity's `Visual` transform, resolves `rendererPath` beneath it, and stores the resulting `SpriteRenderer` in `targetRenderer`. A missing/invalid binding exits initialization rather than silently substituting another renderer.
 - When `useEntityHealth` is enabled, it registers for the native `TakeDamage` and `Recover` notices, then immediately refreshes from the entity HealthComponent. When disabled, it assigns `intactSprite` directly to the resolved renderer.
-- `currentThreshold` starts at negative infinity. This makes the first health application a real stage-selection pass rather than assuming a preselected stage.
+- The per-call candidate threshold starts at positive infinity (`0x7F800000`), while the persistent `currentThreshold` field begins at its default zero value. The candidate sentinel allows the loop to choose the highest applicable stage threshold.
 - `HandleNotice` unconditionally delegates to `RefreshFromEntityHealth`; it does not branch on the notice enum after dispatch.
-- The non-strict transition tolerance is bounded by both a health-ratio-scaled term and `Time.deltaTime * 8`; the comparison uses the absolute distance between the candidate stage threshold and the current health ratio. The previously selected threshold is retained while the ratio remains inside that tolerance. Strict mode bypasses this tolerance and uses the direct threshold comparison.
+- The non-strict transition tolerance is `max(max(abs(healthRatio), abs(stageThreshold)) * 0.000001f, Time.deltaTime * 8f)`; the comparison uses the absolute distance between the candidate stage threshold and the current health ratio. The previously selected threshold is retained while the ratio remains inside that tolerance. Strict mode bypasses this tolerance and uses the direct threshold comparison.
 - The stage array is traversed in serialized order. The chosen stage's sprite is applied to `targetRenderer`; a damage particle is only spawned when the selected threshold moves downward from the previous threshold.
 
-The native binary's internal global scalar used by the ratio-scaled tolerance has not yet been identified by name or configuration source. The implementation must not replace it with an invented constant. Particle instantiation also depends on the original `Particle` component and Visual transform behavior, so that part remains an explicit dependency rather than a guessed `ParticleSystem` substitute.
+The unnamed native scalar was read directly from the Android ARM64 read-only data referenced by the method and is `0.000001f`; its symbolic field/configuration name remains unidentified. Particle instantiation also depends on the original `Particle` component and Visual transform behavior, so that part remains an explicit dependency rather than a guessed `ParticleSystem` substitute.
 
 ## Armor hit-sound evidence (Android ARM64)
 
@@ -185,3 +185,7 @@ The iOS runtime now exposes `PVZHealthComponentRuntime.RecoverNative(float)`, im
 EditMode regression cases have been added for the percentage arithmetic, zero floor, whole-second boundaries, duplicate elapsed samples, and multi-second catch-up. They are source tests only until a Unity Editor/Test Runner actually executes them.
 
 This is a focused arithmetic/timing port, not full native Recover parity yet: the native zombie-body visual refresh, exact entity notice/feedback dispatch, and any non-zombie visual side effects are not wired by `RecoverNative`. The convenience `Heal(float)` remains separate and must not be used as a substitute for this native path. DamageSprite stage rendering remains unimplemented pending identification of the unnamed native global tolerance scalar and the original Particle instantiation contract.
+
+### DamageSprite tolerance disassembly refinement
+
+The instruction-level comparison confirms that the ratio-scaled tolerance uses the literal data value `0.000001f` at native address `0x0CF3D78`. The effective tolerance is the larger of that scale multiplied by `max(abs(healthRatio), abs(stageThreshold))`, and `Time.deltaTime * 8f`. The local candidate threshold sentinel is positive infinity (`0x7F800000`); the persistent `currentThreshold` field is separate and is not initialized to negative infinity by this method. This removes the previously open numeric-constant question, although the symbolic name of the global scalar is still unknown.
