@@ -340,6 +340,36 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void HealthComponent_ResolvesArmorAddedAfterHealthAndClearsDetachedArmor()
+        {
+            GameObject gameObject = new GameObject("ArmorLateAttachment");
+            try
+            {
+                gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsNull(health.FirstArmor);
+                PVZFirstArmorComponentRuntime first =
+                    gameObject.AddComponent<PVZFirstArmorComponentRuntime>();
+                Assert.AreSame(first, health.FirstArmor);
+
+                Assert.IsTrue(first.Initialize(40f, 40f));
+                Assert.IsTrue(health.TakeDamage(10f, PVZZombieDeathReason.Normal,
+                    PVZShieldDamageMode.Block, true));
+                Assert.AreEqual(30f, first.Health);
+                Assert.AreEqual(100f, health.CurrentHealth);
+
+                Assert.IsTrue(gameObject.GetComponent<PVZGameEntityRuntimeHost>()
+                    .DetachComponent(first));
+                Assert.IsNull(health.FirstArmor);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void HealthComponent_BypassSkipsSecondArmorAndOverflowFalseStopsAtArmor()
         {
             GameObject gameObject = new GameObject("RecoveredArmorBypass");
