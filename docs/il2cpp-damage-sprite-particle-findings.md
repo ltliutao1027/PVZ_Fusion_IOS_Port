@@ -155,3 +155,43 @@ These findings provide the core row-sorting and lifecycle contract needed by a p
 ## Run #5 artifact inspection correction
 
 The Run #5 artifact (artifact ID `17847243367`) was downloaded and inspected. This replaces earlier provisional wording where Board lifecycle and playback details had not yet been cross-checked. The verified legacy Board methods are `Board.Awake()` RVA `0x3EFFBDC` and `Board.OnDestroy()` RVA `0x3F021E4`; do not cite the newer Board methods around `0x217...` for the legacy particle-pool ownership claim.
+
+
+## Run #6 focused declaration report: legacy/new type split
+
+The focused declaration extractor was added to the IL2CPP workflow and verified by scaffold validation Run #222. The updated IL2CPP structure analysis then completed successfully as Run #6 (run ID `51783221580`, artifact ID `17847658308`, commit `0b542e77143032f9214b34c7771356bf25efd587`). Its artifact contains `focused-particle-declarations.txt` (52,108 bytes). This is declaration evidence from the Android ARM64 `dump.cs`; method bodies in this text are IL2CPP stubs, not managed source.
+
+### Two distinct particle type families
+
+The focused report confirms two different global-namespace type families with identical short names. TypeDefIndex and RVA family must be retained whenever referring to them.
+
+| Role | Newer lease/generation family | Legacy Board/pool family |
+|---|---|---|
+| ParticleManager | TypeDefIndex 1011, RVA family around `0x21D...` | TypeDefIndex 14227, `CreateParticle(Board,ParticleType,int,Vector3)` at `0x3EFBEC0` |
+| Particle | TypeDefIndex 1013, generation/lease fields | TypeDefIndex 14328, ParticleSystem/Board/ObjectPool fields |
+| ParticleType | TypeDefIndex 1014, values 0–185 plus External=-1 | TypeDefIndex 14230, values 0–21 |
+| Pool ownership | ParticlePool + ParticleLease, generation-aware release | Board.particlePoolManager + ObjectPool<Particle> |
+| Board ownership | newer Board implementation, RVA family around `0x217...` | Board TypeDefIndex 14255, legacy RVA family around `0x3EF...`/`0x3F...` |
+
+The newer ParticleManager exposes `Dictionary<ParticleType,ParticlePool> pools`, a prefab-to-pool dictionary, active/ticking lists, and generation-aware borrow/release methods. Its Particle stores Generation, IsBorrowed, Owner, Pool, ActiveIndex and state fields. This is not the object layout used by legacy DamageSprite's Board-scoped call.
+
+The legacy ParticleManager (TypeDefIndex 14227) instead exposes `particlePrefabs: Dictionary<ParticleType,Particle>` at offset `0x10` and the Board-scoped creation method. Legacy ParticlePoolManager (TypeDefIndex 14229) owns `Dictionary<ParticleType,ObjectPool<Particle>>` at offset `0x18`. Legacy Board TypeDefIndex 14255 has `particles: List<Particle>` at `0x48` and `particlePoolManager` at `0x70`. Legacy Particle TypeDefIndex 14328 has `particleType` at `0x20`, `ParticleSystem` at `0x28`, Board at `0x30`, pool at `0x38`, row at `0x40`, and release/sorting/cache state thereafter.
+
+### ParticleType enum discrepancy
+
+The declaration artifact contains both enum declarations:
+
+- Newer ParticleType TypeDefIndex 1014: 186 named values, from `PeaSplat = 0` through `Doom_shader = 185`, plus `External = -1`.
+- Legacy ParticleType TypeDefIndex 14230: 22 named values, `PeaSplat = 0` through `PlantDirt = 21`.
+
+These are not interchangeable enum tables. In particular, names and numeric IDs from TypeDefIndex 1014 must not be used to interpret the legacy Board/pool API without an independently verified conversion. The legacy enum's short range also means that the full newer particle catalog cannot be assumed to be available through the legacy `particlePrefabs` dictionary.
+
+### What the report does not recover
+
+The declarations confirm the type and field contracts, but do not expose runtime contents of `ParticleManager.particlePrefabs`, actual prefab references, scene wiring, or a serialized mapping from legacy enum IDs to prefab assets. The artifact's declaration text is not a substitute for Unity serialized asset data. Therefore no type-to-prefab mapping is added to port code.
+
+### Implementation consequence
+
+The port must model the DamageSprite route as a legacy-only adapter boundary: resolve the configured legacy particle reference, associate it with the legacy Board-equivalent owner, assign row and world position, apply row sorting, play/monitor systems, and return or destroy through the matching owner lifecycle. Keep this behind an explicit legacy abstraction; do not route it into the newer generation-based manager or infer that the two ParticleType enums share IDs. Until actual prefab/serialized data is recovered, particle spawning should remain explicitly unresolved rather than silently producing the wrong effect.
+
+Run #6 and Run #222 are successful analysis/scaffold workflows only. They do not constitute Unity compilation, Unity Test Runner execution, iOS compilation, signing, or IPA generation.
