@@ -115,7 +115,7 @@ for test_name in (
     "RefreshPlacementState_UpdatesLiveOccupancyAndHealthSnapshot",
     "CobCannonCreation_RejectsSpanBeyondBoardEdge",
     "CommitFusion_ReplacesOldHandleWithResolvedResultType",
-    "CommitRepair_ReplacesDamagedWallnutOnlyAfterAcceptedAnalysis",
+    "CommitRepair_ReplacesDamagedPumpkinOnlyAfterAcceptedAnalysis",
     "CommitCobCannon_RequiresExplicitAdjacentPairApproval",
     "CommitRejectedAnalysis_DoesNotMutateBoard",
     "CommitPlacement_RejectsReplayedOrStaleAnalysis",
