@@ -193,7 +193,7 @@ Both predicates apply the same initial filters in source-list order:
 3. Candidate passes `Grid.OccupiesCell`.
 4. They do **not** independently reject a grabbed candidate.
 
-`OccupiesCell` (RVA `0x3EFACC0`) rejects null/destroyed Unity objects, entities whose `GameEntity.dying` flag is set (exposed as `IsDead`), and `PlantEntity.isOffGround`. It does not inspect `isBeingGrabbed`.
+`OccupiesCell` (RVA `0x3EFACC0`) rejects null/destroyed Unity objects, entities whose `GameEntity.dying` flag is set (exposed as `IsDead`), and `PlantEntity.isOffGround`. It does not inspect `isBeingGrabbed`. The snapshot exposes the Unity destroyed-object/null state separately as `IsUnityObjectNull`, in addition to the `IsDead` and `IsOffGround` flags.
 
 The predicates then diverge:
 
