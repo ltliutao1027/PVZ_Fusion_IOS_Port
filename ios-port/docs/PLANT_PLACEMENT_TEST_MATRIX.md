@@ -77,3 +77,25 @@ The repository's Linux asset-analysis workflow only checks that the EditMode
 suite and its expected test cases are present. It does not run Unity or execute
 NUnit tests. No EditMode test pass is claimed until a Unity Editor test run
 produces a result.
+
+
+## Placement transaction layer
+
+`PVZGridPlacementService` now sits between the evidence-based resolver and
+the ordered `PVZGridModel` projection:
+
+1. Analyze the requested cell without mutating state.
+2. Reject any failed branch without changing the model.
+3. Verify that the ordered cell snapshot exactly matches the model's PlantType
+   sequence; stale or ambiguous snapshots are refused.
+4. Replace the exact fusion/repair target slot, or append the resolved type.
+5. Update the supplied snapshot projection in the same transaction.
+
+CobCannon deliberately returns `RequiresAdjacentCellValidation` and performs
+no mutation. Its second-cell scene ownership and two-cell commit semantics are
+not assumed until the native caller/manager behavior is recovered.
+
+The EditMode suite now also checks successful single-cell commit, exact fusion
+slot replacement, stale-snapshot refusal, and CobCannon mutation deferral.
+This service is a data-model integration seam; it is not yet wired into the
+original Unity GridManager or a live PlantEntity collection.
