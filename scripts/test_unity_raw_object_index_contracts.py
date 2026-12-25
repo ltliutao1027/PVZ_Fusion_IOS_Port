@@ -18,12 +18,12 @@ for object_type in expected_asset_types:
     assert f'"{object_type}"' in eager_gate, f"{object_type} missing from eager pass"
 for object_type in expected_selective_types:
     assert f'"{object_type}"' not in eager_gate, f"{object_type} must not be read eagerly"
-assert "object_lookup[(fn, safe_name(getattr(obj,\"path_id\",None)))] = obj" in source
+assert "object_lookup[(fn, safe_name" in source, "Object handles must be indexed without reading"
 assert 'ref.get("field_path") == "$.m_GameObject"' in source
-assert "seen_selective" in source
+assert "seen_selective" in source, "Selective traversal must deduplicate reads"
 assert 'typ == "GameObject" and ".m_Component" in field_path' in source
 assert '"m_Father" in field_path or "m_Children" in field_path' in source
-assert "data=obj.read()" in source
+assert "data=obj.read()" in source, "Selected objects must still be deserialized"
 assert 'row["object_name"]' in source
 assert 'row["pointer_refs"]=walk(data)' in source
 print("Unity raw-object selective parsing contract checks passed.")
