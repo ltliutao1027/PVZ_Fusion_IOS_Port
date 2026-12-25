@@ -23,6 +23,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Data/PVZGameplayDataIndex.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantTypeCatalog.cs",
     ROOT / "Assets/Editor/IOSPortPreflight.cs",
+    ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
 if missing:
@@ -75,6 +76,25 @@ for evidence in ("CoffeeBean (35)", "Cattail (43)", "GridType==2", "16, 19, 24, 
     if evidence not in decision_tree:
         raise SystemExit("Placement decision tree is missing corrected evidence: " + evidence)
 
+matrix = (ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md").read_text(encoding="utf-8")
+for case_id in (
+    "Q-01", "Q-05", "GB-01", "GB-03", "CB-01", "CB-05",
+    "G2-01", "G2-04", "FP-01", "FP-02", "SP-01", "SP-03",
+    "PM-01", "CC-01", "PK-01", "PK-03", "CM-01",
+    "RP-01", "RP-04", "CR-01", "CR-08", "CC-P01", "CC-P06"
+):
+    if case_id not in matrix:
+        raise SystemExit("Placement test matrix is missing case: " + case_id)
+
+for evidence in (
+    "CanPlaceOrRepair(result.NormalPlant, type,",
+    "CanPlaceOrRepair(result.PumpkinPlant, type,",
+    "result.FusionTarget == null && movingOccupant == null",
+    "result.PumpkinPlant != null",
+):
+    if evidence not in placement_resolver:
+        raise SystemExit("Placement branch implementation is missing: " + evidence)
+
 fusion = (ROOT / "Assets/Scripts/Core/PVZPlantFusionService.cs").read_text(encoding="utf-8")
 for required_api in ("TryPreviewFusion", "TryCommitFusion", "TryResolve"):
     if required_api not in fusion:
@@ -96,8 +116,9 @@ print(json.dumps({
     "fusion_service": "preview and commit use recovered recipe database",
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,43], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
+    "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
-    "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
+    "note": "Static scaffold and evidence-matrix coverage checks only; no C# compilation or Unity runtime tests are performed. Unity compilation and scene validation require Unity Editor."
 }, indent=2))
