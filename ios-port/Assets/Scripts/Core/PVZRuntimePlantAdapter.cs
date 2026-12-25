@@ -59,6 +59,9 @@ namespace PVZFusion.IOSPort.Core
             if (!_layout.TryGetGridFromPosition(worldPosition, out cell))
                 return false;
 
+            if (cell.x + PVZPlantPlacementCatalog.GetColumnSpan(plantType) > _board.ColumnCount)
+                return false;
+
             PVZRuntimePlantRecord created = new PVZRuntimePlantRecord(plantType, cell.x, cell.y);
             if (!_board.RegisterPlant(created.Handle))
                 return false;
@@ -168,7 +171,6 @@ namespace PVZFusion.IOSPort.Core
                 moving = movingPlant.Placement;
             }
 
-            _placementResolver = _placementResolver;
             result = _placementResolver.Analyze(
                 cellPosition.y, cellPosition.x, incomingPlantType,
                 cell, moving, wallnutFirstAidEnabled);
