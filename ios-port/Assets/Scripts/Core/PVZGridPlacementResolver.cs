@@ -104,6 +104,23 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Mirrors the final conjunction in Grid.CanPlaceCobCannon. The caller
+        /// must obtain neighborCellPlacementAccepted by running the native
+        /// CanPlaceInCell(47, ...) equivalent on the adjacent Grid; this helper
+        /// only combines the verified prerequisites and support comparison.
+        /// </summary>
+        public static bool CanCompleteCobCannonPair(
+            bool adjacentGridExists,
+            bool adjacentCellPlacementAccepted,
+            PVZGridPlacementOccupant firstSupport,
+            PVZGridPlacementOccupant secondSupport)
+        {
+            return adjacentGridExists &&
+                   adjacentCellPlacementAccepted &&
+                   HasEquivalentSupportOccupant(firstSupport, secondSupport);
+        }
+
+        /// <summary>
         /// Mirrors Grid.CanPlaceOrRepair (RVA 0x3EFB018). A missing occupant
         /// is placeable. An occupied slot is accepted only when the caller's
         /// branch explicitly enables repair and Grid.CanRepair succeeds.
