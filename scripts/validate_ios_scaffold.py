@@ -14,6 +14,8 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
+    ROOT / "Assets/Scripts/Data/PVZFusionRecipeConfig.cs",
+    ROOT / "Assets/Scripts/Data/PVZGameplayDataIndex.cs",
     ROOT / "Assets/Editor/IOSPortPreflight.cs",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
