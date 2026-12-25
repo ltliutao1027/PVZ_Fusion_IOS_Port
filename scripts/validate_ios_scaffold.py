@@ -27,6 +27,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZEntityComponentRuntime.cs",
     ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs",
     ROOT / "Assets/Scripts/Core/PVZHealWhileChewingComponentRuntime.cs",
+    ROOT / "Assets/Scripts/Core/PVZDamageSpriteComponentRuntime.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -295,6 +296,16 @@ for evidence in (
     if evidence not in chewing_runtime:
         raise SystemExit("Chewing runtime is missing recovered timing behavior: " + evidence)
 
+damage_sprite_runtime = (ROOT / "Assets/Scripts/Core/PVZDamageSpriteComponentRuntime.cs").read_text(encoding="utf-8")
+for evidence in (
+    "PVZDamageSpriteComponentRuntime", "RefreshVisualBinding",
+    "RefreshHealthBinding", "RefreshFromEntityHealth",
+    "strictThresholds", "0.000001f", "Time.deltaTime",
+    "float.PositiveInfinity", "stage.Sprite"
+):
+    if evidence not in damage_sprite_runtime:
+        raise SystemExit("DamageSprite runtime is missing recovered behavior: " + evidence)
+
 health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in ("RecoverNative(float value)", "_maxHealth * -0.1f * value"):
     if evidence not in health_runtime:
@@ -348,6 +359,7 @@ for required_visual_contract in (
 if "ArmorComponents_OnBrokenRestoreCoveredSpriteAndSwapSecondArmorArms" not in health_tests:
     raise SystemExit("Missing concrete armor break visual regression test")
 for test_name in (
+    "DamageSpriteComponent_BindsHealthAndSelectsOrderedDamageStages",
     "HealthComponent_RecoverNativeUsesNegativeTenPercentFormula",
     "HealWhileChewing_ProcessesOnlyNewWholeSecondsAndPreservesNativeSign",
 ):
