@@ -52,7 +52,7 @@ for required_api in ("GetColumnSpan", "GetPlaceLayer", "CanRepair", "IsMushroom"
         raise SystemExit("Plant placement catalog is missing required API: " + required_api)
 
 resolver = (ROOT / "Assets/Scripts/Core/PVZGridFusionTargetResolver.cs").read_text(encoding="utf-8")
-for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFindTarget", "IsEligibleFusionOccupant"):
+for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFindTarget", "IsUnityObjectNull", "IsEligibleFusionOccupant"):
     if required_api not in resolver:
         raise SystemExit("Grid fusion target resolver is missing required API: " + required_api)
 
