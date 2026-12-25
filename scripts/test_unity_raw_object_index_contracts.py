@@ -21,6 +21,10 @@ for object_type in expected_selective_types:
 assert "object_lookup[(fn, safe_name" in source, "Object handles must be indexed without reading"
 assert 'ref.get("field_path") == "$.m_GameObject"' in source
 assert "seen_selective" in source, "Selective traversal must deduplicate reads"
+assert "successfully_read_selective" in source, "Successful reads must be tracked independently of traversal identity"
+assert "counted_direct_components" in source, "Direct component identity must be counted once even after an ancestry read"
+assert "elif key in successfully_read_selective:" in source, "Previously read Transform ancestry nodes must still count as direct components"
+assert "if key in seen_selective:" in source, "Duplicate queue entries must not trigger another object read"
 assert 'typ == "GameObject" and ".m_Component" in field_path' in source
 assert '"m_Father" in field_path or "m_Children" in field_path' in source
 assert 'pending.append(((fn,pid),False,True))' in source, "Direct components must be tagged independently of expansion"
