@@ -272,3 +272,27 @@ The next pass must label each conditional block through the end of `CanPlaceInCe
 - the final true/false polarity for each successful branch.
 
 This is static Android ARM64 evidence only. No Unity compile or runtime placement test has been run.
+
+
+### CoffeeBean (35) branch: recovered predicate chain
+
+Re-disassembly of `CanPlaceInCell` clarifies the exact data flow:
+
+- `x20` holds the result of `GetPlantOnLayer(Fly=4, ignored, moving)`.
+- `x19` holds the separately queried `GetNormalPlant(ignored, moving)`.
+- The Fly-layer result must be a non-null Unity object.
+- The NormalPlant result must be non-null and its PlantType must satisfy the exact `IsMushroom` set: `8, 9, 10, 12, 13, 14, 15, 24, 31, 42`.
+- On that NormalPlant, raw bytes at offsets `0x80`, `0x81`, and `0x82` must respectively be `1`, `0`, and `0`.
+- The branch returns the NormalPlant reference as the final truthy result after these checks.
+
+The state-byte meanings have not yet been mapped to named fields. The port snapshot therefore exposes neutral `NativeState80/81/82` booleans and does not invent semantic names.
+
+### Support-state predicates corrected
+
+The register data flow also corrects an earlier ambiguous note: the PlantType comparisons for 16 and 33 are performed on the **SupportPlant result** (`x26`), not on the Pumpkin-layer result (`x24`).
+
+- Support type 16 (LilyPad): a predicate is true only when the support occupant exists and its grabbed byte at `0x82` is zero.
+- Support type 33 (FlowerPot): a separate predicate is true only when the support occupant exists and its grabbed byte at `0x82` is zero.
+- These predicates are later consumed by the type/GridType-specific branches; they are not universal placement permissions.
+
+The Pumpkin-layer result remains an independent query and is inspected in later branch blocks.
