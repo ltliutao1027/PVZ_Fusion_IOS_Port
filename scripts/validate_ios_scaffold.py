@@ -22,6 +22,8 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs",
     ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs",
     ROOT / "Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs",
+    ROOT / "Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs",
+    ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs",
     ROOT / "Assets/Scripts/Core/PVZEntityComponentRuntime.cs",
     ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
@@ -164,6 +166,15 @@ for required_api in ("Initialize", "BindCommittedRecord", "TransferCommittedReco
     if required_api not in lifecycle_bridge:
         raise SystemExit("Plant lifecycle bridge is missing required API: " + required_api)
 
+game_entity = (ROOT / "Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs").read_text(encoding="utf-8")
+for required_api in ("PVZGameEntityRuntimeHost", "TheColumn", "TheRow", "IsDead", "IsRemoved", "AttachComponent", "DetachComponent", "GetEntityComponent", "SetGridPosition", "SetHealthSnapshot", "NotifyDeath", "NotifyRemoved"):
+    if required_api not in game_entity:
+        raise SystemExit("Shared GameEntity runtime host is missing required API: " + required_api)
+
+zombie_entity = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
+if "PVZZombieEntityRuntimeHost : PVZGameEntityRuntimeHost" not in zombie_entity:
+    raise SystemExit("Zombie entity host does not use the shared GameEntity lifecycle.")
+
 entity_component = (ROOT / "Assets/Scripts/Core/PVZEntityComponentRuntime.cs").read_text(encoding="utf-8")
 for required_api in ("PVZEntityComponentRuntime", "AttachTo", "DetachFrom", "OnAttached", "OnDetached"):
     if required_api not in entity_component:
@@ -175,12 +186,12 @@ for required_api in ("PVZHealthComponentRuntime", "Initialize", "ApplyDamage", "
         raise SystemExit("Health component runtime is missing required API: " + required_api)
 
 entity_host = (ROOT / "Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs").read_text(encoding="utf-8")
-for required_api in ("Moved", "Removed", "StateChanged", "Died", "ComponentCount", "AttachComponent", "DetachComponent", "GetEntityComponent", "SetHealthSnapshot", "SetRuntimeState", "NotifyMoved", "NotifyDeath", "NotifyRemoved", "OnDestroy"):
+for required_api in ("Moved", "Removed", "StateChanged", "Died", "SetHealthSnapshot", "SetRuntimeState", "NotifyMoved", "NotifyDeath", "NotifyRemoved", "OnDestroy"):
     if required_api not in entity_host:
         raise SystemExit("Plant entity runtime host is missing required API: " + required_api)
 
 lifecycle_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
-for test_name in ("EntityHost_BindsMovementStateAndDeathRemovalOrder", "EntityHost_DestroyDispatchesRemovedOnlyOnce", "HealthComponent_DamageHealingAndDeathUpdateEntityAndBoard", "EntityComponent_DetachRemovesOwnershipAndCanReattach"):
+for test_name in ("EntityHost_BindsMovementStateAndDeathRemovalOrder", "EntityHost_DestroyDispatchesRemovedOnlyOnce", "HealthComponent_DamageHealingAndDeathUpdateEntityAndBoard", "EntityComponent_DetachRemovesOwnershipAndCanReattach", "ZombieEntity_UsesSharedComponentAndDeathLifecycle"):
     if test_name not in lifecycle_tests:
         raise SystemExit("Missing plant entity lifecycle EditMode test: " + test_name)
 
@@ -276,7 +287,8 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
-    "runtime_plant_adapter": "connects spatial lookup, Board membership, placement transactions, a port-side PlantEntity event host, GameEntity-style component ownership, and a reconstructed HealthComponent; original PlantEntity behavior and Unity runtime parity remain unverified",
+    "runtime_entity_hosts": "shared GameEntity component ownership and health lifecycle reused by plant and zombie hosts; zombie-specific combat semantics remain unrecovered",
+    "runtime_plant_adapter": "connects spatial lookup, Board membership, placement transactions, and a plant-specific event host layered over the shared GameEntity runtime; original PlantEntity behavior and Unity runtime parity remain unverified",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
