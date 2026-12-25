@@ -342,6 +342,13 @@ for evidence in (
     if evidence not in native_health_evidence:
         raise SystemExit("DamageSpriteComponent native evidence is missing: " + evidence)
 
+for evidence in (
+    "ArmorComponent.PlayBulletHitSound()", "0x3F0A998",
+    "bulletHitSounds", "volume `0.5`", "SoundType` enum value `18` is `FirstWave`"
+):
+    if evidence not in native_health_evidence:
+        raise SystemExit("Armor audio native evidence is missing: " + evidence)
+
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZZombieDeathReason", "Normal = 0", "Ash = 1", "InstantDisappear = 2",
