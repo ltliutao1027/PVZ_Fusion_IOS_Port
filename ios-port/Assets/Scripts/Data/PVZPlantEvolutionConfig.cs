@@ -1,12 +1,8 @@
 using System;
-using UnityEngine;
 
 namespace PVZFusion.IOSPort.Data
 {
-    /// <summary>
-    /// Mirrors the observed PlantEvolutionData -> plants -> value -> routes shape.
-    /// Plant and stage identifiers are retained as strings/integers without enum guesses.
-    /// </summary>
+    /// <summary>DTO mapped from Assets/Resources/PlantEvolutionData.bytes.</summary>
     [Serializable]
     public sealed class PVZPlantEvolutionConfig
     {
@@ -23,7 +19,7 @@ namespace PVZFusion.IOSPort.Data
     [Serializable]
     public sealed class PVZPlantEvolutionValue
     {
-        public int basePlant;
+        public string basePlant;
         public PVZPlantEvolutionRoute[] routes;
     }
 
@@ -38,9 +34,10 @@ namespace PVZFusion.IOSPort.Data
     [Serializable]
     public sealed class PVZPlantEvolutionStage
     {
-        public int plantType;
-        public int plant;
-        public int cost;
-        public int sunCost;
+        public string plantType;
+        public int attackDamage;
+        public float attackInterval;
+        public int maxHealth;
+        public float attackSpeedAdder;
     }
 }
