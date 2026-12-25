@@ -164,10 +164,24 @@ The following are stronger than declaration-only evidence. They were checked aga
 
 These findings do not yet fully explain event subscription, health-display bookkeeping, the semantics of missing/out-of-range cells, or all failure/exception paths. Registration behavior is not a substitute for placement eligibility.
 
+## Fusion target and cell-occupancy findings from ARM64
+
+Additional disassembly was performed against artifact #292's `work/il2cpp-input/libil2cpp.so`, using the matching RVA declarations in `work/il2cpp-dump/dump.cs`.
+
+- `Grid.FindFusionTarget` (RVA `0x3EFA318`) iterates the Grid's `plants` list in list order. It excludes the moving entity, calls `Grid.OccupiesCell`, rejects a candidate whose `isBeingGrabbed` flag is set, and calls `PlantFusionRecipes.TryGetFusionResult(incoming, candidate.thePlantType, out result)`. On the first successful recipe match it returns that candidate and the result type.
+- `PlantFusionRecipes.TryGetFusionResult` (RVA `0x3F1AF40`) queries the serialized recipe collection using the incoming and existing plant types and returns the recipe result. This is the same four-field recipe model already extracted from the Unity asset.
+- `Grid.OccupiesCell` (RVA `0x3EFACC0`) excludes a dying entity and an entity whose `isOffGround` flag is set. `FindFusionTarget` adds the separate `isBeingGrabbed` exclusion.
+- The relevant NewPVZ entity flags are confirmed in `PlantEntity`: `isAsleep` at 0x80, `isWakingUp` at 0x81, `isBeingGrabbed` at 0x82, and `isOffGround` at 0x83. The base `GameEntity.dying` flag is at 0x68.
+- `Grid.GetSupportPlant` queries the Pot layer first and falls back to the Pumpkin layer. `Grid.GetPlantOnLayer` compares the result of `PlantPlacementRules.GetPlaceLayer` while excluding the ignored and moving entities and entities that do not occupy the cell.
+- `Grid.GetNormalPlant` returns the first occupying entity whose place layer is Land or Water, excluding the ignored and moving entities.
+- `PlantPlacementRules.GetPlaceLayer` maps LilyPad (16) to LilyPad; TangleKelp (19) and SeaShroom (24) to Water; Pumpkin (30) to Pumpkin; FlowerPot (33) to Pot; Cattail (43) to Fly; other values to Land.
+
+The new port-side `PVZGridFusionTargetResolver` mirrors only the first-match recipe target scan and its entity-state exclusions. It deliberately does not claim to reproduce the full `TryResolvePlantPlacement` decision tree or the later UI/preview effects.
+
 ## Porting constraints and next implementation order
 
 - Keep the existing `PVZGridModel` as a deliberately simplified data model; do not claim it reproduces `Grid` placement semantics.
 - Do not put placement rules into `PVZGridManager`.
-- Next recover the remaining placement bodies: `Grid.TryResolvePlantPlacement`, `FindFusionTarget`, `CanPlaceInCell`, `CanPlaceOrRepair`, `CanRepair`, and layer lookup helpers. Board registration/unregistration now has a first-pass native-body reconstruction.
+- Next finish the `Grid.TryResolvePlantPlacement` / `CanPlaceInCell` decision tree, including terrain flags and the special GraveBuster, FlowerPot, and CobCannon branches. `FindFusionTarget`, occupancy filtering, support/normal layer lookup, Board registration, and repair eligibility now have first-pass native-body reconstructions.
 - Then implement separate port-side components for spatial grid mapping, cell placement rules, and board/entity registration.
 - Exact world coordinate formulas, grid dimensions, terrain transitions, support-layer rules, and repair/fusion edge cases remain unverified.
