@@ -20,6 +20,14 @@ for method in trace.get("methods",[]):
         if any(t.get("name") in TARGET_NAMES for t in targets):
             wanted.append({"caller":method["method"],"call":call,
                            "target_names":[t.get("owner","")+"."+t.get("name","") for t in targets]})
+    # RegisterSceneLoaded ends in an AArch64 B tail-branch to add_sceneLoaded.
+    # It is not represented in the native-call report's ordinary calls list.
+    for branch in method.get("branches",[]):
+        if branch.get("target") == "0x4995978":
+            wanted.append({"caller":method["method"],
+                           "call":{"callsite":branch["address"],
+                                   "instruction":"b_tail #0x4995978"},
+                           "target_names":["SceneManager.add_sceneLoaded"]})
 with BINARY.open("rb") as f:
     elf=ELFFile(f)
     segments=[s for s in elf.iter_segments() if s["p_type"]=="PT_LOAD" and s["p_flags"]&1]
