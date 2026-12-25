@@ -19,7 +19,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Assets/Scripts/Core/PVZManagerBootstrap.cs`: validates unique manager IDs, initializes Inspector-assigned adapters in configured order, and shuts down successfully initialized adapters in reverse order.
 - `Assets/Scripts/Core/PVZGridModel.cs`: configurable row/column grid data model with bounds checks and per-cell plant type collections. It intentionally does not impose unverified placement, collision, or terrain rules.
 - `Assets/Scripts/Core/PVZPlantFusionService.cs`: preview/commit layer that applies a recovered recipe to a selected existing plant in a grid cell. Inventory consumption, sun cost, terrain restrictions, visuals, and animation remain caller responsibilities until original rules are recovered.
-- `Assets/Scripts/Core/PVZPlantPlacementCatalog.cs`: verified subset of original placement rules: CobCannon's two-column span, plant place-layer mapping, and Wall-nut/Tall-nut/Pumpkin repair predicate. It is not the complete `Grid` placement algorithm.
+- `Assets/Scripts/Core/PVZPlantPlacementCatalog.cs`: verified helper subset: CobCannon's two-column span, exact place-layer switch (including CoffeeBean 35 → Fly and Cattail 43 → Water), decoded mushroom ID set, and repair predicate gated by Board `hasWallnutFirstAid`. It is not the complete `Grid` placement algorithm.
 - `Assets/Scripts/Core/PVZGridFusionTargetResolver.cs`: first-match fusion target scan over a cell's plant occupants, excluding the moving, dead, off-ground, and grabbed entities before checking recovered recipes.
 - `Assets/Scripts/Data/PVZLevelConfig.cs`: DTO for observed level fields (wave count, starting sun, zombie IDs, preset plants, multipliers).
 - `Assets/Scripts/Data/PVZPlantEvolutionConfig.cs`: DTO for the observed plant evolution route hierarchy.
@@ -31,7 +31,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `docs/PLANT_RUNTIME_EVIDENCE_BOUNDARIES.md`: explicitly separates legacy `Plant` from NewPVZ `PlantEntity`, and records unresolved Board registration semantics so legacy coordinates are not incorrectly reused.
 - `docs/PLANT_PLACEMENT_DECISION_TREE.md`: separates confirmed Grid placement call relationships from unresolved GraveBuster, terrain, layered-plant, repair, and CobCannon branches.
 - `docs/GRID_NATIVE_PLACEMENT_DISASSEMBLY.md`: records the recovered ARM64 control flow for `TryResolvePlantPlacement` and confirmed `CanPlaceInCell` branches.
-- `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: details `TryResolvePlantPlacement`, `CanPlaceInCell`, repair gates, CobCannon neighbor checks, and remaining branch uncertainties.
+- `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: details `TryResolvePlantPlacement`, `CanPlaceInCell`, repair gates, CobCannon neighbor checks, exact helper mappings, and remaining branch uncertainties.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
