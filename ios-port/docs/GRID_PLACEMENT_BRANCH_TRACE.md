@@ -316,3 +316,16 @@ Additional control-flow facts visible in the current native trace:
 - Incoming FlowerPot (33) has a distinct branch that checks NormalPlant and SupportPlant independently; its final repair target is still being traced.
 
 Do not collapse these predicates into a generic “support exists” rule. The native method uses first-match support selection (LilyPad first, otherwise Pot), then checks type and grabbed state.
+
+
+### Follow-up decode: Pumpkin, FlowerPot, PotatoMine branch conditions
+
+The tail of `CanPlaceInCell` (RVA `0x3EFA900–0x3EFAB24`) gives these additional branch facts:
+
+- **PotatoMine (4):** when the selected SupportPlant is a usable LilyPad (type 16 with byte `0x82 == 0`), the method rejects placement. This is an explicit negative gate, not merely a missing compatibility allowance. The port resolver now represents this rejection.
+- **Pumpkin (30), GridType 2 without a usable LilyPad:** requires a non-null NormalPlant of type 43 (Cattail). If the GridType is 3, it additionally requires the selected SupportPlant to satisfy the FlowerPot (33), non-grabbed predicate.
+- **FlowerPot (33):** its dedicated branch requires both NormalPlant and SupportPlant to be null before it reaches the later placement helper. A non-null result from either query rejects this branch.
+- **Pumpkin (30), alternate path:** the native code rejects a NormalPlant of type 47 (CobCannon) before the later repair/occupancy helper.
+- **CobCannon (47):** its single-cell branch rejects when a Pumpkin-layer occupant exists, before the caller performs the second-cell validation.
+
+The method tail calls `CanPlaceOrRepair` with different occupant references depending on the branch (including the Pumpkin-layer result and NormalPlant result). The boolean argument is derived from ignored/moving-object null checks. The exact argument mapping and all allow-repair polarities are not yet considered complete; the resolver therefore continues to report unresolved compatibility rather than general success for these paths.
