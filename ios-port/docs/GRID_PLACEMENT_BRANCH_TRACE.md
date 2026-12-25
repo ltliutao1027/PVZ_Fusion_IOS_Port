@@ -141,3 +141,13 @@ Added `Assets/Scripts/Core/PVZGridPlacementResolver.cs` as a conservative analyz
 The resolver does not report placement success yet. A terrain-gate pass returns `RequiresLayerCompatibility` because the original method also checks normal/support/Pumpkin occupants and calls `CanPlaceOrRepair`. Those checks must be reconstructed before any caller can safely commit placement. The data snapshot also keeps `GridType` numeric rather than inventing enum labels.
 
 This keeps uncertainty explicit and prevents the port from treating incomplete evidence as permission to place a plant.
+
+### Layer lookup helper bodies
+
+The helper disassembly at `0x3EFAD48`, `0x3EFAE54`, and `0x3EFAEA4` confirms the layer lookup arrangement used at the start of `CanPlaceInCell`:
+
+- Normal occupant lookup is performed independently.
+- Support lookup calls `GetPlantOnLayer(LilyPad = 5)` first, and only if absent calls `GetPlantOnLayer(Pot = 3)`.
+- Pumpkin lookup is a separate `GetPlantOnLayer(Pumpkin = 2)` call.
+
+The catalog now exposes the confirmed numeric layer constants and the exact support lookup priority. The predicate delegates passed into the generic occupant query are still being traced, so this does not yet prove all dead/off-ground/grabbed filtering semantics for every layer query.
