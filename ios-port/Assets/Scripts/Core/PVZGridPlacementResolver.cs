@@ -253,14 +253,14 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // These four exact IDs are tested through a bit mask in CanPlaceInCell
+            // These four exact IDs are selected by the native bit mask in CanPlaceInCell
             // and require GridType == 2 after the common terrain-flag checks.
-            if (type == 16 || type == 19 || type == 24 || type == 43)
+            if (PVZPlantPlacementCatalog.IsSpecialGridTypeTwoPlant(type))
             {
                 if (cell.HasAnyRecoveredTerrainFlag || cell.GridType != 2)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredTerrainGate;
-                    result.EvidenceNote = "The recovered CanPlaceInCell branch rejects terrain flags and requires GridType 2 for IDs 16, 19, 24, and 43.";
+                    result.EvidenceNote = "The recovered CanPlaceInCell branch rejects terrain flags and requires GridType 2 for IDs 16, 19, 24, and 39.";
                     return result;
                 }
 
