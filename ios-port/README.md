@@ -1,6 +1,6 @@
 # Unity iOS reconstruction scaffold
 
-This directory is a **source scaffold**, not a complete Unity project and not a buildable IPA.
+This directory is a **partial Unity project scaffold**, not a complete game project and not a buildable IPA.
 
 ## Target editor
 
@@ -10,21 +10,29 @@ This directory is a **source scaffold**, not a complete Unity project and not a 
 
 ## Included
 
-- `Assets/Scripts/Compatibility/LegacySceneLifecycleBridge.cs`: a configurable implementation of the statically observed scene-loaded bridge.
-- `Assets/Scripts/Compatibility/LegacySceneLifetimeHost.cs`: an at-most-once save callback host.
+- `Assets/Scripts/Compatibility/LegacySceneLifecycleBridge.cs`: configurable implementation of the statically observed scene-loaded bridge.
+- `Assets/Scripts/Compatibility/LegacySceneLifetimeHost.cs`: at-most-once save callback host.
+- `Assets/Editor/IOSPortPreflight.cs`: Unity Editor menu and build-time checks for required scene/source paths.
+- `Packages/manifest.json`: minimal UI package manifest.
+- `ProjectSettings/ProjectVersion.txt`: target Unity editor version.
 
-## How to integrate
+## Current blockers
 
-1. Create/open a clean Unity 2022.3.62f1 project on a machine with Unity installed.
-2. Copy the `Assets` directory from this scaffold into that project.
-3. Configure the three type/member names in `LegacySceneLifecycleBridge` after confirming them against the original metadata and serialized objects.
-4. Recreate/import the actual scenes and prefabs. The current AssetRipper export did not recover Unity `.unity` scene files or `.prefab` files.
-5. Set the build scene order to:
+The original export did not recover Unity `.unity` scene files, `.prefab` files, C# source, or managed assemblies. The two expected scene paths are therefore placeholders in the required build layout, not recovered scenes. The original game logic and native Android libraries also still need iOS-compatible implementations.
+
+## Integration and validation
+
+1. Open this directory with Unity 2022.3.62f1 on a machine with Unity installed.
+2. Let Unity resolve packages and create any missing default project settings.
+3. Recreate/import the actual scenes and prefabs; do not treat empty placeholder files as valid scenes.
+4. Configure the reflection names in `LegacySceneLifecycleBridge` only after confirming them against original metadata and serialized objects.
+5. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
    - `Assets/ANewPVZ/NewPVZ.unity`
-6. Validate the bridge in Editor first, then build an Xcode project on macOS.
+6. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
+7. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
 
-## Important evidence limits
+## Evidence limits
 
 The Android binary statically supports this broad flow:
 
@@ -33,6 +41,6 @@ The Android binary statically supports this broad flow:
 - It finds the legacy app singleton, moves its GameObject into the new scene, finds a save component and creates a save delegate.
 - Quit and destroy callbacks share a save-once path.
 
-The exact reflection strings, generic AddComponent type, and runtime object identities are not fully proven. The scaffold therefore exposes names as configuration and logs failed bindings instead of silently assuming success.
+The exact reflection strings, generic AddComponent type, and runtime object identities are not fully proven. The scaffold exposes names as configuration and logs failed bindings instead of silently assuming success.
 
-This code has not been compiled in Unity or tested on iOS. Android `.so` files and ARM64 machine code are not iOS-compatible binaries.
+The C# scaffold has **not** been compiled in Unity or tested on iOS. Android `.so` files and ARM64 machine code are not iOS-compatible binaries.
