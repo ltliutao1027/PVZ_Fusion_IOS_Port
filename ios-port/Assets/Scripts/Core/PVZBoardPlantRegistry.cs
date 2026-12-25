@@ -22,7 +22,7 @@ namespace PVZFusion.IOSPort.Core
             Row = row;
         }
 
-        public void UpdatePlacement(int column, int row)
+        internal void SetPlacement(int column, int row)
         {
             Column = column;
             Row = row;
@@ -38,7 +38,7 @@ namespace PVZFusion.IOSPort.Core
     {
         private readonly List<PVZBoardPlantHandle> _plants = new List<PVZBoardPlantHandle>();
         private readonly List<PVZBoardPlantHandle>[,] _gridPlants;
-        private readonly PVZBoardPlantRegistry[,] _gridOwners;
+        private readonly bool[,] _gridBound;
 
         public int RowCount { get; private set; }
         public int ColumnCount { get; private set; }
@@ -51,7 +51,7 @@ namespace PVZFusion.IOSPort.Core
             RowCount = rows;
             ColumnCount = columns;
             _gridPlants = new List<PVZBoardPlantHandle>[rows, columns];
-            _gridOwners = new PVZBoardPlantRegistry[rows, columns];
+            _gridBound = new bool[rows, columns];
             for (int row = 0; row < rows; row++)
                 for (int column = 0; column < columns; column++)
                     _gridPlants[row, column] = new List<PVZBoardPlantHandle>();
@@ -71,8 +71,8 @@ namespace PVZFusion.IOSPort.Core
         {
             if (plant == null) throw new ArgumentNullException("plant");
             if (ReferenceEquals(plant.Owner, this))
-                UnregisterPlant(plant);
-            else if (plant.Owner != null)
+                return true;
+            if (plant.Owner != null)
                 plant.Owner.UnregisterPlant(plant);
 
             _plants.Add(plant);
@@ -85,11 +85,7 @@ namespace PVZFusion.IOSPort.Core
                 if (!ContainsGrid(column, plant.Row))
                     continue;
 
-                PVZBoardPlantRegistry previousGridOwner = _gridOwners[plant.Row, column];
-                if (previousGridOwner != null && !ReferenceEquals(previousGridOwner, this))
-                    _gridOwners[plant.Row, column] = this;
-                else
-                    _gridOwners[plant.Row, column] = this;
+                _gridBound[plant.Row, column] = true;
 
                 _gridPlants[plant.Row, column].Add(plant);
             }
@@ -119,6 +115,19 @@ namespace PVZFusion.IOSPort.Core
             return removed;
         }
 
+        /// <summary>
+        /// Moves a registered plant without leaving stale references in its
+        /// previous cells. The old coordinates are unregistered before update.
+        /// </summary>
+        public bool MovePlant(PVZBoardPlantHandle plant, int newColumn, int newRow)
+        {
+            if (plant == null || !ReferenceEquals(plant.Owner, this))
+                return false;
+            UnregisterPlant(plant);
+            plant.SetPlacement(newColumn, newRow);
+            return RegisterPlant(plant);
+        }
+
         public bool TryGetGridPlants(int column, int row, out PVZBoardPlantHandle[] plants)
         {
             if (!ContainsGrid(column, row))
@@ -137,7 +146,7 @@ namespace PVZFusion.IOSPort.Core
                 owner = null;
                 return false;
             }
-            owner = _gridOwners[row, column];
+            owner = _gridBound[row, column] ? this : null;
             return true;
         }
 
