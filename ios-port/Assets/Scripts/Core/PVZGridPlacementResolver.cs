@@ -428,9 +428,8 @@ namespace PVZFusion.IOSPort.Core
             }
 
             // PotatoMine shares the native Pumpkin-layer repair target used by the tail call.
-            // A usable LilyPad is a hard rejection; otherwise the native tail
-            // requires no ignored fusion target and permits repair only when
-            // there is no moving occupant.
+            // A usable LilyPad is a hard rejection; the native repair flag
+            // is derived from both ignored and moving object arguments.
             if (type == 4)
             {
                 if (result.IsLilyPadSupportUsable)
@@ -462,10 +461,10 @@ namespace PVZFusion.IOSPort.Core
             // adjacent Grid/support pair is a separate caller-side condition.
             if (type == 47)
             {
-                if (result.PumpkinPlant != null || result.FusionTarget != null)
+                if (result.PumpkinPlant != null)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "CobCannon rejects a Pumpkin-layer occupant or an ignored fusion target.";
+                    result.EvidenceNote = "CobCannon rejects a non-null Pumpkin-layer occupant.";
                     return result;
                 }
 
@@ -477,7 +476,7 @@ namespace PVZFusion.IOSPort.Core
                 if (!cobCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query and no ignored fusion target; CanPlaceOrRepair is evaluated on the Pumpkin-layer occupant.";
+                    result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query; CanPlaceOrRepair is evaluated on that Pumpkin-layer result.";
                     return result;
                 }
 
