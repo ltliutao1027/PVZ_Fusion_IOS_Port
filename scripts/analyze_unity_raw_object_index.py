@@ -351,6 +351,8 @@ while pending:
             selective_component_unresolved_count+=1
         continue
     typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
+    # Transform components are direct reads too, but must still expand their ancestry.
+    expand = expand or typ in ("GameObject","Transform","RectTransform")
     if expand and typ not in selective_types:
         continue
     fn=key[0]
