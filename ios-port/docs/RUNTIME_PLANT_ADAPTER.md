@@ -19,7 +19,7 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - Rejected analysis cannot mutate the Board registry.
 - A successful analysis can be committed only once and only while its adapter revision remains current.
 - Commit must use the exact cell that was analyzed.
-- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding/transfer, exact-cell replacement validation, entity-host state synchronization, death/removal ordering, and out-of-board rejection.
+- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon adjacent-cell acceptance/rejection and support mismatch, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch. Lifecycle bridge cases cover registration, movement, idempotent removal, committed-record binding/transfer, exact-cell replacement validation, entity-host state synchronization, death/removal ordering, component attach/detach, health damage/healing/death propagation, and out-of-board rejection.
 
 ## Unity prefab lifecycle and entity event host
 
@@ -33,6 +33,13 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 - `NotifyRemoved()` and `OnDestroy()` unregister idempotently.
 - `BindCommittedRecord(...)` binds a record already created by a successful fusion/repair/placement transaction, preventing duplicate registration on the replacement prefab; it rejects a replacement Transform that maps to a different cell.
 - `TransferCommittedRecordTo(replacement)` first binds the committed record to the replacement bridge, then detaches the old bridge without unregistering the shared Board/Grid record. The old GameObject can subsequently be destroyed without its `OnDestroy` removing the replacement's record.
+
+## Reconstructed entity component ownership
+
+- `PVZEntityComponentRuntime` is the port-side base for components owned by the reconstructed plant entity.
+- `PVZPlantEntityRuntimeHost` maintains an ordered component list and exposes attach, detach, and typed lookup operations. Removal detaches components in reverse order before dispatching the Removed event.
+- `PVZHealthComponentRuntime` is a generic health implementation that publishes current/max health to the entity snapshot, supports damage/healing/max-health changes, and calls the entity death path when health reaches zero.
+- These health rules are scaffolding only. Original damage types, armor, invulnerability, healing restrictions, plant-specific death effects, and exact HealthComponent method parity have not yet been recovered.
 
 The original dump declares `PlantEntity.Removed` as `Action<PlantEntity>` and `Moved` as `Action<Vector3>`. The companion host preserves those event shapes conceptually: `Moved` carries a Vector3 offset; `Removed` is dispatched at most once; `NotifyDeath()` dispatches Removed before Died, matching the recovered `OnDeath` → `NotifyRemoved` → `NoticeType.PlantDied` order. `OnDestroy()` also enters the same at-most-once removal path. `SetRuntimeState(...)` publishes sleep/waking/grabbed/off-ground flags, neutral raw state bytes, and optional health values to the bridge snapshot. These are reconstructed port-side contracts, not proof of full original `PlantEntity` behavior.
 
