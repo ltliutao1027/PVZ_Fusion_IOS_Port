@@ -115,3 +115,14 @@ Do not collapse these predicates into a generic “support exists” rule. The n
 - CobCannon (47) rejects a non-null Pumpkin-layer occupant before its adjacent-cell validation.
 
 The final `CanPlaceOrRepair` argument selection is branch-specific and remains pending. These gates are not a complete placement allow decision.
+
+
+### Important null-check polarity correction (native direct call)
+
+A final review of the GraveBuster epilogue confirms that RVA `0x3EFA664` tail-branches to Unity `Object == null` (helper `0x49840D4`) with the `GetNormalPlant` result in `x0`. Therefore the true rule is:
+
+- `hasGrave == false` → reject.
+- `hasGrave == true` and `NormalPlant != null` → reject.
+- `hasGrave == true` and `NormalPlant == null` → accept.
+
+This reverses the earlier written interpretation that required a NormalPlant. The resolver and validator status have been corrected to `RejectedExistingNormalPlant`. The old opposite wording in earlier history is superseded by this direct helper-target trace.
