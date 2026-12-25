@@ -31,6 +31,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `docs/PLANT_RUNTIME_EVIDENCE_BOUNDARIES.md`: explicitly separates legacy `Plant` from NewPVZ `PlantEntity`, and records unresolved Board registration semantics so legacy coordinates are not incorrectly reused.
 - `docs/PLANT_PLACEMENT_DECISION_TREE.md`: separates confirmed Grid placement call relationships from unresolved GraveBuster, terrain, layered-plant, repair, and CobCannon branches.
 - `docs/GRID_NATIVE_PLACEMENT_DISASSEMBLY.md`: records the recovered ARM64 control flow for `TryResolvePlantPlacement` and confirmed `CanPlaceInCell` branches.
+- `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: details `TryResolvePlantPlacement`, `CanPlaceInCell`, repair gates, CobCannon neighbor checks, and remaining branch uncertainties.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
