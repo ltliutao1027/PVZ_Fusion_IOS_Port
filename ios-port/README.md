@@ -20,11 +20,13 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Assets/Scripts/Core/PVZManagerBootstrap.cs`: validates unique manager IDs, initializes Inspector-assigned adapters in configured order, and shuts down successfully initialized adapters in reverse order.
 - `Assets/Scripts/Data/PVZLevelConfig.cs`: DTO for observed level fields (wave count, starting sun, zombie IDs, preset plants, multipliers).
 - `Assets/Scripts/Data/PVZPlantEvolutionConfig.cs`: DTO for the observed plant evolution route hierarchy.
-- `Assets/Scripts/Data/PVZJsonConfigLoader.cs`: validated TextAsset JSON loading helpers for level and evolution data.
+- `Assets/Scripts/Data/PVZJsonConfigLoader.cs`: validated TextAsset JSON loading helpers for level, IZ-level, evolution and fusion-recipe data.
+- `Assets/Scripts/Data/PVZFusionRecipeConfig.cs`: exact four-field recipe DTO (`incoming`, `existing`, `result`, `unordered`) recovered from the serialized `PlantFusionRecipes` asset.
+- `Assets/Scripts/Data/PVZGameplayDataIndex.cs`: runtime lookup for fusion recipes and named evolution routes.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
-The data DTOs intentionally preserve numeric IDs. The original enum meanings are not inferred here. The evolution route and stage fields are a first-pass mapping based on exported JSON shape and must be checked against actual sample payloads before gameplay use. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency.
+The data DTOs now match inspected exported samples: leveldata uses `prePlant` and `zombiesToAppear`; IZ mode has a separate `plants` / `zombietTypes` schema; evolution stages use string `plantType` names and numeric combat fields. The fusion recipe DTO matches the serialized `PlantFusionRecipes` object and its 23 recovered recipes. Numeric IDs remain numeric and are not guessed into enum values. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency. These loaders/indexes are not yet Unity-compiled or gameplay-tested.
 
 ## Current blockers
 
