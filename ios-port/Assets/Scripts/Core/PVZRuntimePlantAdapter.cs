@@ -234,7 +234,7 @@ namespace PVZFusion.IOSPort.Core
         /// <summary>
         /// Commits a previously analyzed placement to Board/Grid membership.
         /// Fusion target takes precedence over a repair target. CobCannon
-        /// requires the caller to confirm the adjacent-cell check separately.
+        /// requires this adapter's successful adjacent-cell and support-equivalence validation.
         /// Inventory, sun, animation, and Unity GameObject replacement remain
         /// caller-owned responsibilities.
         /// </summary>
