@@ -181,7 +181,7 @@ for required_api in ("PVZEntityComponentRuntime", "AttachTo", "DetachFrom", "OnA
         raise SystemExit("Entity component runtime base is missing required API: " + required_api)
 
 health_component = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
-for required_api in ("PVZHealthComponentRuntime", "Initialize", "ApplyDamage", "Heal", "SetMaxHealth", "PublishHealth"):
+for required_api in ("PVZHealthComponentRuntime", "Initialize", "TakeDamage", "ApplyDamage", "Heal", "SetMaxHealth", "RefreshArmor", "FirstArmor", "SecondArmor"):
     if required_api not in health_component:
         raise SystemExit("Health component runtime is missing required API: " + required_api)
 
@@ -295,8 +295,21 @@ for evidence in (
         raise SystemExit("Health runtime is missing recovered armor contract: " + evidence)
 
 health_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
-if "HealthComponent_StoresRecoveredArmorAndShieldModeContracts" not in health_tests:
-    raise SystemExit("Missing recovered HealthComponent armor contract test")
+for test_name in (
+    "HealthComponent_UsesArmorComponentReferencesAndRecoveredShieldRouting",
+    "HealthComponent_BypassSkipsSecondArmorAndOverflowFalseStopsAtArmor",
+):
+    if test_name not in health_tests:
+        raise SystemExit("Missing recovered HealthComponent armor behavior test: " + test_name)
+
+armor_runtime = (ROOT / "Assets/Scripts/Core/PVZArmorComponentRuntime.cs").read_text(encoding="utf-8")
+for required_api in ("PVZArmorComponentRuntime", "AbsorbDamage", "Changed", "Broken", "OnBroken"):
+    if required_api not in armor_runtime:
+        raise SystemExit("Armor component runtime is missing recovered API: " + required_api)
+for armor_file in ("PVZFirstArmorComponentRuntime.cs", "PVZSecondArmorComponentRuntime.cs"):
+    source = (ROOT / "Assets/Scripts/Core" / armor_file).read_text(encoding="utf-8")
+    if "PVZArmorComponentRuntime" not in source:
+        raise SystemExit("Concrete armor runtime does not inherit shared armor behavior: " + armor_file)
 
 zombie_host = (ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs").read_text(encoding="utf-8")
 for evidence in (
