@@ -238,7 +238,7 @@ namespace PVZFusion.IOSPort.Core
 
             bool accepted = analysis.Status == PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
             bool cobNeedsPair = analysis.Status == PVZGridPlacementStatus.RequiresAdjacentCellValidation;
-            if (!accepted && !(cobNeedsPair && cobCannonPairValidated))
+            if (!accepted && !(cobNeedsPair && cobCannonPairValidated && analysis.CobCannonPairValidated))
                 return false;
 
             Vector2Int cell;
@@ -311,8 +311,10 @@ namespace PVZFusion.IOSPort.Core
             PVZRuntimePlantRecord movingPlant,
             bool wallnutFirstAidEnabled)
         {
-            if (primaryAnalysis == null ||
-                primaryAnalysis.Status != PVZGridPlacementStatus.RequiresAdjacentCellValidation ||
+            if (primaryAnalysis == null)
+                return false;
+            primaryAnalysis.CobCannonPairValidated = false;
+            if (primaryAnalysis.Status != PVZGridPlacementStatus.RequiresAdjacentCellValidation ||
                 primaryAnalysis.ResolvedPlantType != 47 ||
                 primaryAnalysis.SnapshotRevision != _revision)
                 return false;
@@ -339,11 +341,13 @@ namespace PVZFusion.IOSPort.Core
             bool adjacentCellAccepted =
                 adjacentAnalysis.Status == PVZGridPlacementStatus.RequiresAdjacentCellValidation;
 
-            return PVZGridPlacementResolver.CanCompleteCobCannonPair(
+            bool pairAccepted = PVZGridPlacementResolver.CanCompleteCobCannonPair(
                 true,
                 adjacentCellAccepted,
                 primaryAnalysis.SupportPlant,
                 adjacentAnalysis.SupportPlant);
+            primaryAnalysis.CobCannonPairValidated = pairAccepted;
+            return pairAccepted;
         }
 
         private bool IsRegistered(PVZRuntimePlantRecord record)
