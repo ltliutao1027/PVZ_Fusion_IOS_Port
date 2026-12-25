@@ -15,18 +15,19 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Assets/Editor/IOSPortPreflight.cs`: Unity Editor menu and build-time checks for required scene/source paths.
 - `Packages/manifest.json`: minimal UI package manifest.
 - `ProjectSettings/ProjectVersion.txt`: target Unity editor version.
-
 - `Assets/Scripts/Core/PVZManagerContracts.cs`: explicit port-side manager lifecycle contract for Grid, Input, Camera, UI, Cursor, Level, and Audio.
 - `Assets/Scripts/Core/PVZManagerBootstrap.cs`: validates unique manager IDs, initializes Inspector-assigned adapters in configured order, and shuts down successfully initialized adapters in reverse order.
+- `Assets/Scripts/Core/PVZGridModel.cs`: configurable row/column grid data model with bounds checks and per-cell plant type collections. It intentionally does not impose unverified placement, collision, or terrain rules.
 - `Assets/Scripts/Data/PVZLevelConfig.cs`: DTO for observed level fields (wave count, starting sun, zombie IDs, preset plants, multipliers).
 - `Assets/Scripts/Data/PVZPlantEvolutionConfig.cs`: DTO for the observed plant evolution route hierarchy.
 - `Assets/Scripts/Data/PVZJsonConfigLoader.cs`: validated TextAsset JSON loading helpers for level, IZ-level, evolution and fusion-recipe data.
 - `Assets/Scripts/Data/PVZFusionRecipeConfig.cs`: exact four-field recipe DTO (`incoming`, `existing`, `result`, `unordered`) recovered from the serialized `PlantFusionRecipes` asset.
 - `Assets/Scripts/Data/PVZGameplayDataIndex.cs`: runtime lookup for fusion recipes and named evolution routes.
+- `Assets/Scripts/Data/PVZPlantTypeCatalog.cs`: 29 numeric PlantType enum identifiers and source enum names recovered from `NewPVZ TypeDefIndex 14315`.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
-The data DTOs now match inspected exported samples: leveldata uses `prePlant` and `zombiesToAppear`; IZ mode has a separate `plants` / `zombietTypes` schema; evolution stages use string `plantType` names and numeric combat fields. The fusion recipe DTO matches the serialized `PlantFusionRecipes` object and its 23 recovered recipes. Numeric IDs remain numeric and are not guessed into enum values. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency. These loaders/indexes are not yet Unity-compiled or gameplay-tested.
+The data DTOs match inspected exported samples: leveldata uses `prePlant` and `zombiesToAppear`; IZ mode has a separate `plants` / `zombietTypes` schema; evolution stages use string `plantType` names and numeric combat fields. The fusion recipe DTO matches the serialized `PlantFusionRecipes` object and its 23 recovered recipes. Numeric plant IDs and enum names are grounded in the recovered IL2CPP enum. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency. These loaders/indexes and the new grid model are not yet Unity-compiled or gameplay-tested.
 
 ## Current blockers
 
@@ -38,11 +39,12 @@ The original export did not recover Unity `.unity` scene files, `.prefab` files,
 2. Let Unity resolve packages and create any missing default project settings.
 3. Recreate/import the actual scenes and prefabs; do not treat empty placeholder files as valid scenes.
 4. Configure the reflection names in `LegacySceneLifecycleBridge` only after confirming them against original metadata and serialized objects.
-5. Add the scenes to Build Settings in this order:
+5. Supply each level's actual row/column dimensions to `PVZGridModel`; do not hardcode a board size until scene evidence confirms it.
+6. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
    - `Assets/ANewPVZ/NewPVZ.unity`
-6. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
-7. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
+7. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
+8. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
 
 ## Evidence limits
 
