@@ -245,7 +245,9 @@ namespace PVZFusion.IOSPort.Tests
 
             Assert.AreEqual(PVZGridPlacementCommitStatus.Committed, result.Status);
             Assert.AreEqual(1, _grid.GetPlantCount(1, 1));
-            Assert.AreEqual(0, _grid.GetPlantCount(1, 1) - 1 + cell.Occupants[0].PlantType);
+            int[] types;
+            Assert.IsTrue(_grid.TryGetPlantTypes(1, 1, out types));
+            CollectionAssert.AreEqual(new[] { 0 }, types);
             Assert.AreEqual(0, cell.Occupants[0].PlantType);
         }
 
