@@ -19,6 +19,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs",
     ROOT / "Assets/Scripts/Core/PVZGridSpatialLayout.cs",
     ROOT / "Assets/Scripts/Core/PVZBoardPlantRegistry.cs",
+    ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -31,10 +32,12 @@ REQUIRED = [
     ROOT / "Assets/Tests/Editor/PVZGridPlacementResolverTests.cs",
     ROOT / "Assets/Tests/Editor/PVZGridSpatialLayoutTests.cs",
     ROOT / "Assets/Tests/Editor/PVZBoardPlantRegistryTests.cs",
+    ROOT / "Assets/Tests/Editor/PVZRuntimePlantAdapterTests.cs",
     ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_SPATIAL_LAYOUT_ADAPTER.md",
     ROOT / "docs/BOARD_PLANT_REGISTRATION_ADAPTER.md",
+    ROOT / "docs/RUNTIME_PLANT_ADAPTER.md",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
 if missing:
@@ -102,6 +105,23 @@ board_registry = (ROOT / "Assets/Scripts/Core/PVZBoardPlantRegistry.cs").read_te
 for required_api in ("PVZBoardPlantHandle", "PVZBoardPlantRegistry", "RegisterPlant", "UnregisterPlant", "MovePlant", "TryGetGridPlants", "GetColumnSpan"):
     if required_api not in board_registry:
         raise SystemExit("Board plant registry is missing required API: " + required_api)
+
+runtime_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantAdapterTests.cs").read_text(encoding="utf-8")
+for test_name in (
+    "CreateAndRegister_UsesWorldPositionAndPublishesCellOccupant",
+    "Move_UpdatesBoardMembershipAndWorldCell",
+    "Unregister_RemovesRuntimeRecordAndCellOccupant",
+    "RefreshPlacementState_UpdatesLiveOccupancyAndHealthSnapshot",
+    "CobCannonCreation_RejectsSpanBeyondBoardEdge",
+    "AnalyzePlacement_BuildsSnapshotFromRegisteredRuntimePlants",
+):
+    if test_name not in runtime_tests:
+        raise SystemExit("Missing runtime plant adapter EditMode test: " + test_name)
+
+runtime_adapter = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantAdapter.cs").read_text(encoding="utf-8")
+for required_api in ("TryCreateAndRegister", "TryMove", "Unregister", "RefreshPlacementState", "TryBuildCellState", "TryAnalyzePlacement"):
+    if required_api not in runtime_adapter:
+        raise SystemExit("Runtime plant adapter is missing required API: " + required_api)
 
 manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
 if not isinstance(manifest.get("dependencies"), dict):
@@ -195,6 +215,7 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
+    "runtime_plant_adapter": "connects spatial lookup, Board membership, runtime occupant snapshots and placement analysis; placement mutation/Unity entity creation remains outside adapter",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
