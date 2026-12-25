@@ -357,7 +357,7 @@ for test_name in (
 for evidence in (
     "DamageSpriteComponent", "0x3F0CB54", "0x3F0CCC0", "0x3F0B380",
     "strictThresholds", "particleOffset", "currentThreshold",
-    "time-based transition tolerance"
+    "time-based transition tolerance", "0.000001f", "0x7F800000", "Time.deltaTime * 8f"
 ):
     if evidence not in native_health_evidence:
         raise SystemExit("DamageSpriteComponent native evidence is missing: " + evidence)
