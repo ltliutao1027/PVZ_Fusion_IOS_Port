@@ -26,6 +26,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZZombieEntityRuntimeHost.cs",
     ROOT / "Assets/Scripts/Core/PVZEntityComponentRuntime.cs",
     ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs",
+    ROOT / "Assets/Scripts/Core/PVZHealWhileChewingComponentRuntime.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -285,6 +286,19 @@ for evidence in (
     if evidence not in native_health_evidence:
         raise SystemExit("Native HealthComponent evidence is missing: " + evidence)
 
+chewing_runtime = (ROOT / "Assets/Scripts/Core/PVZHealWhileChewingComponentRuntime.cs").read_text(encoding="utf-8")
+for evidence in (
+    "PVZHealWhileChewingComponentRuntime", "HealthPerSecond",
+    "Mathf.FloorToInt(elapsedSeconds)", "ProcessedSeconds",
+    "health.RecoverNative(recoverValue)"
+):
+    if evidence not in chewing_runtime:
+        raise SystemExit("Chewing runtime is missing recovered timing behavior: " + evidence)
+
+for evidence in ("RecoverNative(float value)", "_maxHealth * -0.1f * value"):
+    if evidence not in health_runtime:
+        raise SystemExit("Health runtime is missing native Recover arithmetic: " + evidence)
+
 health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZShieldDamageMode", "Block = 0", "Bypass = 1", "HitBoth = 2",
@@ -333,6 +347,12 @@ for required_visual_contract in (
         raise SystemExit("Second armor renderer swap is missing: " + required_visual_contract)
 if "ArmorComponents_OnBrokenRestoreCoveredSpriteAndSwapSecondArmorArms" not in health_tests:
     raise SystemExit("Missing concrete armor break visual regression test")
+for test_name in (
+    "HealthComponent_RecoverNativeUsesNegativeTenPercentFormula",
+    "HealWhileChewing_ProcessesOnlyNewWholeSecondsAndPreservesNativeSign",
+):
+    if test_name not in health_tests:
+        raise SystemExit("Missing native Recover regression test: " + test_name)
 
 for evidence in (
     "DamageSpriteComponent", "0x3F0CB54", "0x3F0CCC0", "0x3F0B380",
