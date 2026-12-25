@@ -84,6 +84,10 @@ namespace PVZFusion.IOSPort.Core
         public int ResolvedPlantType { get; internal set; }
         public int RequiredColumnSpan { get; internal set; }
         public PVZGridPlacementOccupant FusionTarget { get; internal set; }
+        public PVZGridPlacementOccupant NormalPlant { get; internal set; }
+        public PVZGridPlacementOccupant SupportPlant { get; internal set; }
+        public PVZGridPlacementOccupant PumpkinPlant { get; internal set; }
+        public PVZGridPlacementOccupant FlyLayerPlant { get; internal set; }
         public PVZGridPlacementOccupant RepairTarget { get; internal set; }
         public PVZGridPlacementOccupant ReplacedOccupant { get; internal set; }
         public string EvidenceNote { get; internal set; }
@@ -301,6 +305,12 @@ namespace PVZFusion.IOSPort.Core
             }
 
             int type = result.ResolvedPlantType;
+
+            // CanPlaceInCell performs these independent queries before entering
+            // its plant-type branch tree. Preserve their first-match results.
+            result.NormalPlant = FindNormalPlant(cell.Occupants, result.FusionTarget, movingOccupant);
+            result.SupportPlant = FindSupportPlant(cell.Occupants, result.FusionTarget, movingOccupant);
+            result.PumpkinPlant = FindPlantOnLayer(cell.Occupants, PVZPlaceLayer.Pumpkin, result.FusionTarget, movingOccupant);
             result.RequiredColumnSpan = PVZPlantPlacementCatalog.GetColumnSpan(type);
             if (column + result.RequiredColumnSpan > _grid.ColumnCount)
             {
@@ -332,8 +342,10 @@ namespace PVZFusion.IOSPort.Core
 
             if (type == 35)
             {
+                result.FlyLayerPlant = FindPlantOnLayer(
+                    cell.Occupants, PVZPlaceLayer.Fly, result.FusionTarget, movingOccupant);
                 result.Status = PVZGridPlacementStatus.RequiresSpecialPlantRule;
-                result.EvidenceNote = "CoffeeBean (35) uses a dedicated layer-4 occupant branch; target eligibility and replacement semantics remain to be modeled.";
+                result.EvidenceNote = "CoffeeBean (35) queries the Fly layer (4) separately; the branch's occupancy/repair outcome remains to be modeled.";
                 return result;
             }
 
@@ -365,38 +377,21 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // Repair is an independent candidate and only succeeds with the
-            // Board feature flag, exact type match, non-grabbed occupant and
-            // HealthComponent threshold proven in Grid.CanRepair.
-            for (int i = 0; i < cell.Occupants.Count; i++)
+            if (type == 21 || type == 46)
             {
-                PVZGridPlacementOccupant occupant = cell.Occupants[i];
-                if (occupant == null ||
-                    ReferenceEquals(occupant, movingOccupant) ||
-                    ReferenceEquals(occupant, result.FusionTarget) ||
-                    occupant.PlaceLayer != PVZPlaceLayer.Land ||
-                    !occupant.IsLiveCellOccupant ||
-                    occupant.IsBeingGrabbed ||
-                    !occupant.HasHealthComponent)
-                    continue;
-
-                if (PVZPlantPlacementCatalog.CanRepair(
-                    wallnutFirstAidEnabled,
-                    type,
-                    occupant.PlantType,
-                    occupant.IsBeingGrabbed,
-                    occupant.CurrentHealth,
-                    occupant.MaxHealth))
+                if (cell.GridType != 0)
                 {
-                    result.RepairTarget = occupant;
-                    break;
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredTerrainGate;
+                    result.EvidenceNote = "Spikeweed (21) and Spikerock (46) require GridType 0 (Grass) in their dedicated native branch.";
+                    return result;
                 }
             }
 
+            // Do not guess which queried occupant the native branch passes to
+            // CanPlaceOrRepair. The query results are exposed for the next pass,
+            // while the exact per-type branch outcome remains explicitly pending.
             result.Status = PVZGridPlacementStatus.RequiresLayerCompatibility;
-            result.EvidenceNote = result.RepairTarget != null
-                ? "A recovered repair candidate exists, but the full CanPlaceOrRepair and layer-priority return path is not yet integrated."
-                : "Common terrain gate passed; normal/support/pumpkin occupant compatibility remains to be resolved.";
+            result.EvidenceNote = "Recovered terrain gate passed. Normal/support/Pumpkin occupants are now resolved with native query predicates, but per-type compatibility and repair call selection remain pending.";
             return result;
         }
     }
