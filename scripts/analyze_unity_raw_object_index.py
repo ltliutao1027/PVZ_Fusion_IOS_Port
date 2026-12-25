@@ -324,51 +324,67 @@ for obj in objects:
             row["read_error"]=safe_name(exc)[:300]
     targets.append(row)
 
-# Selectively deserialize particle owners, attached components, and Transform ancestry.
+# Selectively deserialize particle owners, their direct components, and Transform ancestry.
+# Queue entries carry an expansion flag: direct GameObject components are read once,
+# but their renderer/material/texture references are deliberately not traversed.
 selective_types={"GameObject","Transform","RectTransform","ParticleSystem",
                  "ParticleSystemRenderer","SpriteRenderer","SortingGroup"}
 pending=[]
 for component in scriptable_objects:
     for ref in component.get("pointer_refs", []):
         if ref.get("field_path") == "$.m_GameObject" and ref.get("path_id") not in (None,"0"):
-            pending.append((component["assets_file"], ref["path_id"]))
+            pending.append(((component["assets_file"], ref["path_id"]), True))
 seen_selective=set()
 selective_type_counts=Counter()
+selective_component_type_counts=Counter()
 selective_unresolved_count=0
+selective_component_unresolved_count=0
 while pending:
-    key=pending.pop()
+    key,expand=pending.pop()
     if key in seen_selective:
         continue
     seen_selective.add(key)
     obj=object_lookup.get(key)
     if obj is None:
         selective_unresolved_count+=1
+        if not expand:
+            selective_component_unresolved_count+=1
         continue
     typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
-    if typ not in selective_types:
+    if expand and typ not in selective_types:
         continue
     fn=key[0]
     row={"type":typ,"path_id":key[1],"assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
     try:
-        data=obj.read()
-        selective_type_counts[typ]+=1
+        # MonoBehaviour may have no custom TypeTree; retain UnityPy's base-header fallback.
+        try:
+            data=obj.read()
+        except Exception:
+            if typ != "MonoBehaviour" or expand:
+                raise
+            data=obj.read(check_read=False)
+        if expand:
+            selective_type_counts[typ]+=1
+        else:
+            selective_component_type_counts[typ]+=1
         data_fields=data if isinstance(data,dict) else attrs(data)
         row["data_class"]=type(data).__name__
         row["object_name"]=safe_name(data_fields.get("m_Name",""))
         row["top_level_fields"]={k:compact_value(v) for k,v in list(data_fields.items())[:100]
                                  if not k.startswith("_") and k not in ("object_reader",)}
         row["pointer_refs"]=walk(data)
-        for ref in row["pointer_refs"]:
-            pid=ref.get("path_id")
-            field_path=ref.get("field_path","")
-            if pid in (None,"0"):
-                continue
-            if typ == "GameObject" and ".m_Component" in field_path:
-                pending.append((fn,pid))
-            elif typ in ("Transform","RectTransform") and (
-                "m_Father" in field_path or "m_Children" in field_path
-            ):
-                pending.append((fn,pid))
+        if expand:
+            for ref in row["pointer_refs"]:
+                pid=ref.get("path_id")
+                field_path=ref.get("field_path","")
+                if pid in (None,"0"):
+                    continue
+                if typ == "GameObject" and ".m_Component" in field_path:
+                    pending.append(((fn,pid),False))
+                elif typ in ("Transform","RectTransform") and (
+                    "m_Father" in field_path or "m_Children" in field_path
+                ):
+                    pending.append(((fn,pid),True))
     except Exception as exc:
         read_errors[typ]+=1
         row["read_error"]=safe_name(exc)[:300]
@@ -413,6 +429,9 @@ report={
  "selective_object_read_count":sum(selective_type_counts.values()),
  "selective_object_counts":dict(selective_type_counts),
  "selective_unresolved_reference_count":selective_unresolved_count,
+  "selective_direct_component_counts":dict(selective_component_type_counts),
+  "selective_direct_component_read_count":sum(selective_component_type_counts.values()),
+  "selective_direct_component_unresolved_reference_count":selective_component_unresolved_count,
  "particle_component_links":particle_component_links,
  "particle_component_link_count":len(particle_component_links),
  "scriptable_object_candidates":scriptable_objects,
