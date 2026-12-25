@@ -1,5 +1,7 @@
 # Detailed Grid Placement Branch Trace
 
+> **Superseding verified audit (read this before older chronological notes below):** the final direct helper-body audit establishes `0x49840D4` as Unity Object equality and `0x49833F0` as inequality. The current resolver is authoritative where earlier notes in this chronological trace conflict. Current key rules: GraveBuster requires a grave and a null NormalPlant; CoffeeBean requires an empty Fly layer and a mushroom NormalPlant with raw state bytes 1/0/0; GridType-2 IDs are exactly 16, 19, 24, 43 and require null NormalPlant plus null SupportPlant; PotatoMine and CobCannon call `CanPlaceOrRepair` on NormalPlant; Pumpkin and the common tail call it on the Pumpkin layer; FlowerPot requires NormalPlant, SupportPlant, and Pumpkin-layer results all null. At the repair call sites, the current port expression is `fusionTarget == null && movingOccupant == null`. The older notes below are preserved as investigation history, not current truth. See `GRID_PLACEMENT_TEST_MATRIX.md` for the expected-case specification. No Unity compilation/runtime test is implied.
+
 Source: direct LLVM disassembly of artifact #292 `work/il2cpp-input/libil2cpp.so`, cross-checked with `work/il2cpp-dump/dump.cs`. Android ARM64 static evidence only; this is not a runtime test.
 
 ## TryResolvePlantPlacement (RVA `0x3EF9F64`)
