@@ -288,6 +288,35 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void HealthComponent_StoresRecoveredArmorAndShieldModeContracts()
+        {
+            GameObject gameObject = new GameObject("RecoveredHealthArmorSnapshot");
+            try
+            {
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    gameObject.AddComponent<PVZHealthComponentRuntime>();
+
+                Assert.IsTrue(health.SetArmorSnapshot(50f, 25f, true));
+                Assert.AreEqual(50f, health.FirstArmor);
+                Assert.AreEqual(25f, health.SecondArmor);
+                Assert.IsTrue(health.IsUnbreakable);
+                Assert.IsFalse(health.SetArmorSnapshot(-1f, 0f, false));
+                Assert.IsFalse(health.SetArmorSnapshot(0f, float.PositiveInfinity, false));
+
+                Assert.AreEqual(0, (int)PVZShieldDamageMode.Block);
+                Assert.AreEqual(1, (int)PVZShieldDamageMode.Bypass);
+                Assert.AreEqual(2, (int)PVZShieldDamageMode.HitBoth);
+                Assert.AreEqual(1, host.ComponentCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void EntityComponent_DetachRemovesOwnershipAndCanReattach()
         {
             GameObject gameObject = new GameObject("EntityComponentOwnership");
