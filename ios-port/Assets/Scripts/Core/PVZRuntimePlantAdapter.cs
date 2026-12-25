@@ -314,12 +314,11 @@ namespace PVZFusion.IOSPort.Core
             PVZRuntimePlantRecord movingPlant,
             bool wallnutFirstAidEnabled)
         {
-            if (primaryAnalysis == null)
+            if (primaryAnalysis == null || !ReferenceEquals(primaryAnalysis.SnapshotOwner, this))
                 return false;
             primaryAnalysis.CobCannonPairValidated = false;
             if (primaryAnalysis.Status != PVZGridPlacementStatus.RequiresAdjacentCellValidation ||
                 primaryAnalysis.ResolvedPlantType != 47 ||
-                !ReferenceEquals(primaryAnalysis.SnapshotOwner, this) ||
                 primaryAnalysis.SnapshotRevision != _revision)
                 return false;
 
