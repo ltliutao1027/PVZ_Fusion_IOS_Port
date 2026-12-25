@@ -17,6 +17,7 @@ REQUIRED = [
     ROOT / "Assets/Scripts/Core/PVZPlantPlacementCatalog.cs",
     ROOT / "Assets/Scripts/Core/PVZGridFusionTargetResolver.cs",
     ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs",
+    ROOT / "Assets/Scripts/Core/PVZGridSpatialLayout.cs",
     ROOT / "Assets/Scripts/Data/PVZLevelConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZPlantEvolutionConfig.cs",
     ROOT / "Assets/Scripts/Data/PVZJsonConfigLoader.cs",
@@ -27,8 +28,10 @@ REQUIRED = [
     ROOT / "Assets/Scripts/PVZFusion.IOSPort.Runtime.asmdef",
     ROOT / "Assets/Tests/Editor/PVZFusion.IOSPort.EditModeTests.asmdef",
     ROOT / "Assets/Tests/Editor/PVZGridPlacementResolverTests.cs",
+    ROOT / "Assets/Tests/Editor/PVZGridSpatialLayoutTests.cs",
     ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
+    ROOT / "docs/GRID_SPATIAL_LAYOUT_ADAPTER.md",
 ]
 missing = [str(path) for path in REQUIRED if not path.is_file()]
 if missing:
@@ -65,6 +68,21 @@ for test_name in (
 ):
     if test_name not in editmode_tests:
         raise SystemExit("Missing Unity EditMode test: " + test_name)
+
+spatial_tests = (ROOT / "Assets/Tests/Editor/PVZGridSpatialLayoutTests.cs").read_text(encoding="utf-8")
+for test_name in (
+    "DefaultDirectionSigns_MapFromFirstCellCorner",
+    "ExplicitNegativeColumnAndPositiveRowDirections_AreRespected",
+    "OutsideAndNegativeCoordinates_AreRejected",
+    "CellCenterAndBounds_UseConfiguredDimensions",
+):
+    if test_name not in spatial_tests:
+        raise SystemExit("Missing grid spatial EditMode test: " + test_name)
+
+spatial = (ROOT / "Assets/Scripts/Core/PVZGridSpatialLayout.cs").read_text(encoding="utf-8")
+for required_api in ("TryGetGridFromPosition", "GetCellCenter", "GetCellBounds", "ContainsGrid", "ColumnDirection", "RowDirection"):
+    if required_api not in spatial:
+        raise SystemExit("Grid spatial layout adapter is missing required API: " + required_api)
 
 manifest = json.loads((ROOT / "Packages/manifest.json").read_text(encoding="utf-8"))
 if not isinstance(manifest.get("dependencies"), dict):
@@ -156,6 +174,7 @@ print(json.dumps({
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,43], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
+    "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
