@@ -50,6 +50,26 @@ namespace PVZFusion.IOSPort.Core
             return _cells[row, column].Remove(plantType);
         }
 
+        /// <summary>
+        /// Replaces one exact ordered slot. Used by placement transactions so
+        /// duplicate PlantTypes do not cause the wrong occupant to be removed.
+        /// </summary>
+        public bool TryReplacePlantTypeAt(
+            int row, int column, int index, int expectedPlantType, int replacementPlantType)
+        {
+            if (!IsInBounds(row, column)) return false;
+            List<int> cell = _cells[row, column];
+            if (index < 0 || index >= cell.Count || cell[index] != expectedPlantType)
+                return false;
+            cell[index] = replacementPlantType;
+            return true;
+        }
+
+        public bool TryAppendPlantType(int row, int column, int plantType)
+        {
+            return TryAddPlantType(row, column, plantType);
+        }
+
         public bool TryGetPlantTypes(int row, int column, out int[] plantTypes)
         {
             if (!IsInBounds(row, column))
