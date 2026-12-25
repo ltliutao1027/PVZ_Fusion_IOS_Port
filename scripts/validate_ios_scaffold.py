@@ -301,7 +301,8 @@ for evidence in (
     "PVZDamageSpriteComponentRuntime", "RefreshVisualBinding",
     "RefreshHealthBinding", "RefreshFromEntityHealth",
     "strictThresholds", "0.000001f", "Time.deltaTime",
-    "float.PositiveInfinity", "stage.Sprite", "stage.Particle", "stage.ParticleOffset"
+    "float.PositiveInfinity", "stage.Sprite",
+    "public Component Particle", "public Vector2 ParticleOffset"
 ):
     if evidence not in damage_sprite_runtime:
         raise SystemExit("DamageSprite runtime is missing recovered behavior: " + evidence)
