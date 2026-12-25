@@ -419,6 +419,16 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
+            // PotatoMine (4) is explicitly rejected when the selected
+            // support occupant is a usable, non-grabbed LilyPad (type 16).
+            // This is a native branch condition, not a general support rule.
+            if (type == 4 && result.IsLilyPadSupportUsable)
+            {
+                result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                result.EvidenceNote = "Native branch rejects PotatoMine (4) when SupportPlant is a non-grabbed LilyPad (16).";
+                return result;
+            }
+
             if (type == 21 || type == 46)
             {
                 if (cell.GridType != 0)
