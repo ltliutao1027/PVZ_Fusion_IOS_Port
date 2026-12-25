@@ -57,7 +57,7 @@ for required_api in ("PVZPlantOccupant", "PVZGridFusionTargetResolver", "TryFind
         raise SystemExit("Grid fusion target resolver is missing required API: " + required_api)
 
 placement_resolver = (ROOT / "Assets/Scripts/Core/PVZGridPlacementResolver.cs").read_text(encoding="utf-8")
-for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility"):
+for required_api in ("PVZGridPlacementResolver", "Analyze", "CanPlaceOrRepair", "IsUnityObjectNull", "FindNormalPlant", "FindPlantOnLayer", "FindSupportPlant", "NormalPlant", "SupportPlant", "PumpkinPlant", "FlyLayerPlant", "HasEquivalentSupportOccupant", "CanCompleteCobCannonPair", "RequiresAdjacentCellValidation", "RequiresLayerCompatibility", "RejectedMissingNormalPlant", "RejectedByRecoveredOccupancyGate", "AcceptedByRecoveredSpecialRule"):
     if required_api not in placement_resolver:
         raise SystemExit("Grid placement resolver is missing required API: " + required_api)
 
@@ -87,7 +87,7 @@ print(json.dumps({
     "fusion_service": "preview and commit use recovered recipe database",
     "plant_placement_catalog": "recovered column span, exact layer mapping, mushroom ID set, GridType==2 ID set [16,19,24,39], and Board-gated repair predicate",
     "grid_fusion_target_resolver": "first-match recipe scan with moving/dead/off-ground/grabbed exclusions",
-    "grid_placement_resolver": "conservative terrain/geometry analysis; includes recovered occupant queries and CobCannon pair prerequisites; unresolved layer branches remain explicit",
+    "grid_placement_resolver": "conservative placement analysis; includes GraveBuster normal-occupant gate, Spikeweed/Spikerock support-empty gate, and unresolved layer branches",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
     "note": "Static scaffold check only; Unity compilation and scene validation require Unity Editor."
