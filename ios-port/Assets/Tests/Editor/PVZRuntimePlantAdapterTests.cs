@@ -155,25 +155,25 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void CommitRepair_ReplacesDamagedWallnutOnlyAfterAcceptedAnalysis()
+        public void CommitRepair_ReplacesDamagedPumpkinOnlyAfterAcceptedAnalysis()
         {
             PVZBoardPlantRegistry board;
             PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
             PVZRuntimePlantRecord damaged;
-            Assert.IsTrue(adapter.TryCreateAndRegister(3, new Vector3(2.2f, -1.2f, 0f), out damaged));
+            Assert.IsTrue(adapter.TryCreateAndRegister(30, new Vector3(2.2f, -1.2f, 0f), out damaged));
             Assert.IsTrue(adapter.RefreshPlacementState(
                 damaged, false, false, false, false,
                 false, false, false, true, 50f, 100f));
 
             PVZGridPlacementResult analysis;
             Assert.IsTrue(adapter.TryAnalyzePlacement(
-                new Vector3(2.2f, -1.2f, 0f), 3, 0,
+                new Vector3(2.2f, -1.2f, 0f), 30, 0,
                 false, false, false, false, null, true, out analysis));
             Assert.AreSame(damaged.Placement, analysis.RepairTarget);
 
             PVZRuntimePlantRecord repaired;
             Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out repaired));
-            Assert.AreEqual(3, repaired.Handle.PlantType);
+            Assert.AreEqual(30, repaired.Handle.PlantType);
             Assert.AreNotSame(damaged, repaired);
             Assert.AreEqual(1, adapter.RegisteredPlantCount);
         }
