@@ -68,3 +68,6 @@ The Android binary statically supports this broad flow:
 The exact reflection strings, generic AddComponent type, and runtime object identities are not fully proven. The scaffold exposes names as configuration and logs failed bindings instead of silently assuming success.
 
 The C# scaffold has **not** been compiled in Unity or tested on iOS. Android `.so` files and ARM64 machine code are not iOS-compatible binaries.
+
+
+Grid placement analysis now exposes the native normal, support, Pumpkin, and CoffeeBean Fly-layer query results. It also enforces the recovered Grass GridType gate for Spikeweed and Spikerock. Per-type occupant compatibility remains conservative and unresolved.
