@@ -30,6 +30,20 @@ namespace PVZFusion.IOSPort.Core
             return plantType == 47 ? 2 : 1;
         }
 
+        public const int NormalPlantLayer = 0;
+        public const int PumpkinLayer = 2;
+        public const int PotLayer = 3;
+        public const int LilyPadLayer = 5;
+
+        /// <summary>
+        /// GetSupportPlant queries LilyPad first, then Pot. Return a fresh array
+        /// so callers cannot mutate shared catalog state.
+        /// </summary>
+        public static int[] GetSupportLayerPriority()
+        {
+            return new[] { LilyPadLayer, PotLayer };
+        }
+
         /// <summary>
         /// Exact switch behavior recovered from PlantPlacementRules.GetPlaceLayer
         /// (RVA 0x3EFB2E4). Notably CoffeeBean (35) is Fly, while Cattail (43)
