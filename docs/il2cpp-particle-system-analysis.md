@@ -113,3 +113,44 @@ Until those are confirmed, do not replace the native flow with `Instantiate` plu
 ## Next stage
 
 Add a reproducible ARM64 disassembly extract for the confirmed RVAs above, plus the DamageSprite `InitComponent`, `ApplyHealth`, and `RefreshFromEntityHealth` methods. Use those instruction traces to implement and test a Board-scoped pool adapter and then connect DamageSprite's damage-only spawn branch.
+
+
+## Unity asset extraction Run #297 — direct-component evidence
+
+The full Unity asset analysis completed successfully in GitHub Actions Run #297 (run ID `51814205723`, artifact ID `17859993087`, commit `85c7d8d2074563fa68ad674ff5794ee5fc7c150a`). All 90 main workflow steps and the final job-completion step succeeded. The artifact contains the raw-object report and the scene/reconstruction audits.
+
+The raw-object report recorded:
+
+| Metric | Run #297 |
+|---|---:|
+| Unity environment objects | 236,494 |
+| Serialized files | 8 |
+| Selectively read hierarchy objects | 1,440 |
+| Selective hierarchy unresolved references | 0 |
+| Direct component reads | 329 |
+| Direct component unresolved references | 0 |
+| MonoBehaviour direct components | 152 |
+| Animator direct components | 20 |
+| CanvasRenderer direct components | 3 |
+| ParticleSystem / ParticleSystemRenderer | 37 / 37 |
+| MonoBehaviour script candidates | 112 |
+| Particle-owner script links | 102 |
+| Particle-owner links with GameObject found | 102 |
+| Object read errors | 0 |
+| MonoBehaviour read-error details | 0 |
+
+The 329 direct-component reads include 152 MonoBehaviours, 20 Animators, 37 ParticleSystems, 37 ParticleSystemRenderers, 50 Transforms, 10 RectTransforms, 10 SortingGroups, 3 CanvasRenderers, 3 SpriteRenderers, 3 BoxCollider2Ds, 2 Rigidbody2Ds, one MeshRenderer, and one MeshFilter. The direct-component unresolved count is scoped to the component references reached from the selected owner GameObjects; it is not a claim that every PPtr in the full Unity archive is globally resolved.
+
+The 112 filtered MonoBehaviour candidates expose script identities through their MonoScript references: 30 are in assembly `NewPVZ` and 82 in `Assembly-CSharp`. The candidate class inventory includes `Particle` (26), `Particle_doom` (13), `Particle_blackhole` (4), `TextParticle` (3), and `BoardHealthSlider` (46), alongside effect and fusion-related scripts. All 102 emitted owner links found their GameObject and its component-reference list.
+
+Important boundary: these MonoBehaviour reads expose the Unity base header (`m_Enabled`, `m_GameObject`, `m_Name`) plus script identity; they do **not** recover custom serialized C# fields. The `m_Script` references commonly carry `file_id=1`; UnityPy resolved the candidate script names for this report, but general serialized-file-table mapping for arbitrary PPtrs remains an explicit limitation.
+
+The AssetRipper export still contains zero `.unity` scene files and zero `.prefab` files. The separate scene reconstruction report found only two small scenes in the supplied archive (`level0` and `level1`), with 13 GameObjects combined; it does not replace the missing full project scenes/prefabs. The iOS feasibility audit therefore retains the complete-project/source-or-reimplementation, native-plugin replacement, and macOS/Xcode/signing build blockers.
+
+## Run #297 parser follow-up
+
+Review of the successful artifact exposed a metric edge case: an object first reached as a Transform ancestry node could later appear in a GameObject's direct component list. The traversal's read-deduplication set correctly prevented a second UnityPy `read()`, but the old early `seen_selective` skip could omit that object's direct-component identity from the component counts.
+
+The parser now tracks successfully read objects separately from direct-component identities. A repeated queue entry can therefore add the direct-component count exactly once without re-reading the object. Missing direct component references are also counted once. This changes accounting only; it does not broaden traversal or deserialize additional scene objects.
+
+Next stage: use the 152 MonoBehaviour component identities and 112 script candidates to prioritize serialized payload decoding (TypeTree/typeless data and MonoScript mapping), while keeping the confirmed Board-scoped legacy particle path separate from the newer lease-based manager. Do not schedule another full asset extraction merely to repeat Run #297; first improve the parser and evidence contracts, then run one targeted validation when the code is ready.
