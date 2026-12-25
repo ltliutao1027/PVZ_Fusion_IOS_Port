@@ -295,11 +295,11 @@ for evidence in (
     if evidence not in chewing_runtime:
         raise SystemExit("Chewing runtime is missing recovered timing behavior: " + evidence)
 
+health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in ("RecoverNative(float value)", "_maxHealth * -0.1f * value"):
     if evidence not in health_runtime:
         raise SystemExit("Health runtime is missing native Recover arithmetic: " + evidence)
 
-health_runtime = (ROOT / "Assets/Scripts/Core/PVZHealthComponentRuntime.cs").read_text(encoding="utf-8")
 for evidence in (
     "PVZShieldDamageMode", "Block = 0", "Bypass = 1", "HitBoth = 2",
     "FirstArmor", "SecondArmor", "IsUnbreakable",
