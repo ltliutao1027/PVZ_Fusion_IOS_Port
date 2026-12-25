@@ -153,6 +153,87 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void EntityHost_BindsMovementStateAndDeathRemovalOrder()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject gameObject = new GameObject("PlantEntityRuntimeHost");
+            try
+            {
+                PVZRuntimePlantLifecycleBridge bridge =
+                    gameObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                gameObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+
+                Assert.IsTrue(bridge.Initialize(adapter, 30));
+                Assert.IsTrue(bridge.BindEntityLifecycle(host));
+                Assert.IsFalse(bridge.BindEntityLifecycle(host));
+
+                Assert.IsTrue(host.SetRuntimeState(
+                    true, false, true, false,
+                    true, false, true, true, 40f, 100f));
+                Assert.IsTrue(bridge.Record.Placement.IsBeingGrabbed);
+                Assert.IsTrue(bridge.Record.Placement.NativeState80);
+                Assert.IsTrue(bridge.Record.Placement.NativeState82);
+                Assert.AreEqual(40f, bridge.Record.Placement.CurrentHealth);
+                Assert.AreEqual(100f, bridge.Record.Placement.MaxHealth);
+
+                gameObject.transform.position = new Vector3(3.2f, -1.2f, 0f);
+                host.NotifyMoved(new Vector3(1f, 0f, 0f));
+                Assert.AreEqual(3, bridge.Record.Handle.Column);
+
+                bool diedAfterRemoval = false;
+                host.Died += delegate(PVZPlantEntityRuntimeHost entity)
+                {
+                    diedAfterRemoval = entity.IsRemoved &&
+                                       adapter.RegisteredPlantCount == 0;
+                };
+
+                Assert.IsTrue(host.NotifyDeath());
+                Assert.IsTrue(diedAfterRemoval);
+                Assert.IsNull(bridge.Record);
+                Assert.IsFalse(host.NotifyDeath());
+                Assert.IsFalse(host.NotifyRemoved());
+                Assert.AreEqual(0, adapter.RegisteredPlantCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void EntityHost_DestroyDispatchesRemovedOnlyOnce()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject gameObject = new GameObject("PlantEntityDestroyHost");
+            int removedCount = 0;
+            try
+            {
+                PVZRuntimePlantLifecycleBridge bridge =
+                    gameObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                gameObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                Assert.IsTrue(bridge.Initialize(adapter, 0));
+                Assert.IsTrue(bridge.BindEntityLifecycle(host));
+                host.Removed += delegate { removedCount++; };
+
+                Assert.IsTrue(host.NotifyRemoved());
+                Assert.IsFalse(host.NotifyRemoved());
+                Assert.AreEqual(1, removedCount);
+                Assert.AreEqual(0, adapter.RegisteredPlantCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+            Assert.AreEqual(1, removedCount);
+        }
+
+        [Test]
         public void Initialize_RejectsPlantOutsideConfiguredBoard()
         {
             PVZBoardPlantRegistry board;
