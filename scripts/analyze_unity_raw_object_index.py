@@ -333,6 +333,8 @@ for component in scriptable_objects:
         if ref.get("field_path") == "$.m_GameObject" and ref.get("path_id") not in (None,"0"):
             pending.append((component["assets_file"], ref["path_id"]))
 seen_selective=set()
+selective_type_counts=Counter()
+selective_unresolved_count=0
 while pending:
     key=pending.pop()
     if key in seen_selective:
@@ -340,6 +342,7 @@ while pending:
     seen_selective.add(key)
     obj=object_lookup.get(key)
     if obj is None:
+        selective_unresolved_count+=1
         continue
     typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
     if typ not in selective_types:
@@ -348,6 +351,7 @@ while pending:
     row={"type":typ,"path_id":key[1],"assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
     try:
         data=obj.read()
+        selective_type_counts[typ]+=1
         data_fields=data if isinstance(data,dict) else attrs(data)
         row["data_class"]=type(data).__name__
         row["object_name"]=safe_name(data_fields.get("m_Name",""))
@@ -406,6 +410,9 @@ report={
  "target_object_counts":dict(Counter(x["type"] for x in targets)),
  "target_objects":targets,
  "target_object_total":len(targets),
+ "selective_object_read_count":sum(selective_type_counts.values()),
+ "selective_object_counts":dict(selective_type_counts),
+ "selective_unresolved_reference_count":selective_unresolved_count,
  "particle_component_links":particle_component_links,
  "particle_component_link_count":len(particle_component_links),
  "scriptable_object_candidates":scriptable_objects,
@@ -422,6 +429,6 @@ OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"unitypy_version":report["unitypy_version"],
  "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
  "target_object_counts":report["target_object_counts"],
- "target_object_total":len(targets),"scriptable_object_candidate_count":len(scriptable_objects),
+ "target_object_total":len(targets),"selective_object_read_count":sum(selective_type_counts.values()),\n "selective_object_counts":dict(selective_type_counts),"selective_unresolved_reference_count":selective_unresolved_count,\n "scriptable_object_candidate_count":len(scriptable_objects),
  "scriptable_object_candidates":scriptable_objects[:30],"read_errors":dict(read_errors),"mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "report":str(OUT)},ensure_ascii=False,indent=2))
