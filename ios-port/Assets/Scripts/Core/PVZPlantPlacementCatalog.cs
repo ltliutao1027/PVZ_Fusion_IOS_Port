@@ -65,6 +65,16 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Exact native CanPlaceInCell bitmask set for the GridType == 2 branch:
+        /// IDs 16, 19, 24, and 39. This is distinct from PlaceLayer mapping.
+        /// </summary>
+        public static bool IsSpecialGridTypeTwoPlant(int plantType)
+        {
+            return plantType == 16 || plantType == 19 ||
+                   plantType == 24 || plantType == 39;
+        }
+
+        /// <summary>
         /// Recovered Grid.CanRepair predicate. The Board feature flag is an
         /// independent prerequisite; callers must pass its current value.
         /// </summary>
