@@ -302,6 +302,13 @@ for test_name in (
     if test_name not in health_tests:
         raise SystemExit("Missing recovered HealthComponent armor behavior test: " + test_name)
 
+entity_runtime = (ROOT / "Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs").read_text(encoding="utf-8")
+for contract in ("component is PVZArmorComponentRuntime", "health.RefreshArmor()"):
+    if contract not in entity_runtime:
+        raise SystemExit("Entity component ownership does not refresh armor references: " + contract)
+if "HealthComponent_ResolvesArmorAddedAfterHealthAndClearsDetachedArmor" not in health_tests:
+    raise SystemExit("Missing late armor attachment/detachment regression test")
+
 armor_runtime = (ROOT / "Assets/Scripts/Core/PVZArmorComponentRuntime.cs").read_text(encoding="utf-8")
 for required_api in ("PVZArmorComponentRuntime", "AbsorbDamage", "Changed", "Broken", "OnBroken"):
     if required_api not in armor_runtime:
