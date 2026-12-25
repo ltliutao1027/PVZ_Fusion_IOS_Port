@@ -16,6 +16,7 @@ def extract(text, targets=TARGET_TYPES):
     results = []
     namespaces = []
     brace_depth = 0
+    pending_namespace = None
     i = 0
     while i < len(lines):
         raw = lines[i]
@@ -46,9 +47,12 @@ def extract(text, targets=TARGET_TYPES):
             continue
 
         ns = NAMESPACE_RE.match(raw)
+        if ns:
+            pending_namespace = ns.group(1)
         delta = raw.count("{") - raw.count("}")
-        if ns and raw.count("{"):
-            namespaces.append((brace_depth + delta, ns.group(1)))
+        if pending_namespace and raw.count("{"):
+            namespaces.append((brace_depth + delta, pending_namespace))
+            pending_namespace = None
         brace_depth += delta
         while namespaces and brace_depth < namespaces[-1][0]:
             namespaces.pop()
