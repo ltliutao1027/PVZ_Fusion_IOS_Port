@@ -3,61 +3,35 @@ using UnityEngine;
 
 namespace PVZFusion.IOSPort.Data
 {
-    /// <summary>
-    /// DTO for fields observed in exported leveldata/izleveldata JSON.
-    /// IDs remain integers; no undocumented enum mapping is applied.
-    /// </summary>
+    /// <summary>DTO mapped from observed leveldata JSON keys.</summary>
     [Serializable]
     public sealed class PVZLevelConfig
     {
         public int level;
-        public int levelNumber;
-        public int levelType;
         public int sceneType;
         public int maxWave;
-        public int theSun;
         public int[] zombiesToAppear;
-        public int[] zombietTypes;
-        public int[] usePlant;
         public PVZPresetPlant[] prePlant;
-        public PVZPresetPlant[] plants;
+        public int[] usePlant;
+        public bool convay;
+        public float convayTimer;
+        public float gloveCD;
+        public string tips;
+        public int theSun;
         public float zombieHealthMultiplier;
         public float zombieSpeedAdder;
+        public float nextWaveInterval;
+        public float firstWaveCountdown;
+        public int levelType;
+        public int levelNumber;
 
-        public int ResolvedLevelNumber
-        {
-            get { return level != 0 ? level : levelNumber; }
-        }
-
-        public int[] ResolvedZombieTypeIds
-        {
-            get { return zombiesToAppear != null ? zombiesToAppear :
-                (zombietTypes ?? Array.Empty<int>()); }
-        }
-
-        public PVZPresetPlant[] ResolvedPresetPlants
-        {
-            get { return prePlant != null ? prePlant :
-                (plants ?? Array.Empty<PVZPresetPlant>()); }
-        }
+        public int ResolvedLevelNumber { get { return level != 0 ? level : levelNumber; } }
 
         public bool Validate(out string error)
         {
-            if (maxWave < 0)
-            {
-                error = "maxWave cannot be negative.";
-                return false;
-            }
-            if (theSun < 0)
-            {
-                error = "theSun cannot be negative.";
-                return false;
-            }
-            if (ResolvedZombieTypeIds == null)
-            {
-                error = "Zombie type list is missing.";
-                return false;
-            }
+            if (maxWave < 0) { error = "maxWave cannot be negative."; return false; }
+            if (theSun < 0) { error = "theSun cannot be negative."; return false; }
+            if (zombiesToAppear == null) { error = "zombiesToAppear is missing."; return false; }
             error = null;
             return true;
         }
@@ -67,15 +41,45 @@ namespace PVZFusion.IOSPort.Data
     public sealed class PVZPresetPlant
     {
         public int thePlantType;
-        public int plantType;
-        public int row;
-        public int column;
-        public int x;
-        public int y;
+        public int theColumn;
+        public int theRow;
+    }
 
-        public int ResolvedPlantTypeId
+    /// <summary>DTO mapped from observed izleveldata JSON keys.</summary>
+    [Serializable]
+    public sealed class PVZIZLevelConfig
+    {
+        public PVZIZPlant[] plants;
+        public int theSun;
+        public int[] zombietTypes;
+        public int dropSunPerPlant;
+        public int recommendDifficulty;
+        public int redlineColumn;
+        public int sceneType;
+        public string tips;
+
+        public bool Validate(out string error)
         {
-            get { return thePlantType != 0 ? thePlantType : plantType; }
+            if (plants == null) { error = "IZ plants array is missing."; return false; }
+            if (zombietTypes == null) { error = "IZ zombietTypes array is missing."; return false; }
+            error = null;
+            return true;
         }
+    }
+
+    [Serializable]
+    public sealed class PVZIZPlant
+    {
+        public int thePlantColumn;
+        public int thePlantRow;
+        public int thePlantType;
+        public int thePlantHealth;
+        public int theLilyType;
+        public int thePlantStage;
+        public int theAttributeCount;
+        public int theLevel;
+        public bool imitatless;
+        public int towards;
+        public int upgradeType;
     }
 }
