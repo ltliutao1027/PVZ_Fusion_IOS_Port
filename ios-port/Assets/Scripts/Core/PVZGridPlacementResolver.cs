@@ -338,13 +338,6 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            if (type == 47)
-            {
-                result.Status = PVZGridPlacementStatus.RequiresAdjacentCellValidation;
-                result.EvidenceNote = "CobCannon requires a second-cell CanPlaceInCell check and support-layer equivalence check.";
-                return result;
-            }
-
             if (type == 11)
             {
                 if (!cell.HasGrave)
@@ -419,13 +412,76 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // PotatoMine (4) is explicitly rejected when the selected
-            // support occupant is a usable, non-grabbed LilyPad (type 16).
-            // This is a native branch condition, not a general support rule.
-            if (type == 4 && result.IsLilyPadSupportUsable)
+            // PotatoMine uses NormalPlant as its repair/occupancy target.
+            // A usable LilyPad is a hard rejection; otherwise the native tail
+            // requires no ignored fusion target and permits repair only when
+            // there is no moving occupant.
+            if (type == 4)
             {
-                result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                result.EvidenceNote = "Native branch rejects PotatoMine (4) when SupportPlant is a non-grabbed LilyPad (16).";
+                if (result.IsLilyPadSupportUsable || result.FusionTarget != null ||
+                    !CanPlaceOrRepair(result.NormalPlant, type, movingOccupant == null,
+                        wallnutFirstAidEnabled, out result.RepairTarget))
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "PotatoMine rejects usable LilyPad support and requires a null fusion target before CanPlaceOrRepair(NormalPlant, allowRepair = moving is null).";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "PotatoMine passed its recovered LilyPad, fusion-target, and NormalPlant repair gates.";
+                return result;
+            }
+
+            // CobCannon's single-cell branch first rejects a Pumpkin-layer
+            // occupant and tests CanPlaceOrRepair on that same layer. The
+            // adjacent Grid/support pair is a separate caller-side condition.
+            if (type == 47)
+            {
+                if (result.PumpkinPlant != null || result.FusionTarget != null ||
+                    !CanPlaceOrRepair(result.PumpkinPlant, type, movingOccupant == null,
+                        wallnutFirstAidEnabled, out result.RepairTarget))
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query and no ignored fusion target; CanPlaceOrRepair is evaluated on the Pumpkin-layer occupant.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.RequiresAdjacentCellValidation;
+                result.EvidenceNote = "Single-cell CobCannon gate passed; adjacent-cell CanPlaceInCell and support equivalence are still required.";
+                return result;
+            }
+
+            // Pumpkin has three support/GridType routes, then tests its
+            // Pumpkin-layer occupant through CanPlaceOrRepair.
+            if (type == 30)
+            {
+                if (!result.IsLilyPadSupportUsable && cell.GridType == 2 &&
+                    (result.NormalPlant == null || result.NormalPlant.PlantType != 43))
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "Pumpkin on GridType 2 without a usable LilyPad requires NormalPlant type 43 (Cattail).";
+                    return result;
+                }
+
+                if (cell.GridType == 3 && !result.IsFlowerPotSupportUsable)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "Pumpkin on GridType 3 requires a usable FlowerPot support (33).";
+                    return result;
+                }
+
+                if ((result.NormalPlant != null && result.NormalPlant.PlantType == 47) ||
+                    result.FusionTarget != null ||
+                    !CanPlaceOrRepair(result.PumpkinPlant, type, movingOccupant == null,
+                        wallnutFirstAidEnabled, out result.RepairTarget))
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "Pumpkin rejects a CobCannon NormalPlant, requires no ignored fusion target, and tests the Pumpkin-layer occupant via CanPlaceOrRepair.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "Pumpkin passed its support/GridType route and Pumpkin-layer CanPlaceOrRepair gate.";
                 return result;
             }
 
