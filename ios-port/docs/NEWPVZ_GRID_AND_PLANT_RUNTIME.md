@@ -157,6 +157,9 @@ The following are stronger than declaration-only evidence. They were checked aga
 - `Board.UnregisterPlant` removes the plant from `Board.plants`, iterates the same one- or two-column span, and removes the plant reference from each found Grid's `plants` list.
 - `Grid.CanPlace(ZombieType)` has a native body that returns true unconditionally. This says nothing about higher-level zombie movement/collision checks.
 - `Grid.CanPlace(PlantType)` delegates to `TryResolvePlantPlacement` with no moving plant and returns that result.
+- `Grid.CanPlaceOrRepair` can return an existing occupant through its `repaired` out parameter when repair is enabled and `CanRepair` succeeds.
+- The disassembled `Grid.CanRepair` body permits repair only when the incoming type equals the occupant's current type and is one of Wall-nut (3), Tall-nut (1020), or Pumpkin (30); it rejects a plant marked `isBeingGrabbed`.
+- For those repair candidates, it obtains the occupant's `HealthComponent` and accepts repair only when current health is below `floor(2 * MaxHealth / 3)`. The HealthComponent dump confirms current health and MaxHealth are floats.
 - `PlantPlacementRules.GetColumnSpan` returns 2 only for PlantType value 47 (CobCannon), otherwise 1.
 
 These findings do not yet fully explain event subscription, health-display bookkeeping, the semantics of missing/out-of-range cells, or all failure/exception paths. Registration behavior is not a substitute for placement eligibility.
