@@ -333,25 +333,25 @@ pending=[]
 for component in scriptable_objects:
     for ref in component.get("pointer_refs", []):
         if ref.get("field_path") == "$.m_GameObject" and ref.get("path_id") not in (None,"0"):
-            pending.append(((component["assets_file"], ref["path_id"]), True))
+            pending.append(((component["assets_file"], ref["path_id"]), True, False))
 seen_selective=set()
 selective_type_counts=Counter()
 selective_component_type_counts=Counter()
 selective_unresolved_count=0
 selective_component_unresolved_count=0
 while pending:
-    key,expand=pending.pop()
+    key,expand,is_direct_component=pending.pop()
     if key in seen_selective:
         continue
     seen_selective.add(key)
     obj=object_lookup.get(key)
     if obj is None:
         selective_unresolved_count+=1
-        if not expand:
+        if is_direct_component:
             selective_component_unresolved_count+=1
         continue
     typ=safe_name(getattr(getattr(obj,"type",None),"name",None) or getattr(obj,"type","unknown"))
-    # Transform components are direct reads too, but must still expand their ancestry.
+    # Direct Transform components are counted as components and also expand ancestry.
     expand = expand or typ in ("GameObject","Transform","RectTransform")
     if expand and typ not in selective_types:
         continue
@@ -367,7 +367,7 @@ while pending:
             data=obj.read(check_read=False)
         if expand:
             selective_type_counts[typ]+=1
-        else:
+        if is_direct_component:
             selective_component_type_counts[typ]+=1
         data_fields=data if isinstance(data,dict) else attrs(data)
         row["data_class"]=type(data).__name__
@@ -382,11 +382,11 @@ while pending:
                 if pid in (None,"0"):
                     continue
                 if typ == "GameObject" and ".m_Component" in field_path:
-                    pending.append(((fn,pid),False))
+                    pending.append(((fn,pid),False,True))
                 elif typ in ("Transform","RectTransform") and (
                     "m_Father" in field_path or "m_Children" in field_path
                 ):
-                    pending.append(((fn,pid),True))
+                    pending.append(((fn,pid),True,False))
     except Exception as exc:
         read_errors[typ]+=1
         row["read_error"]=safe_name(exc)[:300]
