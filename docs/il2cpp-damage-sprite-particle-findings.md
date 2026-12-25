@@ -230,3 +230,20 @@ Editor test source now covers constructor initialization, initial synchronizatio
 The Unity raw-object index now retains additional MonoBehaviour candidates whose resolved script class names contain `Particle`, `Board`, `Damage`, or `Effect`, in addition to the existing fusion/configuration classes. Each candidate records the script PPtr (when UnityPy exposes it), bounded serialized field summaries, and nested PPtr references. This is intended to surface serialized Board, particle-manager, DamageSprite, and effect references that were previously filtered out of the raw-object report.
 
 This is a discovery pass, not a recovered mapping: UnityPy may only expose base MonoBehaviour headers when custom typetrees are unavailable, and a script-class name or PPtr does not prove which runtime prefab is selected. The next manual Unity asset-analysis run must be inspected for particle-related scriptable candidates, their referenced GameObjects/Transforms, and any stable links to the legacy enum IDs 0–21. If those links are absent, the mapping remains unresolved rather than guessed.
+
+
+## Run #293 serialized particle component inventory
+
+Unity asset extraction workflow Run #293 completed successfully (run ID `51784610813`; artifact `17849167670`). Its raw UnityPy object index exposed serialized MonoBehaviour candidates in `resources.assets`:
+
+| Script identity | Instances | Serialized byte size | Script PPtr path ID |
+|---|---:|---:|---:|
+| `NewPVZ.Particle` | 18 | 76 | 642 |
+| `Assembly-CSharp.Particle` | 8 | 52 | 3769 |
+| `Assembly-CSharp.Particle_doom` | 13 | 68 | 1534 |
+| `Assembly-CSharp.Particle_blackhole` | 4 | 52 | 2299 |
+| `Assembly-CSharp.TextParticle` | 3 | 52 | 3800 |
+
+The component records expose non-null `m_GameObject` PPtrs for these instances. This is concrete serialized evidence that the APK contains distinct legacy and NewPVZ particle script instances. It does not yet map any instance to a legacy `ParticleType` enum value or to `ParticleManager.particlePrefabs`; names are blank in the base MonoBehaviour reads, and the previous report did not index the referenced GameObject/component arrays.
+
+The raw-object index has therefore been extended in commit `44026a5d347190638ee690e7eca0aa00e382e480` to retain GameObject, Transform, ParticleSystem, ParticleSystemRenderer, SpriteRenderer, and SortingGroup records and join each script instance to its owner GameObject and component PPtrs. The next asset-analysis pass should establish owner GameObject names, attached particle-system components, and transform hierarchy. Only after those joins should we attempt a prefab/type mapping. The source asset analysis is still not evidence that a specific instance is selected by the legacy `particlePrefabs` dictionary.
