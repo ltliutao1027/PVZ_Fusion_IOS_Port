@@ -446,6 +446,25 @@ for key in sorted(counted_direct_components):
     if identity is not None:
         direct_component_mono_behaviours.append(identity)
 
+# Keep successful direct-component reads separate from script-identity coverage:
+# a MonoBehaviour can be readable as a Unity component even when its MonoScript
+# identity could not be recovered from the object-level index.
+direct_component_mono_behaviour_read_count = selective_component_type_counts["MonoBehaviour"]
+direct_component_mono_behaviour_identity_missing_count = max(
+    0, direct_component_mono_behaviour_read_count - len(direct_component_mono_behaviours)
+)
+direct_component_mono_behaviour_script_identity_unresolved_count = sum(
+    not item.get("script", {}).get("m_ClassName")
+    for item in direct_component_mono_behaviours
+)
+direct_component_mono_behaviour_custom_field_object_count = sum(
+    bool(item.get("custom_serialized_field_names"))
+    for item in direct_component_mono_behaviours
+)
+direct_component_mono_behaviour_read_mode_counts = dict(Counter(
+    item.get("read_mode", "unknown") for item in direct_component_mono_behaviours
+))
+
 # Join MonoBehaviour script instances to their owning GameObjects and component lists.
 game_object_index = {
     (row["assets_file"], row["path_id"]): row
@@ -491,7 +510,12 @@ report={
  "particle_component_links":particle_component_links,
  "particle_component_link_count":len(particle_component_links),
  "mono_behaviour_object_count":type_counts["MonoBehaviour"],
- "direct_component_mono_behaviour_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviour_count":direct_component_mono_behaviour_read_count,
+ "direct_component_mono_behaviour_inventory_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviour_identity_missing_count":direct_component_mono_behaviour_identity_missing_count,
+ "direct_component_mono_behaviour_script_identity_unresolved_count":direct_component_mono_behaviour_script_identity_unresolved_count,
+ "direct_component_mono_behaviour_custom_field_object_count":direct_component_mono_behaviour_custom_field_object_count,
+ "direct_component_mono_behaviour_read_mode_counts":direct_component_mono_behaviour_read_mode_counts,
  "direct_component_mono_behaviours":direct_component_mono_behaviours,
  "scriptable_object_candidates":scriptable_objects,
  "scriptable_object_candidate_count":len(scriptable_objects),
@@ -513,7 +537,12 @@ print(json.dumps({"unitypy_version":report["unitypy_version"],
  "selective_direct_component_read_count":sum(selective_component_type_counts.values()),
  "selective_direct_component_unresolved_reference_count":selective_component_unresolved_count,
  "scriptable_object_candidate_count":len(scriptable_objects),
- "direct_component_mono_behaviour_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviour_count":direct_component_mono_behaviour_read_count,
+ "direct_component_mono_behaviour_inventory_count":len(direct_component_mono_behaviours),
+ "direct_component_mono_behaviour_identity_missing_count":direct_component_mono_behaviour_identity_missing_count,
+ "direct_component_mono_behaviour_script_identity_unresolved_count":direct_component_mono_behaviour_script_identity_unresolved_count,
+ "direct_component_mono_behaviour_custom_field_object_count":direct_component_mono_behaviour_custom_field_object_count,
+ "direct_component_mono_behaviour_read_mode_counts":direct_component_mono_behaviour_read_mode_counts,
  "direct_component_mono_behaviour_script_classes":dict(Counter(
      item.get("script", {}).get("m_ClassName", "unknown")
      for item in direct_component_mono_behaviours
