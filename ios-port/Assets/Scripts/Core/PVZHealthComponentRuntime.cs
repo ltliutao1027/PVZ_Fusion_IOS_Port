@@ -48,7 +48,7 @@ namespace PVZFusion.IOSPort.Core
 
         public bool ApplyDamage(float amount)
         {
-            PVZPlantEntityRuntimeHost host = Entity;
+            PVZGameEntityRuntimeHost host = Entity;
             if (!IsFinite(amount) || amount <= 0f || host == null || host.IsRemoved || host.IsDead ||
                 _currentHealth <= 0f)
                 return false;
