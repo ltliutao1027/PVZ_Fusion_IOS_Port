@@ -650,6 +650,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_startup_bind_save_correlation.py
           python3 scripts/analyze_unity_startup_bind_save_correlation.py
 
+      - name: Build iOS lifecycle reconstruction handoff specification
+        if: success()
+        run: |
+          python3 -m py_compile scripts/build_ios_lifecycle_reconstruction_spec.py
+          python3 scripts/build_ios_lifecycle_reconstruction_spec.py
+
       - name: Generate compact Unity asset report
         if: always()
         run: |
@@ -753,6 +759,7 @@ jobs:
             unity-startup-argument-flow-report.json
             unity-startup-lifecycle-deep-report.json
             unity-startup-bind-save-correlation-report.json
+            ios-lifecycle-reconstruction-spec.json
             unity-startup-global-callers-report.json
             il2cpp-runtime-index-report.json
             il2cpp-gameplay-structure-report.json
