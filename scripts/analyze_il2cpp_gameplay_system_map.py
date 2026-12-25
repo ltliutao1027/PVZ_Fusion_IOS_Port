@@ -62,7 +62,7 @@ for item in all_types:
         s = raw.strip()
         if not s or s in ("{", "}"):
             continue
-        rva_match = re.match(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)", s)
+        rva_match = re.match(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)", s)
         if rva_match:
             pending_rva = rva_match.group(1)
             continue
