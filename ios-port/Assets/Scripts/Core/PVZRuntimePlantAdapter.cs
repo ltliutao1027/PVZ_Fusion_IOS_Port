@@ -232,7 +232,6 @@ namespace PVZFusion.IOSPort.Core
         public bool TryCommitPlacement(
             Vector3 worldPosition,
             PVZGridPlacementResult analysis,
-            bool cobCannonPairValidated,
             out PVZRuntimePlantRecord committedRecord)
         {
             committedRecord = null;
@@ -243,7 +242,7 @@ namespace PVZFusion.IOSPort.Core
 
             bool accepted = analysis.Status == PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
             bool cobNeedsPair = analysis.Status == PVZGridPlacementStatus.RequiresAdjacentCellValidation;
-            if (!accepted && !(cobNeedsPair && cobCannonPairValidated && analysis.CobCannonPairValidated))
+            if (!accepted && !(cobNeedsPair && analysis.CobCannonPairValidated))
                 return false;
 
             Vector2Int cell;
