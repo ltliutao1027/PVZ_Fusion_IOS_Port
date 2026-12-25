@@ -26,6 +26,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Assets/Scripts/Data/PVZGameplayDataIndex.cs`: runtime lookup for fusion recipes and named evolution routes.
 - `Assets/Scripts/Data/PVZPlantTypeCatalog.cs`: 29 numeric PlantType enum identifiers and source enum names recovered from `NewPVZ TypeDefIndex 14315`.
 - `docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md`: recovered NewPVZ GridManager, Grid, Board, GameEntity and PlantEntity declarations, including the separation between spatial rendering, cell placement, and entity registration.
+- `docs/PLANT_RUNTIME_EVIDENCE_BOUNDARIES.md`: explicitly separates legacy `Plant` from NewPVZ `PlantEntity`, and records unresolved Board registration semantics so legacy coordinates are not incorrectly reused.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
