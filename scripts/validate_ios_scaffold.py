@@ -146,12 +146,14 @@ for test_name in (
     "Initialize_MoveAndRemove_MirrorUnityObjectLifecycle",
     "BindCommittedRecord_DoesNotRegisterTheSamePlantTwice",
     "Initialize_RejectsPlantOutsideConfiguredBoard",
+    "TransferCommittedRecordTo_OldObjectDestroyDoesNotUnregisterReplacement",
+    "BindCommittedRecord_RejectsPrefabAtDifferentCell",
 ):
     if test_name not in lifecycle_tests:
         raise SystemExit("Missing plant lifecycle bridge EditMode test: " + test_name)
 
 lifecycle_bridge = (ROOT / "Assets/Scripts/Core/PVZRuntimePlantLifecycleBridge.cs").read_text(encoding="utf-8")
-for required_api in ("Initialize", "BindCommittedRecord", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
+for required_api in ("Initialize", "BindCommittedRecord", "TransferCommittedRecordTo", "NotifyMoved", "OnPlantMoved", "RefreshPlacementState", "NotifyRemoved", "OnPlantRemoved", "OnDestroy"):
     if required_api not in lifecycle_bridge:
         raise SystemExit("Plant lifecycle bridge is missing required API: " + required_api)
 
@@ -247,7 +249,7 @@ print(json.dumps({
     "grid_placement_test_matrix": "covers query semantics, special branches, repair gates, CanRepair thresholds, and CobCannon pair conditions; coverage labels are static checks only",
     "grid_spatial_layout": "port-side configurable axis-aligned projection; native edge and rounding parity remains unverified",
     "board_plant_registry": "port-side Board/Grid membership adapter with one/two-column spans and cross-board transfer; no Unity entity integration or runtime tests claimed",
-    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, revision-guarded fusion/repair commits, internal CobCannon pair validation, and a Unity MonoBehaviour lifecycle hook; actual PlantEntity event wiring and GameObject replacement remain integration tasks",
+    "runtime_plant_adapter": "connects spatial lookup, Board membership, live occupant snapshots, placement analysis, revision-guarded fusion/repair commits, internal CobCannon pair validation, and a Unity MonoBehaviour lifecycle hook with exact-cell committed-record transfer for replacement prefabs; actual PlantEntity event wiring remains an integration task",
     "grid_placement_resolver": "evidence-based branch analysis; includes CoffeeBean empty-Fly/mushroom/raw-state gates, GraveBuster empty-NormalPlant gate, GridType-2 IDs [16,19,24,43], PotatoMine/CobCannon NormalPlant repair targets, Pumpkin-layer common tail, FlowerPot empty-cell gate, and CobCannon adjacent-cell requirement",
     "placement_decision_tree": "checks corrected CoffeeBean/Cattail layer mapping and confirmed GridType/plant-ID gates",
     "unity_editor": "2022.3.62f1",
