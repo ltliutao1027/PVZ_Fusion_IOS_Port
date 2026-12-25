@@ -347,15 +347,15 @@ namespace PVZFusion.IOSPort.Core
                     return result;
                 }
 
-                if (result.NormalPlant != null)
+                if (result.NormalPlant == null)
                 {
-                    result.Status = PVZGridPlacementStatus.RejectedExistingNormalPlant;
-                    result.EvidenceNote = "Native GraveBuster branch returns Unity Object == null(GetNormalPlant result) after the hasGrave gate; an existing NormalPlant therefore rejects placement.";
+                    result.Status = PVZGridPlacementStatus.RejectedMissingNormalPlant;
+                    result.EvidenceNote = "Native GraveBuster branch returns Unity Object != null(GetNormalPlant result) after the hasGrave gate; a missing NormalPlant therefore rejects placement.";
                     return result;
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a null GetNormalPlant result, then returns true.";
+                result.EvidenceNote = "Native GraveBuster branch requires hasGrave and a non-null GetNormalPlant result, then returns true.";
                 return result;
             }
 
