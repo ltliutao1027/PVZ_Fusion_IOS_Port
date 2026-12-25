@@ -148,3 +148,16 @@ The native `DamageSpriteComponent` is not a simple health-percentage sprite swit
 The stage layout is `maxHealthRatio` (offset `0x0`), `sprite` (`0x8`), `particle` (`0x10`), and `particleOffset` (`0x18`). Component fields are `rendererPath` (`0x18`), `useEntityHealth` (`0x20`), `strictThresholds` (`0x21`), `intactSprite` (`0x28`), `stages` (`0x30`), `targetRenderer` (`0x38`), and `currentThreshold` (`0x40`).
 
 This behavior is now sufficiently mapped to design a faithful port, but it is **not yet implemented** in the iOS runtime. In particular, the frame-delta tolerance, selected-stage initialization semantics, particle prefab playback/positioning, and notice dispatch need to be represented together; implementing only a sprite threshold loop would be incomplete. The evidence comes from the Android ARM64 binary and does not establish iOS runtime parity.
+
+### DamageSprite initialization and threshold-selection details
+
+The additional instruction-level pass confirms the initialization/notice contract:
+
+- `InitComponent()` resolves the owning entity's `Visual` transform, resolves `rendererPath` beneath it, and stores the resulting `SpriteRenderer` in `targetRenderer`. A missing/invalid binding exits initialization rather than silently substituting another renderer.
+- When `useEntityHealth` is enabled, it registers for the native `TakeDamage` and `Recover` notices, then immediately refreshes from the entity HealthComponent. When disabled, it assigns `intactSprite` directly to the resolved renderer.
+- `currentThreshold` starts at negative infinity. This makes the first health application a real stage-selection pass rather than assuming a preselected stage.
+- `HandleNotice` unconditionally delegates to `RefreshFromEntityHealth`; it does not branch on the notice enum after dispatch.
+- The non-strict transition tolerance is bounded by both a health-ratio-scaled term and `Time.deltaTime * 8`; the comparison uses the absolute distance between the candidate stage threshold and the current health ratio. The previously selected threshold is retained while the ratio remains inside that tolerance. Strict mode bypasses this tolerance and uses the direct threshold comparison.
+- The stage array is traversed in serialized order. The chosen stage's sprite is applied to `targetRenderer`; a damage particle is only spawned when the selected threshold moves downward from the previous threshold.
+
+The native binary's internal global scalar used by the ratio-scaled tolerance has not yet been identified by name or configuration source. The implementation must not replace it with an invented constant. Particle instantiation also depends on the original `Particle` component and Visual transform behavior, so that part remains an explicit dependency rather than a guessed `ParticleSystem` substitute.
