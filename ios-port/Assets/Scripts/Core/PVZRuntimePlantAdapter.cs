@@ -81,6 +81,8 @@ namespace PVZFusion.IOSPort.Core
                 return false;
             if (cell.x + PVZPlantPlacementCatalog.GetColumnSpan(record.Handle.PlantType) > _board.ColumnCount)
                 return false;
+            if (record.Handle.Column == cell.x && record.Handle.Row == cell.y)
+                return true;
             if (!_board.MovePlant(record.Handle, cell.x, cell.y))
                 return false;
             _revision++;
