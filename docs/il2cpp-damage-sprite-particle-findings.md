@@ -195,3 +195,19 @@ The declarations confirm the type and field contracts, but do not expose runtime
 The port must model the DamageSprite route as a legacy-only adapter boundary: resolve the configured legacy particle reference, associate it with the legacy Board-equivalent owner, assign row and world position, apply row sorting, play/monitor systems, and return or destroy through the matching owner lifecycle. Keep this behind an explicit legacy abstraction; do not route it into the newer generation-based manager or infer that the two ParticleType enums share IDs. Until actual prefab/serialized data is recovered, particle spawning should remain explicitly unresolved rather than silently producing the wrong effect.
 
 Run #6 and Run #222 are successful analysis/scaffold workflows only. They do not constitute Unity compilation, Unity Test Runner execution, iOS compilation, signing, or IPA generation.
+
+
+## Run #5 instruction-level threshold transition refinement
+
+The saved Run #5 native disassembly for legacy `DamageSpriteComponent.ApplyHealth(float,float)` (RVA `0x3F0B380`) was re-read directly, rather than relying only on the high-level summary. The following control-flow facts are visible in the ARM64 instruction trace:
+
+- The method rejects a non-positive `maxHealth` before stage selection, then computes `ratio = currentHealth / maxHealth`.
+- The candidate threshold starts at positive infinity. The method scans the configured stage array and retains the qualifying stage with the smallest threshold (the comparison at `0x3F0B520–0x3F0B53C`).
+- A stage qualifies strictly when `ratio < threshold`. When strict-threshold mode is disabled, equality/near-equality is additionally accepted only when `abs(threshold - ratio) < max(max(abs(ratio), abs(threshold)) * 0.000001f, Time.deltaTime * 8f)`. The scalar `0.000001f` is loaded from the native constant near `0xCF3D78`; the time term is multiplied by 8.
+- The selected threshold is written back to the component's current-threshold field at offset `0x40`. The previous value is loaded immediately before that write. This makes the transition direction explicit: the particle branch is reached only when `Time.deltaTime > 0` and the newly selected threshold is lower than the previous threshold (damage progression). A same-threshold refresh or a higher threshold from recovery does not spawn a particle.
+- After that direction/time gate, the native code checks the stage's Particle reference, Visual, Board, and required Unity object references before calculating the world position with `Visual.TransformPoint(stage.particleOffset)` and calling the legacy Board-scoped `ParticleManager.CreateParticle`.
+- If no stage qualifies, the candidate remains positive infinity; it is not a valid particle-spawn transition.
+
+This refines the earlier phrase “downward threshold transition”: it is specifically a comparison of the newly selected threshold against the component's previously stored threshold, not merely a comparison of the health ratio against a threshold during the current call. The port's current adapter reproduces threshold selection/tolerance but still does not retain this transition for an actual particle spawn; that remains an intentional integration gap until the legacy prefab and Board adapter contracts are implemented.
+
+Evidence scope: these are decoded Android ARM64 instructions from Run #5, not managed source and not an iOS runtime test. The native code's initial value for the threshold field must be verified through the component initialization path before relying on first-refresh transition behavior in the port.
