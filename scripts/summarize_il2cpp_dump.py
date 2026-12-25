@@ -53,7 +53,7 @@ def summarize(folder):
     )
     for index, line in enumerate(lines):
         match = declaration.match(line)
-        if not match or not re.search(r"particle|effect|board|row", match.group(2), re.I):
+        if not match or not re.search(r"particle|effect|board|row|damagesprite", match.group(2), re.I):
             continue
         block = [line.strip()[:500]]
         depth = line.count("{") - line.count("}")
@@ -70,7 +70,7 @@ def summarize(folder):
         enum_values = []
         if match.group(1) == "enum":
             for offset, enum_line in enumerate(block[1:], 2):
-                value = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\\s*(?:=\\s*([^,]+))?,?\\s*$", enum_line)
+                value = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*([^,]+))?,?\s*$", enum_line)
                 if value:
                     enum_values.append({
                         "name": value.group(1),
