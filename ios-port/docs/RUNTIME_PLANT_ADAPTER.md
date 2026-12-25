@@ -14,12 +14,12 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 ## Implemented transaction behavior
 
 - Recipe-backed fusion replaces the selected target identity with the resolved plant type.
-- A recovered repair target is replaced by a fresh record of the incoming/resolved type.
+- A recovered Pumpkin-layer repair target is replaced by a fresh record of the incoming/resolved type. Wallnut/Tallnut repair call-site parity remains under investigation even though their IDs appear in the low-level CanRepair predicate.
 - Ordinary accepted placement registers a new record.
 - Rejected analysis cannot mutate the Board registry.
 - A successful analysis can be committed only once and only while its adapter revision remains current.
 - Commit must use the exact cell that was analyzed.
-- Transaction EditMode cases cover fusion replacement, damaged Wallnut replacement, CobCannon gating, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch.
+- Transaction EditMode cases cover fusion replacement, damaged Pumpkin replacement, CobCannon gating, rejected placement, stale/replayed analysis, FlowerPot branch ordering, and cell mismatch.
 
 ## Deliberate boundaries
 
