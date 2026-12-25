@@ -146,7 +146,7 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreSame(existing.Placement, analysis.FusionTarget);
 
             PVZRuntimePlantRecord committed;
-            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, false, out committed));
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, out committed));
             Assert.AreEqual(1000, committed.Handle.PlantType);
             Assert.AreEqual(1, adapter.RegisteredPlantCount);
             PVZRuntimePlantRecord lookup;
@@ -190,7 +190,7 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZGridPlacementStatus.RequiresAdjacentCellValidation, analysis.Status);
 
             PVZRuntimePlantRecord committed;
-            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, true, out committed));
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), analysis, out committed));
             Assert.IsNull(committed);
             Assert.IsTrue(adapter.TryValidateCobCannonPair(
                 analysis, 0, false, false, false, false, null, false));
@@ -306,7 +306,7 @@ namespace PVZFusion.IOSPort.Tests
                 false, false, false, false, null, false, out first));
 
             PVZRuntimePlantRecord committed;
-            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), first, false, out committed));
+            Assert.IsTrue(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), first, out committed));
             PVZRuntimePlantRecord replay;
             Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(2.2f, -1.2f, 0f), first, false, out replay));
             Assert.AreEqual(1, adapter.RegisteredPlantCount);
@@ -317,7 +317,7 @@ namespace PVZFusion.IOSPort.Tests
                 false, false, false, false, null, false, out stale));
             PVZRuntimePlantRecord other;
             Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(6.2f, -1.2f, 0f), out other));
-            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(4.2f, -1.2f, 0f), stale, false, out replay));
+            Assert.IsFalse(adapter.TryCommitPlacement(new Vector3(4.2f, -1.2f, 0f), stale, out replay));
             Assert.AreEqual(2, adapter.RegisteredPlantCount);
         }
 
