@@ -37,14 +37,14 @@ PVZRuntimePlantAdapter joins the spatial layout, Board/Grid registry, and placem
 ## Shared GameEntity and zombie host
 
 - `PVZGameEntityRuntimeHost` centralizes the recovered shared entity concepts: row/column, dying/removal state, component ownership, and health snapshot publication. The original dump's Board reference and exact component method semantics still require further recovery before adding a concrete Board field or claiming parity.
-- `PVZPlantEntityRuntimeHost` now layers the plant-specific movement/removal/state/death event contract over the shared host. Its death path preserves Removed-before-Died ordering.
+- `PVZPlantEntityRuntimeHost` layers the plant-specific movement/removal/state/death event contract over the shared host. Its death path preserves Removed-before-Died ordering.
 - `PVZZombieEntityRuntimeHost` reuses the same component and death lifecycle. It is only a structural shell; zombie movement, attack, eating, armor, stun, and special death behavior are deliberately not invented.
 - `PVZHealthComponentRuntime` can now attach to either plant or zombie hosts. Its damage/healing arithmetic is generic port scaffolding, not recovered original HealthComponent semantics.
 
 ## Reconstructed entity component ownership
 
 - `PVZEntityComponentRuntime` is the port-side base for components owned by the reconstructed plant entity.
-- `PVZPlantEntityRuntimeHost` maintains an ordered component list and exposes attach, detach, and typed lookup operations. Removal detaches components in reverse order before dispatching the Removed event.
+- `PVZGameEntityRuntimeHost` maintains an ordered component list and exposes attach, detach, and typed lookup operations. Removal detaches components in reverse order before dispatching removal.
 - `PVZHealthComponentRuntime` is a generic health implementation that publishes current/max health to the entity snapshot, supports damage/healing/max-health changes, and calls the entity death path when health reaches zero.
 - These health rules are scaffolding only. Original damage types, armor, invulnerability, healing restrictions, plant-specific death effects, and exact HealthComponent method parity have not yet been recovered.
 
