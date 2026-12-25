@@ -31,7 +31,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `docs/PLANT_RUNTIME_EVIDENCE_BOUNDARIES.md`: explicitly separates legacy `Plant` from NewPVZ `PlantEntity`, and records unresolved Board registration semantics so legacy coordinates are not incorrectly reused.
 - `docs/PLANT_PLACEMENT_DECISION_TREE.md`: separates confirmed Grid placement call relationships from unresolved GraveBuster, terrain, layered-plant, repair, and CobCannon branches.
 - `docs/GRID_NATIVE_PLACEMENT_DISASSEMBLY.md`: records the recovered ARM64 control flow for `TryResolvePlantPlacement` and confirmed `CanPlaceInCell` branches.
-- `docs/RUNTIME_PLANT_ADAPTER.md`: integrated flow, data ownership, and the still-unimplemented placement transaction boundary.
+- `docs/RUNTIME_PLANT_ADAPTER.md`: integrated flow, revision-guarded placement commits, fusion/repair target replacement, and remaining Unity lifecycle boundaries.
 - `docs/BOARD_PLANT_REGISTRATION_ADAPTER.md`: evidence-backed Board/Grid registration behavior and adapter boundaries.
 - `docs/GRID_SPATIAL_LAYOUT_ADAPTER.md`: recovered spatial fields, provisional coordinate convention, and exact native parity questions for the next pass.
 - `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: details `TryResolvePlantPlacement`, `CanPlaceInCell`, repair gates, CobCannon neighbor checks, exact helper mappings, and remaining branch uncertainties.
@@ -54,7 +54,7 @@ The original export did not recover Unity `.unity` scene files, `.prefab` files,
 6. Continue the NewPVZ placement path from `PVZGridPlacementResolver` and `docs/GRID_PLACEMENT_BRANCH_TRACE.md`: keep spatial mapping in GridManager, placement/fusion eligibility in Grid, and plant collection registration in Board. The resolver is intentionally conservative and is not yet a drop-in replacement for the original `CanPlaceInCell`.
 7. Connect the Board registration adapter to the reconstructed runtime entity lifecycle, including spawn, move, removal, and board teardown; verify destroyed-entity and event ordering before claiming parity.
 8. Compare the native `GridManager` coordinate methods against `PVZGridSpatialLayout` before wiring input/rendering; do not treat the adapter's current rounding/center convention as verified.
-9. Complete and verify the placement transaction/lifecycle layer: fusion target replacement, repair semantics, CobCannon neighbor validation, incoming inventory/cost, and Unity object/event ordering. The current runtime adapter only analyzes; it does not commit.
+9. Verify the new revision-guarded placement transaction against Unity: it commits port-side Board/Grid registration for accepted placement, fusion replacement, and repair replacement; it rejects stale/replayed analysis and requires explicit caller approval for CobCannon adjacency. It still does not replace Unity GameObjects, consume inventory/sun, or emit original events.
 10. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
 11. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
