@@ -118,3 +118,8 @@ This is native-body evidence from the Android build, not an iOS binary or Unity 
 ## Corrected native armor component declaration
 
 The matching dump confirms `FirstArmorComponent : ArmorComponent` (TypeDefIndex 14288) and `SecondArmorComponent : ArmorComponent` (TypeDefIndex 14307). `ArmorComponent` is TypeDefIndex 14272; its `maxHealth` is at offset `0x18`, generated `Health` at `0x38`, `Changed` delegate at `0x40`, and `DamageSpriteComponent` reference at `0x48`. Its `InitComponent` sets Health from maxHealth, resolves the damage sprite component, and binds the matching damage-renderer path. The adapter initializes armor health from maxHealth and reproduces numeric absorption, but it does not yet reproduce renderer binding, sprite stage updates, sound replacement, or concrete `OnBroken` behavior.
+
+
+## Recover(float) arithmetic investigation
+
+A second instruction-level pass over `HealthComponent.Recover(float)` (RVA `0x3F11400`) confirms the numeric setter expression in the Android ARM64 body: it loads current health and MaxHealth, multiplies MaxHealth by the `-0.1f` constant and the supplied value, adds that result to current health, then floors the result at zero before calling the Health setter. The method also updates zombie body visuals, dispatches an entity notice, and enters a particle/feedback path. The sign convention is counterintuitive for a method named Recover, and a positive input appears to reduce the numeric health value in this body. Do not translate this into the ordinary positive-heal helper without checking actual callers and serialized/runtime values. The adapter therefore keeps its capped `Heal(float)` as a clearly labeled port-side convenience method and does not claim native Recover parity.
