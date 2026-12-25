@@ -53,6 +53,14 @@ namespace PVZFusion.IOSPort.Core
             if (!component.AttachTo(this))
                 return false;
             _components.Add(component);
+            // Component attachment callbacks run before ownership-list insertion.
+            // Re-resolve armor references after the new component is registered.
+            if (component is PVZArmorComponentRuntime)
+            {
+                PVZHealthComponentRuntime health =
+                    GetEntityComponent<PVZHealthComponentRuntime>();
+                if (health != null) health.RefreshArmor();
+            }
             return true;
         }
 
@@ -60,7 +68,14 @@ namespace PVZFusion.IOSPort.Core
         {
             if (component == null || !_components.Remove(component))
                 return false;
+            bool wasArmor = component is PVZArmorComponentRuntime;
             component.DetachFrom(this);
+            if (wasArmor)
+            {
+                PVZHealthComponentRuntime health =
+                    GetEntityComponent<PVZHealthComponentRuntime>();
+                if (health != null) health.RefreshArmor();
+            }
             return true;
         }
 
@@ -115,8 +130,15 @@ namespace PVZFusion.IOSPort.Core
             {
                 PVZEntityComponentRuntime component = _components[i];
                 _components.RemoveAt(i);
+                bool wasArmor = component is PVZArmorComponentRuntime;
                 if (component != null)
                     component.DetachFrom(this);
+                if (wasArmor)
+                {
+                    PVZHealthComponentRuntime health =
+                        GetEntityComponent<PVZHealthComponentRuntime>();
+                    if (health != null) health.RefreshArmor();
+                }
             }
             return true;
         }
