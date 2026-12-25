@@ -25,6 +25,7 @@ This directory is a **partial Unity project scaffold**, not a complete game proj
 - `Assets/Scripts/Data/PVZFusionRecipeConfig.cs`: exact four-field recipe DTO (`incoming`, `existing`, `result`, `unordered`) recovered from the serialized `PlantFusionRecipes` asset.
 - `Assets/Scripts/Data/PVZGameplayDataIndex.cs`: runtime lookup for fusion recipes and named evolution routes.
 - `Assets/Scripts/Data/PVZPlantTypeCatalog.cs`: 29 numeric PlantType enum identifiers and source enum names recovered from `NewPVZ TypeDefIndex 14315`.
+- `docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md`: recovered NewPVZ GridManager, Grid, Board, GameEntity and PlantEntity declarations, including the separation between spatial rendering, cell placement, and entity registration.
 
 These manager contracts are **new port architecture**, not recovered original method signatures. The original analysis only confirms the existence of several managers and selected constructor/initialization calls; adapter implementations and dependencies remain to be reconstructed.
 
@@ -41,12 +42,13 @@ The original export did not recover Unity `.unity` scene files, `.prefab` files,
 3. Recreate/import the actual scenes and prefabs; do not treat empty placeholder files as valid scenes.
 4. Configure the reflection names in `LegacySceneLifecycleBridge` only after confirming them against original metadata and serialized objects.
 5. Supply each level's actual row/column dimensions to `PVZGridModel`; do not hardcode a board size until scene evidence confirms it.
-6. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
-7. Add the scenes to Build Settings in this order:
+6. Reconstruct the NewPVZ placement path using `docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md`: keep spatial mapping in GridManager, placement/fusion eligibility in Grid, and plant collection registration in Board. Recover the original rules before implementing them.
+7. Connect `PVZPlantFusionService` to the eventual plant-placement flow only after validating how the original game handles incoming inventory, sun cost, and layered plant categories.
+8. Add the scenes to Build Settings in this order:
    - `Assets/Scenes/Main.unity`
    - `Assets/ANewPVZ/NewPVZ.unity`
-8. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
-9. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
+9. Run `PVZ Fusion iOS > Run Reconstruction Preflight`, then validate the bridge in Editor.
+10. Build an Xcode project on macOS only after scenes, gameplay logic, and native dependencies are complete.
 
 ## Evidence limits
 
