@@ -58,3 +58,15 @@ The static scaffold validator is not a C# compiler. No Unity compilation or game
 3. Convert the recovered branch table into focused tests before allowing the resolver to report success.
 4. Integrate the single-cell decision with CobCannon's adjacent-cell call.
 5. Run one consolidated static workflow check; Unity compilation remains a separate macOS/Unity requirement.
+
+
+## Additional confirmed special-branch outcomes (artifact #292)
+
+A second direct pass over the complete `CanPlaceInCell` control flow confirms:
+
+- **GraveBuster (11):** after the `hasGrave` gate, the branch returns the `GetNormalPlant` result. Therefore the grave flag alone is insufficient; a non-null NormalPlant is also required.
+- **Spikeweed (21) / Spikerock (46):** require `GridType == 0` and reject when `GetSupportPlant` is non-null. The Grass gate alone is insufficient.
+- **CoffeeBean (35):** reads the Fly-layer occupant and evaluates its PlantType plus state fields. Its exact accepted type/state predicate remains unresolved and is intentionally not implemented.
+- **LilyPad support and Pumpkin-layer state:** the native branch separately inspects support type 16 and Pumpkin-query occupant type/state, including grabbed-state bits. These checks are not yet translated into a complete compatibility matrix.
+
+The port analyzer now implements the confirmed GraveBuster and Spikeweed/Spikerock rejection gates. It still does not infer successful placement for the unresolved ordinary/layer branches.
