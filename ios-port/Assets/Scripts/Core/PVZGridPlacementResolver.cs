@@ -109,6 +109,22 @@ namespace PVZFusion.IOSPort.Core
         /// branch explicitly enables repair and Grid.CanRepair succeeds.
         /// The helper does not decide which layer/occupant the caller should test.
         /// </summary>
+        /// <summary>
+        /// Mirrors the final support comparison in Grid.CanPlaceCobCannon:
+        /// both cells must either have no support occupant, or have the same
+        /// support PlantType. Callers must pass the result of GetSupportPlant
+        /// (LilyPad first, then Pot), not an arbitrary occupant.
+        /// </summary>
+        public static bool HasEquivalentSupportOccupant(
+            PVZGridPlacementOccupant firstSupport,
+            PVZGridPlacementOccupant secondSupport)
+        {
+            if (firstSupport == null || secondSupport == null)
+                return firstSupport == null && secondSupport == null;
+
+            return firstSupport.PlantType == secondSupport.PlantType;
+        }
+
         public bool CanPlaceOrRepair(
             PVZGridPlacementOccupant occupant,
             int incomingPlantType,
