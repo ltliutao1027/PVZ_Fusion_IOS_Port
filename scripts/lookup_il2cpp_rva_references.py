@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Resolve selected native call-target RVAs to managed dump.cs declarations."""
+import argparse
+import re
+from pathlib import Path
+
+RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
+METHOD_RE = re.compile(r"\\([^;{}]*\\)\\s*(?:;|\\{\\s*\\})$")
+DEFAULT_TARGETS = (
+    0x498E1B8, 0x498E988, 0x498E94C, 0x498D668,
+    0x498CCF0, 0x4980798, 0x49833F0, 0x3F1E09C,
+)
+
+
+def lookup(dump_text, targets=DEFAULT_TARGETS):
+    wanted = set(targets)
+    found = {}
+    pending = None
+    for number, raw in enumerate(dump_text.splitlines(), 1):
+        line = raw.strip()
+        match = RVA_RE.match(line)
+        if match:
+            pending = int(match.group(1), 16)
+            continue
+        if pending is None or not line or line.startswith("//"):
+            continue
+        if METHOD_RE.search(line):
+            if pending in wanted:
+                found.setdefault(pending, []).append({
+                    "line": number,
+                    "signature": line,
+                })
+            pending = None
+        elif line.startswith("["):
+            continue
+        elif line.startswith("namespace ") or line in ("{", "}"):
+            pending = None
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dump", required=True)
+    parser.add_argument("--output", default="rva-reference-report.txt")
+    args = parser.parse_args()
+    found = lookup(Path(args.dump).read_text(encoding="utf-8", errors="replace"))
+    lines = ["IL2CPP managed declaration lookup for native call targets", ""]
+    for target in DEFAULT_TARGETS:
+        lines.append(f"## RVA {target:#x}")
+        matches = found.get(target, [])
+        if not matches:
+            lines.append("NO MANAGED DECLARATION MATCH")
+        else:
+            for item in matches:
+                lines.append(f"dump.cs:{item['line']}: {item['signature']}")
+        lines.append("")
+    Path(args.output).write_text("\\n".join(lines), encoding="utf-8")
+    print({"targets": len(DEFAULT_TARGETS), "matched_targets": len(found),
+           "output": args.output})
+
+
+if __name__ == "__main__":
+    main()
