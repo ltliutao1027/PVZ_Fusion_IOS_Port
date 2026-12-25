@@ -201,7 +201,7 @@ for obj in objects:
         continue
     row={"type":typ,"path_id":safe_name(getattr(obj,"path_id",None)),
          "assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
-    if typ in ("SpriteAtlas","Sprite","Texture2D"):
+    if typ in ("SpriteAtlas","Sprite","Texture2D","GameObject","Transform","RectTransform","ParticleSystem","ParticleSystemRenderer","SpriteRenderer","SortingGroup"):
         try:
             data=obj.read()
             row["data_class"]=type(data).__name__
