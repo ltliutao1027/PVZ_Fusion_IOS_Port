@@ -80,3 +80,8 @@ The restored `libil2cpp.so` and matching `dump.cs` provide declaration and nativ
 - `ZombieEntity.FinishDeath` RVA `0x3F23130` checks the dying and death-destroy-queued state and marks the queued flag before continuing into an indirect runtime call. The exact delayed-destruction callback and scheduling contract remain to be recovered.
 
 The matching `HealthComponent` declaration (TypeDefIndex 14289) includes private `currentHealth`, `MaxHealth`, `FirstArmor`, `SecondArmor`, `Damaged(Action<float>)`, `Changed(Action)`, and `unbreakable`. Its methods include `TakeDamage(float, ZombieDeathReason, ShieldDamageMode, bool)`, `Recover(float)`, and `RefreshArmor()`. `ShieldDamageMode` values are Block=0, Bypass=1, HitBoth=2. This proves that the generic port-side health arithmetic is not a faithful replacement: the next combat task must recover shield routing, armor depletion, event publication, and zombie-specific death propagation before connecting plant damage to this host.
+
+
+## HealthComponent armor declaration adapter
+
+The port-side health component now preserves the recovered `FirstArmor`, `SecondArmor`, and `unbreakable` state concepts, plus the exact `ShieldDamageMode` values `Block=0`, `Bypass=1`, and `HitBoth=2`. The declared `Damaged(Action<float>)` and `Changed(Action)` event shapes are exposed but intentionally not raised by generic damage methods: their exact invocation conditions and ordering have not yet been recovered. `SetArmorSnapshot` only stores validated snapshot data; it does not perform armor depletion, shield routing, or native damage semantics. A static contract test covers the fields and enum values. Unity Test Runner execution remains outstanding.
