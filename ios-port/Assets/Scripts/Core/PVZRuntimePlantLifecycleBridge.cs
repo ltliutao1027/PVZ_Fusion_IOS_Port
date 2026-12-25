@@ -12,7 +12,6 @@ namespace PVZFusion.IOSPort.Core
     {
         private PVZRuntimePlantAdapter _adapter;
         private PVZRuntimePlantRecord _record;
-        private int _plantType;
         private bool _initialized;
 
         public PVZRuntimePlantRecord Record { get { return _record; } }
@@ -33,7 +32,6 @@ namespace PVZFusion.IOSPort.Core
 
             _adapter = adapter;
             _record = record;
-            _plantType = plantType;
             _initialized = true;
             return true;
         }
@@ -51,10 +49,13 @@ namespace PVZFusion.IOSPort.Core
             if (committedRecord.Handle == null ||
                 committedRecord.Handle.PlantType != committedRecord.Placement.PlantType)
                 return false;
+            PVZRuntimePlantRecord registered;
+            if (!adapter.TryGetRecord(committedRecord.Handle, out registered) ||
+                !ReferenceEquals(registered, committedRecord))
+                return false;
 
             _adapter = adapter;
             _record = committedRecord;
-            _plantType = committedRecord.Handle.PlantType;
             _initialized = true;
             return true;
         }
