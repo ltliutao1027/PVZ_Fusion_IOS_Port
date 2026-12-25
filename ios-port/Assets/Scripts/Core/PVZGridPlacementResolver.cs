@@ -384,19 +384,34 @@ namespace PVZFusion.IOSPort.Core
                 return result;
             }
 
-            // These four exact IDs are selected by the native bit mask in CanPlaceInCell
-            // and require GridType == 2 after the common terrain-flag checks.
+            // The native bitmask selects exactly IDs 16, 19, 24, and 43.
+            // After terrain/GridType gates it requires NormalPlant != null
+            // and SupportPlant == null, in that order.
             if (PVZPlantPlacementCatalog.IsSpecialGridTypeTwoPlant(type))
             {
                 if (cell.HasAnyRecoveredTerrainFlag || cell.GridType != 2)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredTerrainGate;
-                    result.EvidenceNote = "The recovered CanPlaceInCell branch rejects terrain flags and requires GridType 2 for IDs 16, 19, 24, and 39.";
+                    result.EvidenceNote = "The recovered CanPlaceInCell branch rejects terrain flags and requires GridType 2 for IDs 16, 19, 24, and 43.";
                     return result;
                 }
 
-                result.Status = PVZGridPlacementStatus.RequiresLayerCompatibility;
-                result.EvidenceNote = "GridType 2 gate passed; existing support/normal occupants still require the remaining layer checks.";
+                if (result.NormalPlant == null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "The GridType 2 special branch requires a non-null NormalPlant.";
+                    return result;
+                }
+
+                if (result.SupportPlant != null)
+                {
+                    result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
+                    result.EvidenceNote = "The GridType 2 special branch requires a null SupportPlant.";
+                    return result;
+                }
+
+                result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
+                result.EvidenceNote = "The exact native ID set passed GridType 2, non-null NormalPlant, and null SupportPlant gates.";
                 return result;
             }
 
