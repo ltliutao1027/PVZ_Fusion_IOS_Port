@@ -441,18 +441,18 @@ namespace PVZFusion.IOSPort.Core
 
                 bool allowPotatoRepair = result.FusionTarget != null && movingOccupant != null;
                 PVZGridPlacementOccupant potatoRepairTarget;
-                bool potatoCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
+                bool potatoCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
                     allowPotatoRepair, wallnutFirstAidEnabled, out potatoRepairTarget);
                 result.RepairTarget = potatoRepairTarget;
                 if (!potatoCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on the Pumpkin layer; allowRepair is true only when both fusionTarget and moving occupant are non-null.";
+                    result.EvidenceNote = "PotatoMine failed CanPlaceOrRepair on NormalPlant; allowRepair is true only when both fusionTarget and moving occupant are non-null.";
                     return result;
                 }
 
                 result.Status = PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule;
-                result.EvidenceNote = "PotatoMine passed its LilyPad and Pumpkin-layer repair gates.";
+                result.EvidenceNote = "PotatoMine passed its LilyPad and NormalPlant repair gates.";
                 return result;
             }
 
@@ -470,13 +470,13 @@ namespace PVZFusion.IOSPort.Core
 
                 bool allowCobRepair = result.FusionTarget != null && movingOccupant != null;
                 PVZGridPlacementOccupant cobRepairTarget;
-                bool cobCellAccepted = CanPlaceOrRepair(result.PumpkinPlant, type,
+                bool cobCellAccepted = CanPlaceOrRepair(result.NormalPlant, type,
                     allowCobRepair, wallnutFirstAidEnabled, out cobRepairTarget);
                 result.RepairTarget = cobRepairTarget;
                 if (!cobCellAccepted)
                 {
                     result.Status = PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate;
-                    result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query; CanPlaceOrRepair is evaluated on that Pumpkin-layer result.";
+                    result.EvidenceNote = "CobCannon requires an empty Pumpkin-layer query, then CanPlaceOrRepair is evaluated on NormalPlant.";
                     return result;
                 }
 
