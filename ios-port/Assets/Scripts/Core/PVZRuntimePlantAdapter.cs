@@ -296,6 +296,56 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Performs the second-cell CanPlaceInCell(47) check and final support
+        /// equivalence test for a CobCannon. The adjacent cell is the next
+        /// column in the same row, matching the recovered two-column span.
+        /// </summary>
+        public bool TryValidateCobCannonPair(
+            PVZGridPlacementResult primaryAnalysis,
+            int adjacentGridType,
+            bool adjacentHasGrave,
+            bool adjacentHasCrater,
+            bool adjacentHasIce,
+            bool adjacentHasVase,
+            PVZRuntimePlantRecord movingPlant,
+            bool wallnutFirstAidEnabled)
+        {
+            if (primaryAnalysis == null ||
+                primaryAnalysis.Status != PVZGridPlacementStatus.RequiresAdjacentCellValidation ||
+                primaryAnalysis.ResolvedPlantType != 47 ||
+                primaryAnalysis.SnapshotRevision != _revision)
+                return false;
+
+            if (movingPlant != null && !IsRegistered(movingPlant))
+                return false;
+
+            int adjacentColumn = primaryAnalysis.AnalyzedColumn + 1;
+            PVZGridPlacementCellState adjacentCell;
+            if (!TryBuildCellState(adjacentColumn, primaryAnalysis.AnalyzedRow,
+                adjacentGridType, adjacentHasGrave, adjacentHasCrater,
+                adjacentHasIce, adjacentHasVase, out adjacentCell))
+                return false;
+
+            PVZGridPlacementResult adjacentAnalysis =
+                _placementResolver.AnalyzeCobCannonAdjacent(
+                    primaryAnalysis.AnalyzedRow,
+                    adjacentColumn,
+                    adjacentCell,
+                    primaryAnalysis.FusionTarget,
+                    movingPlant == null ? null : movingPlant.Placement,
+                    wallnutFirstAidEnabled);
+
+            bool adjacentCellAccepted =
+                adjacentAnalysis.Status == PVZGridPlacementStatus.RequiresAdjacentCellValidation;
+
+            return PVZGridPlacementResolver.CanCompleteCobCannonPair(
+                true,
+                adjacentCellAccepted,
+                primaryAnalysis.SupportPlant,
+                adjacentAnalysis.SupportPlant);
+        }
+
         private bool IsRegistered(PVZRuntimePlantRecord record)
         {
             if (record == null) return false;
