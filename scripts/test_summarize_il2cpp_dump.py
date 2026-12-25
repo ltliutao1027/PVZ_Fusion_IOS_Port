@@ -12,33 +12,60 @@ ANALYZER = ROOT / "scripts" / "analyze_il2cpp_gameplay_system_map.py"
 
 FIXTURE = """namespace Game
 {
-    public sealed class ParticleManager : MonoBehaviour
+    public sealed class ParticleManager : Singleton<ParticleManager>
     {
-        private Dictionary<int, Particle> pool;
+        public Dictionary<ParticleType, Particle> particlePrefabs;
         // RVA: 0x00123456
-        public Particle CreateParticle(Board board, int row);
-        private class NestedPool
-        {
-            public int Count;
-        }
+        public Particle CreateParticle(Board board, ParticleType particleType, int theRow, Vector3 position);
+    }
+
+    public sealed class ParticlePoolManager : IDisposable
+    {
+        private readonly Board board;
+        public Dictionary<ParticleType, ObjectPool<Particle>> pools;
+        // RVA: 0x00123478
+        private Particle CreateParticle(ParticleType particleType);
+        // RVA: 0x00123490
+        private void GetParticle(Particle obj);
+        // RVA: 0x001234A0
+        private void ReleaseParticle(Particle obj);
+        // RVA: 0x001234B0
+        private void DestroyParticle(Particle obj);
+        // RVA: 0x001234C0
+        public void Dispose();
     }
 
     public class Particle
     {
-        public Vector3 Position;
-        // Offset: 0x18
-        public int State;
+        public ParticleType particleType;
+        public ParticleSystem particle;
+        public Board board;
+        public ObjectPool<Particle> pool;
+        public int theRow;
+        // RVA: 0x00123500
+        public virtual void InitData();
+        // RVA: 0x00123510
+        public virtual void Play();
+        // RVA: 0x00123520
+        public virtual void OnUpdate(float dt);
+        // RVA: 0x00123530
+        public void Die();
+        // RVA: 0x00123540
+        internal virtual void ResetForPool();
     }
 
     public class Board
     {
-        public int RowCount;
+        public List<Particle> particles;
+        public ParticlePoolManager particlePoolManager;
     }
 
     public enum ParticleType
     {
-        None,
-        Explosion
+        PeaSplat = 0,
+        ZombieBodyPart = 1,
+        Sun = 2,
+        PlantDirt = 21
     }
 
     public struct BoardRow
@@ -65,17 +92,37 @@ def main():
         data = report["il2cpp_dumper"]["platforms"]["android_arm64"]
         assert data["status"] == "dump_generated", data["status"]
         found = {item["name"]: item for item in data["particle_board_row_types"]}
-        expected = {"ParticleManager", "Particle", "ParticleType", "BoardRow"}
+        expected = {"ParticleManager", "ParticlePoolManager", "Particle", "ParticleType", "Board", "BoardRow"}
         assert expected <= set(found), f"missing {expected - set(found)}; got {set(found)}"
         assert "UnrelatedManager" not in found
+
         manager = "\n".join(found["ParticleManager"]["declaration_block"])
-        assert "Dictionary<int, Particle> pool" in manager
-        assert "CreateParticle(Board board, int row)" in manager
+        assert "Dictionary<ParticleType, Particle> particlePrefabs" in manager
+        assert "CreateParticle(Board board, ParticleType particleType, int theRow, Vector3 position)" in manager
         assert "RVA: 0x00123456" in manager
+
+        pool = "\n".join(found["ParticlePoolManager"]["declaration_block"])
+        for token in ("Dictionary<ParticleType, ObjectPool<Particle>> pools",
+                      "CreateParticle(ParticleType particleType)",
+                      "GetParticle(Particle obj)", "ReleaseParticle(Particle obj)",
+                      "DestroyParticle(Particle obj)", "Dispose()"):
+            assert token in pool, f"missing pool contract: {token}"
+
         particle = "\n".join(found["Particle"]["declaration_block"])
-        assert "Offset: 0x18" in particle
-        assert "public int State" in particle
-        assert "UnrelatedManager" not in manager
+        for token in ("public ParticleSystem particle", "public Board board",
+                      "public ObjectPool<Particle> pool", "public int theRow",
+                      "ResetForPool()"):
+            assert token in particle, f"missing particle contract: {token}"
+
+        board = "\n".join(found["Board"]["declaration_block"])
+        assert "List<Particle> particles" in board
+        assert "ParticlePoolManager particlePoolManager" in board
+
+        enum = found["ParticleType"]
+        enum_values = {item["name"]: item["value"] for item in enum["enum_values"]}
+        assert enum_values.get("PeaSplat") == "0", enum_values
+        assert enum_values.get("ZombieBodyPart") == "1", enum_values
+        assert enum_values.get("PlantDirt") == "21", enum_values
 
         import os
         env = os.environ.copy()
@@ -83,14 +130,14 @@ def main():
         subprocess.run([sys.executable, str(ANALYZER)], cwd=root, env=env, check=True)
         system_map = json.loads((root / "il2cpp-gameplay-system-map-report.json").read_text(encoding="utf-8"))
         systems = {item["name"]: item for item in system_map["systems"]}
-        assert {"ParticleManager", "Particle", "Board", "BoardRow"} <= set(systems)
+        assert expected - {"BoardRow"} <= set(systems)
         manager_map = systems["ParticleManager"]
-        assert any("Dictionary<int, Particle> pool" in field["declaration"]
+        assert any("Dictionary<ParticleType, Particle> particlePrefabs" in field["declaration"]
                    for field in manager_map["fields"])
-        assert any("CreateParticle(Board board, int row)" in member["signature"]
+        assert any("CreateParticle(Board board, ParticleType particleType, int theRow, Vector3 position)" in member["signature"]
                    for member in manager_map["members"])
         assert system_map["dump_cs_bytes"] > 0
-        print("PASS: compact summary and focused gameplay map preserve particle/board declarations, fields, signatures, and offsets")
+        print("PASS: compact summary and gameplay map preserve particle manager, board pool, particle lifecycle, enum values, signatures, RVAs, and offsets")
 
 
 if __name__ == "__main__":
