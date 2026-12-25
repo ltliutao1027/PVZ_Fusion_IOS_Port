@@ -34,7 +34,7 @@ def class_block(name):
     start=dump.find(marker)
     if start < 0: return ""
     brace=dump.find("{",start)
-    end=dump.find("\\n}",brace)
+    end=dump.find("\n}",brace)
     return dump[brace+1:end] if brace >= 0 and end >= 0 else ""
 def field_declarations(block):
     fields=[]
