@@ -139,7 +139,7 @@ def main():
             'il2cpp_declared_fields_including_bases': fields,
             'declared_field_count': len(fields),
             'public_field_candidate_count': sum(f['serialization_candidate'] for f in fields),
-            'native_offsets_are_serialized_offsets': False,
+            "native_offsets_are_serialized_offsets": False,
             'read_mode': item.get('read_mode'),
         })
     class_counts = Counter((r['script_namespace'], r['script_class']) for r in records)
