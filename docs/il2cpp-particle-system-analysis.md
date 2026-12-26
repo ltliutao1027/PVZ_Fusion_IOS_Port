@@ -197,3 +197,17 @@ All 152 direct MonoBehaviour components have a resolved class, namespace/assembl
 A report-accounting defect was found during review: all 152 rows initially appeared to have custom serialized fields because UnityPy exposes an internal `object_reader` attribute in the fallback object's attributes. The raw rows show only Unity base fields (`m_Enabled`, `m_GameObject`, `m_Name`, `m_Script`) plus that Python-side reader handle. None of the 152 rows has a genuine non-base serialized field. The parser now explicitly excludes `object_reader` from candidate custom-field names, and a source-contract assertion guards this case. The Run #298 custom-field count of 152 must therefore be treated as a false positive, not as evidence of decoded business fields.
 
 The next technical target is to recover actual MonoBehaviour payload data through Unity TypeTree/typeless serialized data and robust MonoScript/file-table mapping. The current inventory is strong identity evidence, but 151/152 direct components used base-header fallback, so their custom C# fields remain unavailable.
+
+## MonoBehaviour custom-field recovery: IL2CPP TypeTree generator wiring
+
+Run #298 established that 152/152 direct MonoBehaviour identities resolve, but 151/152 reads used UnityPy's base-header fallback and no real custom fields were recovered. The follow-up source audit found a concrete missing integration: the workflow installed TypeTreeGeneratorAPI, and later extracted the matching Android ARM64 libil2cpp.so plus global-metadata.dat, but the raw-object analysis never created a TypeTreeGenerator or assigned it to env.typetree_generator.
+
+The analyzer and workflow now prepare the matching binary/metadata pair immediately after downloading the APK, instantiate UnityPy's generator using the loaded asset Unity version, call load_il2cpp(binary, metadata), and attach it to the environment before reading MonoBehaviours. The report records generator initialization status and per-object TypeTree read errors. This uses UnityPy's documented IL2CPP TypeTree generation path; it is not yet proof that every project's TypeTrees can be generated or parsed correctly.
+
+The next full Unity analysis must verify:
+- whether generator initialization succeeds on the runner;
+- how many of the 152 direct MonoBehaviours move from base-header fallback to generated TypeTree reads;
+- whether decoded custom fields are non-empty and structurally plausible;
+- whether generated header alignment or per-class generation errors affect m_Script/field decoding.
+
+Do not treat the integration as recovered data until a fresh Unity analysis artifact confirms those counts. The ordinary scaffold CI validates source contracts only and does not exercise UnityPy against the APK.
