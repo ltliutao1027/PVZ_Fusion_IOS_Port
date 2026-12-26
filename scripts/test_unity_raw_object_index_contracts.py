@@ -88,3 +88,10 @@ assert 'script_info, script_object = read_monoscript_identity(fn, script_ptr)' i
 assert '"mono_script_pointer_count":mono_script_pointer_count' in source
 assert '"mono_script_resolved_count":mono_script_resolved_count' in source
 assert '"mono_script_unresolved_count":max(0, mono_script_pointer_count - mono_script_resolved_count)' in source
+
+assert "def external_file_candidates(external):" in source, "Unity external file identifiers must support name and path fields"
+assert "assets_file_objects.setdefault(indexed_file_name, indexed_obj.assets_file)" in source, "SerializedFile handles must be indexed once rather than rescanned for every external PPtr"
+assert "pointer_resolution_diagnostics" in source and '"external_candidates": candidates' in source, "Unresolved external PPtrs must expose the selected external mapping"
+assert 'data = obj.read_typetree(' in source and 'nodes=base_header_node, wrap=False, check_read=False' in source, "Selective direct MonoBehaviour reads must have a canonical-header fallback"
+assert 'row["read_mode"] = "base_header_fallback"' in source, "Selective fallback reads must be distinguished from full TypeTree reads"
+assert '"mono_script_external_resolution_diagnostics"' in source, "External MonoScript resolution diagnostics must be included in the report"
