@@ -1,0 +1,204 @@
+using System.Text.Json;
+using AssetsTools.NET;
+using AssetsTools.NET.Extra;
+using AssetsTools.NET.Cpp2IL;
+
+if (args.Length != 5)
+{
+    Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json>");
+    return 2;
+}
+
+var bundlePath = args[0];
+var metadataPath = args[1];
+var il2cppPath = args[2];
+var inventoryPath = args[3];
+var outputPath = args[4];
+
+foreach (var required in new[] { bundlePath, metadataPath, il2cppPath, inventoryPath })
+{
+    if (!File.Exists(required))
+        throw new FileNotFoundException("Required probe input is missing", required);
+}
+
+using var inventoryDocument = JsonDocument.Parse(File.ReadAllText(inventoryPath));
+var inventory = inventoryDocument.RootElement.GetProperty("direct_component_mono_behaviours");
+var targetsByFile = new Dictionary<string, HashSet<long>>(StringComparer.OrdinalIgnoreCase);
+var identityByKey = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+var targetCount = 0;
+
+foreach (var row in inventory.EnumerateArray())
+{
+    var fileName = Path.GetFileName(row.GetProperty("assets_file").GetString() ?? "");
+    var pathId = long.Parse(row.GetProperty("path_id").GetString() ?? "0");
+    if (!targetsByFile.TryGetValue(fileName, out var ids))
+    {
+        ids = new HashSet<long>();
+        targetsByFile[fileName] = ids;
+    }
+    ids.Add(pathId);
+    identityByKey[$"{fileName}|{pathId}"] = row;
+    targetCount++;
+}
+
+var results = new List<Dictionary<string, object?>>();
+var errors = new List<Dictionary<string, object?>>();
+var matchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+var manager = new AssetsManager
+{
+    UseMonoTemplateFieldCache = true,
+    UseTemplateFieldCache = true
+};
+
+// AssetsTools.NET uses its own Cpp2IL-backed template generator. This does not
+// call UnityPy or TypeTreeGeneratorAPI and is intentionally limited to the
+// direct MonoBehaviour inventory already selected by the Python analyzer.
+manager.MonoTempGenerator = new Cpp2IlTempGenerator(metadataPath, il2cppPath);
+
+var bundle = manager.LoadBundleFile(bundlePath, true);
+var bundleNames = bundle.file.GetAllFileNames();
+
+for (var fileIndex = 0; fileIndex < bundleNames.Count; fileIndex++)
+{
+    var bundleEntryName = bundleNames[fileIndex];
+    var normalizedName = Path.GetFileName(bundleEntryName);
+    if (!targetsByFile.TryGetValue(normalizedName, out var targetIds))
+        continue;
+
+    try
+    {
+        var assetsFileInstance = manager.LoadAssetsFileFromBundle(bundle, fileIndex, false);
+        foreach (var info in assetsFileInstance.file.GetAssetsOfType(AssetClassID.MonoBehaviour))
+        {
+            var pathId = info.PathId;
+            if (!targetIds.Contains(pathId))
+                continue;
+
+            var key = $"{normalizedName}|{pathId}";
+            matchedKeys.Add(key);
+            try
+            {
+                var root = manager.GetBaseField(assetsFileInstance, info);
+                var fields = root.Children.Select(SummarizeField).ToList();
+                var customFields = fields
+                    .Where(field => !new[] { "m_GameObject", "m_Enabled", "m_Script", "m_Name" }
+                        .Contains((string)field["name"]!, StringComparer.Ordinal))
+                    .ToList();
+
+                var identity = identityByKey.TryGetValue(key, out var identityRow)
+                    ? new
+                    {
+                        className = identityRow.GetProperty("script").GetProperty("m_ClassName").GetString(),
+                        namespaceName = identityRow.GetProperty("script").GetProperty("m_Namespace").GetString(),
+                        assemblyName = identityRow.GetProperty("script").GetProperty("m_AssemblyName").GetString()
+                    }
+                    : null;
+
+                results.Add(new Dictionary<string, object?>
+                {
+                    ["assets_file"] = normalizedName,
+                    ["path_id"] = pathId.ToString(),
+                    ["script"] = identity,
+                    ["status"] = "read",
+                    ["field_count"] = fields.Count,
+                    ["custom_field_count"] = customFields.Count,
+                    ["fields"] = fields,
+                    ["custom_fields"] = customFields
+                });
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new Dictionary<string, object?>
+                {
+                    ["assets_file"] = normalizedName,
+                    ["path_id"] = pathId.ToString(),
+                    ["error"] = ex.GetType().Name + ": " + ex.Message
+                });
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        errors.Add(new Dictionary<string, object?>
+        {
+            ["assets_file"] = normalizedName,
+            ["error"] = ex.GetType().Name + ": " + ex.Message
+        });
+    }
+}
+
+var unmatched = new List<string>();
+foreach (var pair in targetsByFile)
+{
+    foreach (var pathId in pair.Value)
+    {
+        var key = $"{pair.Key}|{pathId}";
+        if (!matchedKeys.Contains(key))
+            unmatched.Add(key);
+    }
+}
+
+var report = new Dictionary<string, object?>
+{
+    ["reader"] = "AssetsTools.NET.Cpp2IL",
+    ["package_version"] = "3.0.6",
+    ["bundle_entry_count"] = bundleNames.Count,
+    ["target_inventory_count"] = targetCount,
+    ["matched_target_count"] = matchedKeys.Count,
+    ["successful_read_count"] = results.Count,
+    ["custom_field_object_count"] = results.Count(item => (int)item["custom_field_count"]! > 0),
+    ["error_count"] = errors.Count,
+    ["unmatched_target_count"] = unmatched.Count,
+    ["unmatched_targets"] = unmatched,
+    ["objects"] = results,
+    ["errors"] = errors,
+    ["limitations"] = new[]
+    {
+        "This is an independent AssetsTools.NET/Cpp2IL reader, not a Unity Editor or Unity Test Runner execution.",
+        "A generated field template and a successful byte read do not alone prove semantic correctness; compare representative field values and object byte bounds before bulk acceptance."
+    }
+};
+
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+File.WriteAllText(outputPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    reader = report["reader"],
+    bundleEntries = bundleNames.Count,
+    targets = targetCount,
+    matched = matchedKeys.Count,
+    read = results.Count,
+    customFieldObjects = report["custom_field_object_count"],
+    errors = errors.Count,
+    unmatched = unmatched.Count,
+    output = outputPath
+}));
+return 0;
+
+static Dictionary<string, object?> SummarizeField(AssetTypeValueField field)
+{
+    var result = new Dictionary<string, object?>
+    {
+        ["name"] = field.TemplateField.Name,
+        ["type"] = field.TemplateField.Type,
+        ["child_count"] = field.Children.Count
+    };
+
+    if (field.Children.Count == 0 && field.Value != null &&
+        field.Value.ValueType != AssetValueType.ByteArray &&
+        field.Value.ValueType != AssetValueType.ManagedReferencesRegistry)
+    {
+        try { result["value"] = field.Value.AsString; }
+        catch { result["value"] = null; }
+    }
+    else if (field.Value?.ValueType == AssetValueType.ByteArray)
+    {
+        try { result["byte_array_length"] = field.Value.AsByteArray.Length; }
+        catch { }
+    }
+
+    if (field.Children.Count > 0)
+        result["children"] = field.Children.Select(child => child.TemplateField.Name).ToArray();
+
+    return result;
+}
