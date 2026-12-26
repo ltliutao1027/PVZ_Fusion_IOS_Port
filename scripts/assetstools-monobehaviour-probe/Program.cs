@@ -164,7 +164,8 @@ for (var fileIndex = 0; fileIndex < bundleNames.Count; fileIndex++)
                 {
                     ["assets_file"] = normalizedName,
                     ["path_id"] = pathId.ToString(),
-                    ["error"] = ex.GetType().Name + ": " + ex.Message
+                    ["error"] = ex.GetType().Name + ": " + ex.Message,
+                    ["stack_trace"] = ex.StackTrace
                 });
             }
         }
