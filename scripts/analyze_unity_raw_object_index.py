@@ -261,6 +261,9 @@ for indexed_obj in objects:
     object_lookup[(file_name(indexed_obj), safe_name(getattr(indexed_obj, "path_id", None)))] = indexed_obj
 read_errors=Counter()
 mono_read_error_details=Counter()
+mono_script_pointer_count=0
+mono_script_resolved_count=0
+mono_script_unresolved_samples=[]
 typetree_failure_samples=[]
 for obj in objects:
     typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
@@ -301,7 +304,19 @@ for obj in objects:
             script_ptr = field(data, "m_Script")
             # read_typetree(..., wrap=False) may return raw PPtr dictionaries;
             # calling read/deref on those silently loses every script identity.
+            script_pointer_record = ptr_record(script_ptr)
+            if script_pointer_record:
+                mono_script_pointer_count += 1
             script_info, script_object = read_monoscript_identity(fn, script_ptr)
+            if script_info:
+                mono_script_resolved_count += 1
+            elif script_pointer_record and len(mono_script_unresolved_samples) < 20:
+                mono_script_unresolved_samples.append({
+                    "assets_file": fn,
+                    "path_id": mono_path_id if "mono_path_id" in locals() else safe_name(getattr(obj, "path_id", None)),
+                    "script_pointer": script_pointer_record,
+                    "target_found": script_object is not None,
+                })
             if not script_info and script_ptr is not None:
                 # Keep the old wrapper-based resolution as a secondary fallback.
                 for method_name in ("read", "deref", "resolve"):
@@ -657,6 +672,10 @@ report={
  "particle_component_links":particle_component_links,
  "particle_component_link_count":len(particle_component_links),
  "mono_behaviour_object_count":type_counts["MonoBehaviour"],
+ "mono_script_pointer_count":mono_script_pointer_count,
+ "mono_script_resolved_count":mono_script_resolved_count,
+ "mono_script_unresolved_count":max(0, mono_script_pointer_count - mono_script_resolved_count),
+ "mono_script_unresolved_samples":mono_script_unresolved_samples,
  "direct_component_mono_behaviour_count":direct_component_mono_behaviour_read_count,
  "direct_component_mono_behaviour_inventory_count":len(direct_component_mono_behaviours),
  "direct_component_mono_behaviour_identity_missing_count":direct_component_mono_behaviour_identity_missing_count,
