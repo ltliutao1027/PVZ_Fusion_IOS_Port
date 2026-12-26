@@ -69,7 +69,7 @@ assert 'first_error_traceback = traceback.format_exc()' in source, "Generated Ty
 assert '"mono_behaviour_typetree_failure_samples":typetree_failure_samples' in source, "Representative generated TypeTree failures must be included in the report"
 
 assert 'base_header_node = header_object._get_typetree_node()' in source, "Canonical MonoBehaviour header must be captured before generated reads"
-assert 'generated_node.m_Children = (' in source, "Generated TypeTree must retain the canonical Unity header alignment"
+assert 'merged_children = (' in source and 'm_Children=merged_children' in source, "Generated TypeTree must retain the canonical Unity header alignment under a canonical root"
 assert 'base_children[:base_name_index + 1]' in source and 'generated_children[generated_name_index + 1:]' in source, "Only generated custom fields may follow the canonical header"
 
 assert 'expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]' in source, "Canonical MonoBehaviour header order must be checked before merging"
