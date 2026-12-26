@@ -12,6 +12,7 @@ assert 'AssetsTools.NET.Cpp2IL' in project
 assert 'Version="3.0.6"' in project
 assert 'new Cpp2IlTempGenerator(metadataPath, il2cppPath)' in source
 assert 'InitializeCpp2IL()' in source and 'SetUnityVersion(' in source
+assert 'Regex.Matches(version, @"\\d+")' in source
 assert 'args[0] == "--preflight"' in source
 assert 'manager.MonoTempGenerator' in source
 assert 'LoadBundleFile(bundlePath, true)' in source
