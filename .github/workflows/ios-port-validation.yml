@@ -81,3 +81,6 @@ jobs:
 
       - name: Verify MonoBehaviour semantic audit
         run: python3 scripts/test_unity_monobehaviour_semantic_audit.py
+
+      - name: Verify full Unity object PPtr target resolver
+        run: python3 scripts/test_unity_monobehaviour_pptr_targets.py
