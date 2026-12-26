@@ -526,6 +526,12 @@ jobs:
           mkdir -p work/il2cpp-dump
           script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
 
+      - name: Index direct MonoBehaviour identities against IL2CPP field declarations
+        if: success()
+        run: |
+          python3 -m py_compile scripts/index_il2cpp_mono_behaviour_fields.py
+          python3 scripts/index_il2cpp_mono_behaviour_fields.py
+
       - name: Install native ARM64 disassembly dependencies
         if: success()
         run: |
@@ -827,6 +833,7 @@ jobs:
             work/sprite-crops/
             unity-sprite-crop-report.json
             unity-raw-object-index-report.json
+            unity-monobehaviour-il2cpp-field-schema-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
             unity-fusion-animation-dependency-report.json
