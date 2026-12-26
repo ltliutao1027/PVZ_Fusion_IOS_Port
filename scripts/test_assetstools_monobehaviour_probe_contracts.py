@@ -15,6 +15,11 @@ assert 'InitializeCpp2IL()' in source and 'SetUnityVersion(' in source
 assert 'Regex.Matches(version, @"\\d+")' in source
 assert 'args[0] == "--preflight"' in source
 assert 'manager.MonoTempGenerator' in source
+reader_init = source.index('monoTempGenerator.InitializeCpp2IL()')
+reader_assign = source.index('manager.MonoTempGenerator = monoTempGenerator')
+reader_read = source.index('GetBaseField(assetsFileInstance, info)')
+assert reader_init < reader_assign < reader_read
+assert 'monoTempGenerator.SetUnityVersion(2022, 3, 62)' in source
 assert 'LoadBundleFile(bundlePath, true)' in source
 assert 'LoadAssetsFileFromBundle(bundle, fileIndex, false)' in source
 assert 'GetAssetsOfType(AssetClassID.MonoBehaviour)' in source
