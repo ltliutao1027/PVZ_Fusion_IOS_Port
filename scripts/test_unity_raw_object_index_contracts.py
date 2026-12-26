@@ -32,7 +32,11 @@ assert 'if expand:' in source, "Only owner/hierarchy nodes may expand references
 assert 'expand = expand or typ in ("GameObject","Transform","RectTransform")' in source, "Direct Transform reads must preserve ancestry traversal"
 assert "key,expand,is_direct_component=pending.pop()" in source
 assert "if is_direct_component and key not in counted_direct_components:" in source, "Direct component counts must be recorded once after successful reads"
-assert 'data=obj.read(check_read=False)' in source, "MonoBehaviour base-header fallback is required"
+assert 'data = obj.read_typetree(' in source and 'nodes=base_header_node, wrap=False, check_read=False' in source, "MonoBehaviour fallback must parse the canonical header directly"
+assert 'from UnityPy.helpers.TypeTreeNode import TypeTreeNode' in source
+assert 'root = TypeTreeNode(' in source and 'm_Children=merged_children' in source, "Generated TypeTree must use the canonical MonoBehaviour root"
+assert 'generator.cache[(assembly, fullname)] = root' in source, "Rebuilt TypeTree roots must be cached"
+assert 'failed to dump nodes raw' in source, "The known generated-root failure must remain documented in the parser"
 assert "mono_script_identity_index={}" in source, "All MonoBehaviour script identities must be indexed independently of keyword filtering"
 assert '"custom_serialized_field_names"' in source, "MonoBehaviour custom serialized field availability must be reported"
 assert '"read_mode": "typetree" if first_error is None else "base_header_fallback"' in source
