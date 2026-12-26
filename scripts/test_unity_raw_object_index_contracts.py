@@ -67,3 +67,7 @@ assert 'base_children[:base_name_index + 1]' in source and 'generated_children[g
 
 assert 'expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]' in source, "Canonical MonoBehaviour header order must be checked before merging"
 assert 'if base_header_names != expected_header:' in source and 'if generated_header_names != expected_header:' in source, "Header alignment must fail closed when node order differs"
+
+workflow = Path(".github/workflows/unity-assets-analysis.yml").read_text(encoding="utf-8")
+assert "Preflight IL2CPP-backed MonoBehaviour TypeTree generator" in workflow, "TypeTree generator must be preflighted before the long AssetRipper export"
+assert workflow.index("Preflight IL2CPP-backed MonoBehaviour TypeTree generator") < workflow.index("Download pinned AssetRipper Linux x64 release"), "TypeTree generator preflight must run before expensive AssetRipper work"
