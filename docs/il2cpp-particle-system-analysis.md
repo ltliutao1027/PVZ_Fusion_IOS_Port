@@ -214,3 +214,6 @@ Do not treat the integration as recovered data until a fresh Unity analysis arti
 
 
 A compatibility guard also preserves UnityPy's canonical MonoBehaviour base-header nodes through m_Name when generated TypeTrees are assembled. This is important because generated backends have a documented header-alignment discrepancy that can shift m_Script and subsequent payload fields. The report records whether this guard was installed; the next full analysis must still verify the decoded script pointers and field payloads against the original fallback inventory.
+
+
+The header merge now fails closed unless both the UnityPy canonical header and the generated header begin with the exact field order m_GameObject, m_Enabled, m_Script, m_Name. This guards against silently merging an unexpected layout. UnityPy's upstream issue #388 documents the generated-header alignment mismatch that shifts m_Script; the next asset-analysis artifact must still verify real PPtr values and decoded custom fields.
