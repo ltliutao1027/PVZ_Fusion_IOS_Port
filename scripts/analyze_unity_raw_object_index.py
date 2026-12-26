@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 import json
 import traceback
+from types import SimpleNamespace
 
 INPUT = Path("work/unity-input/data.unity3d")
 OUT = Path("unity-raw-object-index-report.json")
@@ -38,6 +39,30 @@ def attrs(value):
 def file_name(obj):
     af = getattr(obj, "assets_file", None)
     return safe_name(getattr(af, "name", "<unknown>"))
+
+
+def generator_nodes_from_json(payload):
+    """Convert TypeTreeGeneratorAPI JSON nodes into UnityPy-compatible node records."""
+    decoded = json.loads(payload) if isinstance(payload, str) else payload
+    if isinstance(decoded, dict):
+        decoded = decoded.get("nodes", decoded.get("Nodes", decoded.get("typeTreeNodes")))
+    if not isinstance(decoded, list) or not decoded:
+        raise ValueError("TypeTreeGeneratorAPI JSON did not contain a non-empty node list")
+    nodes = []
+    for index, item in enumerate(decoded):
+        if not isinstance(item, dict):
+            raise ValueError(f"TypeTreeGeneratorAPI JSON node {index} is not an object")
+        required = ("m_Type", "m_Name", "m_Level", "m_MetaFlag")
+        missing = [key for key in required if key not in item]
+        if missing:
+            raise ValueError(f"TypeTreeGeneratorAPI JSON node {index} missing {missing}")
+        nodes.append(SimpleNamespace(
+            m_Type=safe_name(item["m_Type"]),
+            m_Name=safe_name(item["m_Name"]),
+            m_Level=int(item["m_Level"]),
+            m_MetaFlag=int(item["m_MetaFlag"]),
+        ))
+    return nodes
 
 def ptr_record(value):
     cls = type(value).__name__
@@ -226,6 +251,50 @@ try:
             # backends mark m_GameObject/m_Script alignment differently, shifting
             # the script PPtr and corrupting every following serialized field.
             header_alignment_patch = {"enabled":False,"error":None}
+            generator_node_diagnostics = {
+                "raw_api_failure_count": 0,
+                "json_fallback_success_count": 0,
+                "json_fallback_failure_count": 0,
+                "samples": [],
+            }
+            original_get_nodes = generator.get_nodes
+            def get_nodes_with_json_fallback(assembly, fullname):
+                try:
+                    return original_get_nodes(assembly, fullname)
+                except Exception as raw_exc:
+                    generator_node_diagnostics["raw_api_failure_count"] += 1
+                    try:
+                        json_method = getattr(generator, "get_nodes_as_json", None)
+                        if not callable(json_method):
+                            raise RuntimeError("get_nodes_as_json is unavailable")
+                        payload = json_method(assembly, fullname)
+                        nodes = generator_nodes_from_json(payload)
+                        generator_node_diagnostics["json_fallback_success_count"] += 1
+                        if len(generator_node_diagnostics["samples"]) < 20:
+                            generator_node_diagnostics["samples"].append({
+                                "assembly": safe_name(assembly),
+                                "class": safe_name(fullname),
+                                "node_count": len(nodes),
+                                "raw_error": type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:240],
+                                "json_fallback": "success",
+                            })
+                        return nodes
+                    except Exception as json_exc:
+                        generator_node_diagnostics["json_fallback_failure_count"] += 1
+                        if len(generator_node_diagnostics["samples"]) < 20:
+                            generator_node_diagnostics["samples"].append({
+                                "assembly": safe_name(assembly),
+                                "class": safe_name(fullname),
+                                "raw_error": type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:240],
+                                "json_error": type(json_exc).__name__ + ": " + safe_name(json_exc)[:400],
+                                "json_fallback": "failed",
+                            })
+                        raise RuntimeError(
+                            "TypeTreeGenerator raw and JSON node export both failed: "
+                            + type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:180]
+                            + " | JSON: " + type(json_exc).__name__ + ": " + safe_name(json_exc)[:240]
+                        ) from json_exc
+            generator.get_nodes = get_nodes_with_json_fallback
             try:
                 header_object = next(obj for obj in objects
                                      if safe_name(getattr(getattr(obj,"type",None),"name",None)) == "MonoBehaviour")
@@ -271,7 +340,8 @@ try:
             env.typetree_generator = generator
             typetree_generator_status.update({
                 "enabled":True,"unity_version":unity_version,
-                "header_alignment_patch":header_alignment_patch
+                "header_alignment_patch":header_alignment_patch,
+                "node_export_diagnostics":generator_node_diagnostics
             })
         else:
             typetree_generator_status.update({"error":"matching IL2CPP binary or metadata is unavailable"})
@@ -743,6 +813,7 @@ report={
  "read_errors":dict(read_errors),
  "mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
  "mono_behaviour_typetree_failure_samples":typetree_failure_samples,
+ "typetree_node_export_diagnostics":typetree_generator_status.get("node_export_diagnostics", {}),
  "limitations":[
   "This report indexes SpriteAtlas/Sprite/Texture2D objects and selectively follows particle owner GameObjects, attached components, and Transform ancestry; it does not deserialize every scene object.",
   "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
