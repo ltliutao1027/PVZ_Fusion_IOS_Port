@@ -27,6 +27,7 @@ assert 'GetBaseField(assetsFileInstance, info)' in source
 assert 'direct_component_mono_behaviours' in source
 assert 'm_GameObject' in source and 'm_Script' in source
 assert 'custom_field_object_count' in source
+assert '["stack_trace"] = ex.StackTrace' in source
 assert 'unmatched_targets' in source
 assert 'Read selected MonoBehaviours with AssetsTools.NET Cpp2IL' in workflow
 assert 'unity-monobehaviour-assetstools-report.json' in workflow
