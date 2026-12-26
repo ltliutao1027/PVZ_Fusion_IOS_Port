@@ -108,7 +108,50 @@ jobs:
           missing = [name for name in required if not callable(getattr(generator, name, None))]
           if missing:
               raise SystemExit("TypeTreeGenerator API is missing: " + ", ".join(missing))
-          print(f"TypeTree generator preflight passed for Unity {unity_version}; objects={len(objects)}")
+          # Exercise real script-to-TypeTree generation before the expensive AssetRipper export.
+          env.typetree_generator = generator
+          candidates = [obj for obj in objects if getattr(getattr(obj, "type", None), "name", "") == "MonoBehaviour"]
+          probe_errors = []
+          probe_succeeded = False
+          for candidate in candidates[:24]:
+              try:
+                  env.typetree_generator = None
+                  header = candidate.read(check_read=False)
+              finally:
+                  env.typetree_generator = generator
+              script_ptr = getattr(header, "m_Script", None)
+              script_data = None
+              if script_ptr is not None:
+                  for method_name in ("read", "deref", "resolve"):
+                      method = getattr(script_ptr, method_name, None)
+                      if callable(method):
+                          try:
+                              script_data = method()
+                              if script_data is not None:
+                                  break
+                          except Exception:
+                              pass
+              if script_data is None:
+                  continue
+              class_name = getattr(script_data, "m_ClassName", "")
+              namespace = getattr(script_data, "m_Namespace", "")
+              assembly = getattr(script_data, "m_AssemblyName", "")
+              if not class_name or not assembly:
+                  continue
+              fullname = f"{namespace}.{class_name}" if namespace else class_name
+              try:
+                  node = generator.get_nodes_up(assembly, fullname)
+                  if node is None or not getattr(node, "m_Children", None):
+                      raise RuntimeError("generator returned an empty MonoBehaviour TypeTree")
+                  print(f"Functional TypeTree probe passed: {assembly}:{fullname}; root={node.m_Type}; children={len(node.m_Children)}")
+                  probe_succeeded = True
+                  break
+              except Exception as exc:
+                  probe_errors.append(f"{assembly}:{fullname}: {type(exc).__name__}: {exc}")
+          if not probe_succeeded:
+              details = " | ".join(probe_errors[:4]) or "no resolvable MonoScript candidates"
+              raise SystemExit("Functional MonoBehaviour TypeTree probe failed before AssetRipper export: " + details)
+          print(f"TypeTree generator preflight passed for Unity {unity_version}; objects={len(objects)}; candidates={len(candidates)}")
           PY
 
       - name: Download pinned AssetRipper Linux x64 release
