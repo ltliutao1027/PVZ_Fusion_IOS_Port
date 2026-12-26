@@ -41,17 +41,63 @@ def file_name(obj):
 
 def ptr_record(value):
     cls = type(value).__name__
-    d = attrs(value)
-    path_id = d.get("m_PathID", d.get("path_id"))
-    file_id = d.get("m_FileID", d.get("file_id"))
-    if path_id is None:
-        path_id = getattr(value, "m_PathID", None)
-    if file_id is None:
-        file_id = getattr(value, "m_FileID", None)
-    if path_id is not None and ("PPtr" in cls or file_id is not None):
-        return {"class": cls, "file_id": safe_name(file_id) if file_id is not None else None,
+    if isinstance(value, dict):
+        d = value
+    else:
+        d = attrs(value)
+    path_id = d.get("m_PathID", d.get("path_id", getattr(value, "m_PathID", None)))
+    file_id = d.get("m_FileID", d.get("file_id", getattr(value, "m_FileID", None)))
+    if path_id is not None and ("PPtr" in cls or file_id is not None or
+                                (isinstance(value, dict) and ("m_PathID" in value or "path_id" in value))):
+        return {"class": cls, "file_id": safe_name(file_id) if file_id is not None else "0",
                 "path_id": safe_name(path_id)}
     return None
+
+def resolve_pointer_target(source_file, pointer):
+    """Resolve a serialized PPtr to an indexed object; fileID 0 is local."""
+    record = ptr_record(pointer)
+    if not record or record.get("path_id") in (None, "0"):
+        return None
+    file_id = record.get("file_id", "0")
+    if file_id in ("0", "None", ""):
+        return object_lookup.get((source_file, record["path_id"]))
+    # Unity external-file indices are one-based. Resolve by the source
+    # SerializedFile's externals table when UnityPy exposes it.
+    source = next((o.assets_file for o in objects if file_name(o) == source_file), None)
+    externals = getattr(source, "externals", []) if source is not None else []
+    try:
+        external = externals[int(file_id) - 1]
+        external_name = safe_name(getattr(external, "name", external))
+        candidates = [external_name, Path(external_name).name]
+        for candidate in candidates:
+            target = object_lookup.get((candidate, record["path_id"]))
+            if target is not None:
+                return target
+    except Exception:
+        pass
+    return None
+
+def read_monoscript_identity(source_file, pointer):
+    target = resolve_pointer_target(source_file, pointer)
+    if target is None:
+        return {}, None
+    try:
+        data = target.read()
+    except Exception:
+        try:
+            data = target.read(check_read=False)
+        except Exception:
+            return {}, target
+    def get_field(value, key, default=None):
+        if isinstance(value, dict):
+            return value.get(key, default)
+        return getattr(value, key, default)
+    identity = {}
+    for key in ("m_ClassName", "m_Namespace", "m_AssemblyName"):
+        value = get_field(data, key)
+        if value is not None:
+            identity[key] = safe_name(value)
+    return identity, target
 
 def walk(value, path="$", depth=0, seen=None, out=None):
     if seen is None: seen=set()
@@ -210,6 +256,9 @@ targets=[]
 scriptable_objects=[]
 mono_script_identity_index={}
 object_lookup={}
+# Build the complete (serialized file, path ID) index before resolving any PPtrs.
+for indexed_obj in objects:
+    object_lookup[(file_name(indexed_obj), safe_name(getattr(indexed_obj, "path_id", None)))] = indexed_obj
 read_errors=Counter()
 mono_read_error_details=Counter()
 typetree_failure_samples=[]
@@ -250,23 +299,25 @@ for obj in objects:
                     return value.get(key, default)
                 return getattr(value, key, default)
             script_ptr = field(data, "m_Script")
-            script_data = None
-            if script_ptr is not None:
+            # read_typetree(..., wrap=False) may return raw PPtr dictionaries;
+            # calling read/deref on those silently loses every script identity.
+            script_info, script_object = read_monoscript_identity(fn, script_ptr)
+            if not script_info and script_ptr is not None:
+                # Keep the old wrapper-based resolution as a secondary fallback.
                 for method_name in ("read", "deref", "resolve"):
                     method = getattr(script_ptr, method_name, None)
                     if callable(method):
                         try:
                             script_data = method()
                             if script_data is not None:
-                                break
+                                for key in ("m_ClassName", "m_Namespace", "m_AssemblyName"):
+                                    value = field(script_data, key)
+                                    if value is not None:
+                                        script_info[key] = safe_name(value)
+                                if script_info:
+                                    break
                         except Exception:
                             pass
-            script_info = {}
-            if script_data is not None:
-                for key in ("m_ClassName", "m_Namespace", "m_AssemblyName"):
-                    value = field(script_data, key)
-                    if value is not None:
-                        script_info[key] = safe_name(value)
             class_name = script_info.get("m_ClassName", "")
             mono_path_id = safe_name(getattr(obj, "path_id", None))
             if first_error is not None and len(typetree_failure_samples) < 12:
@@ -292,6 +343,7 @@ for obj in objects:
                 "object_name": safe_name(field(data, "m_Name", "")),
                 "script": script_info,
                 "script_pointer": ptr_record(script_ptr),
+                "script_object_path_id": safe_name(getattr(script_object, "path_id", "")) if script_object is not None else None,
                 "game_object_pointer": ptr_record(field(data, "m_GameObject")),
                 "read_mode": "typetree" if first_error is None else "base_header_fallback",
                 "typetree_error": safe_name(first_error)[:500] if first_error is not None else None,
