@@ -38,6 +38,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build AssetsTools.NET MonoBehaviour probe
+        run: dotnet build scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release
+
       - name: Validate Python script syntax
         run: python3 -m py_compile scripts/*.py
 
@@ -64,6 +72,9 @@ jobs:
 
       - name: Verify Unity raw-object GameObject parsing contracts
         run: python3 scripts/test_unity_raw_object_index_contracts.py
+
+      - name: Verify AssetsTools.NET MonoBehaviour probe contracts
+        run: python3 scripts/test_assetstools_monobehaviour_probe_contracts.py
 
       - name: Verify IL2CPP MonoBehaviour field schema index contracts
         run: python3 scripts/test_il2cpp_mono_behaviour_field_schema.py
