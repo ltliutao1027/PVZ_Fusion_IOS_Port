@@ -217,3 +217,6 @@ A compatibility guard also preserves UnityPy's canonical MonoBehaviour base-head
 
 
 The header merge now fails closed unless both the UnityPy canonical header and the generated header begin with the exact field order m_GameObject, m_Enabled, m_Script, m_Name. This guards against silently merging an unexpected layout. UnityPy's upstream issue #388 documents the generated-header alignment mismatch that shifts m_Script; the next asset-analysis artifact must still verify real PPtr values and decoded custom fields.
+
+
+The Unity analysis workflow now performs a short TypeTreeGenerator preflight immediately after APK extraction and before downloading/running the long AssetRipper export. It loads the actual Unity archive and matching ARM64 IL2CPP binary/metadata, initializes the generator, and checks the required API methods. This catches package/API/input failures before the expensive analysis stage; it does not replace the final per-MonoBehaviour decode verification.
