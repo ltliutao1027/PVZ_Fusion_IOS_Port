@@ -64,3 +64,6 @@ assert '"typetree_error": safe_name(first_error)' in source, "Per-object TypeTre
 assert 'base_header_node = header_object._get_typetree_node()' in source, "Canonical MonoBehaviour header must be captured before generated reads"
 assert 'generated_node.m_Children = (' in source, "Generated TypeTree must retain the canonical Unity header alignment"
 assert 'base_children[:base_name_index + 1]' in source and 'generated_children[generated_name_index + 1:]' in source, "Only generated custom fields may follow the canonical header"
+
+assert 'expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]' in source, "Canonical MonoBehaviour header order must be checked before merging"
+assert 'if base_header_names != expected_header:' in source and 'if generated_header_names != expected_header:' in source, "Header alignment must fail closed when node order differs"
