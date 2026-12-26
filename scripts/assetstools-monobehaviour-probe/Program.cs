@@ -52,9 +52,9 @@ if (args.Length == 5 && args[0] == "--preflight")
     return status == "passed" ? 0 : 1;
 }
 
-if (args.Length != 5)
+if (args.Length != 6)
 {
-    Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json>");
+    Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json> <classdata.tpk>");
     return 2;
 }
 
@@ -63,8 +63,9 @@ var metadataPath = args[1];
 var il2cppPath = args[2];
 var inventoryPath = args[3];
 var outputPath = args[4];
+var classPackagePath = args[5];
 
-foreach (var required in new[] { bundlePath, metadataPath, il2cppPath, inventoryPath })
+foreach (var required in new[] { bundlePath, metadataPath, il2cppPath, inventoryPath, classPackagePath })
 {
     if (!File.Exists(required))
         throw new FileNotFoundException("Required probe input is missing", required);
@@ -107,6 +108,9 @@ monoTempGenerator.SetUnityVersion(2022, 3, 62);
 monoTempGenerator.InitializeCpp2IL();
 manager.MonoTempGenerator = monoTempGenerator;
 
+// GetBaseField needs a base MonoBehaviour template when the bundle omits a usable TypeTree.
+// Cpp2IL only adds script-specific fields; it does not replace the Unity class database.
+manager.LoadClassPackage(classPackagePath);
 var bundle = manager.LoadBundleFile(bundlePath, true);
 var bundleNames = bundle.file.GetAllFileNames();
 
@@ -120,6 +124,9 @@ for (var fileIndex = 0; fileIndex < bundleNames.Count; fileIndex++)
     try
     {
         var assetsFileInstance = manager.LoadAssetsFileFromBundle(bundle, fileIndex, false);
+        manager.LoadClassDatabaseFromPackage(assetsFileInstance.file.Metadata.UnityVersion);
+        if (manager.ClassDatabase?.FindAssetClassByID((int)AssetClassID.MonoBehaviour) == null)
+            throw new InvalidDataException($"Class database has no MonoBehaviour template for Unity {assetsFileInstance.file.Metadata.UnityVersion}");
         foreach (var info in assetsFileInstance.file.GetAssetsOfType(AssetClassID.MonoBehaviour))
         {
             var pathId = info.PathId;
@@ -131,6 +138,8 @@ for (var fileIndex = 0; fileIndex < bundleNames.Count; fileIndex++)
             try
             {
                 var root = manager.GetBaseField(assetsFileInstance, info);
+                if (root == null)
+                    throw new InvalidDataException($"GetBaseField returned null for {key}; TypeTree and class database template are unavailable");
                 var fields = root.Children.Select(SummarizeField).ToList();
                 var customFields = fields
                     .Where(field => !new[] { "m_GameObject", "m_Enabled", "m_Script", "m_Name" }
