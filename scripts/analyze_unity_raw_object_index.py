@@ -191,7 +191,7 @@ for obj in objects:
             }
             custom_field_names = [
                 key for key in data_fields
-                if not key.startswith("_") and key not in base_header_fields
+                if not key.startswith("_") and key not in base_header_fields and key != "object_reader"
             ]
             mono_script_identity_index[(fn, mono_path_id)] = {
                 "path_id": mono_path_id,
