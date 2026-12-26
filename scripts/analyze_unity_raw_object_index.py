@@ -308,12 +308,10 @@ for obj in objects:
             if script_pointer_record:
                 mono_script_pointer_count += 1
             script_info, script_object = read_monoscript_identity(fn, script_ptr)
-            if script_info:
-                mono_script_resolved_count += 1
-            elif script_pointer_record and len(mono_script_unresolved_samples) < 20:
+            if not script_info and script_pointer_record and len(mono_script_unresolved_samples) < 20:
                 mono_script_unresolved_samples.append({
                     "assets_file": fn,
-                    "path_id": mono_path_id if "mono_path_id" in locals() else safe_name(getattr(obj, "path_id", None)),
+                    "path_id": safe_name(getattr(obj, "path_id", None)),
                     "script_pointer": script_pointer_record,
                     "target_found": script_object is not None,
                 })
@@ -333,6 +331,8 @@ for obj in objects:
                                     break
                         except Exception:
                             pass
+            if script_info:
+                mono_script_resolved_count += 1
             class_name = script_info.get("m_ClassName", "")
             mono_path_id = safe_name(getattr(obj, "path_id", None))
             if first_error is not None and len(typetree_failure_samples) < 12:
