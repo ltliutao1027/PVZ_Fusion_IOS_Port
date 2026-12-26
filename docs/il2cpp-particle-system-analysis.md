@@ -220,3 +220,10 @@ The header merge now fails closed unless both the UnityPy canonical header and t
 
 
 The Unity analysis workflow now performs a short TypeTreeGenerator preflight immediately after APK extraction and before downloading/running the long AssetRipper export. It loads the actual Unity archive and matching ARM64 IL2CPP binary/metadata, initializes the generator, and checks the required API methods. This catches package/API/input failures before the expensive analysis stage; it does not replace the final per-MonoBehaviour decode verification.
+
+
+## Run #299: TypeTree generator initialized but generated reads failed
+
+Run #299 completed successfully as a workflow, and the IL2CPP-backed TypeTree generator initialized for Unity 2022.3.62f1c1. However, the raw-object report showed 21,921 MonoBehaviour read failures: 21,915 reported `AssertionError: failed to dump nodes raw`, and 6 reported missing Unity default resources. No direct MonoBehaviour component inventory was recovered in that run. Generator initialization and API-method presence were therefore insufficient as a functional preflight.
+
+The analyzer now records representative TypeTree exception tracebacks and script identities. On a generated-read failure it temporarily detaches `env.typetree_generator` before retrying UnityPy's canonical `check_read=False` base-header path, then restores the generator. This is a fail-safe to preserve the previously working MonoScript/GameObject identity inventory; it does not claim to recover custom fields. The next validation must establish whether base-header inventory is restored and expose the precise generator failure site before changing TypeTree node construction again.
