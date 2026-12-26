@@ -64,3 +64,6 @@ jobs:
 
       - name: Verify Unity raw-object GameObject parsing contracts
         run: python3 scripts/test_unity_raw_object_index_contracts.py
+
+      - name: Verify IL2CPP MonoBehaviour field schema index contracts
+        run: python3 scripts/test_il2cpp_mono_behaviour_field_schema.py
