@@ -294,3 +294,21 @@ The parser now rebuilds the generated tree with the canonical MonoBehaviour root
 
 
 - Static validation #283 completed successfully after the JSON fallback change (13 main validation steps plus post-job cleanup). This verifies syntax and source contracts only; it does not execute TypeTreeGeneratorAPI against the Unity archive.
+
+
+## Independent MonoBehaviour field reader: AssetsTools.NET Cpp2IL
+
+The UnityPy TypeTreeGeneratorAPI raw-node and JSON-node export paths both failed in Run #305 before UnityPy could deserialize custom MonoBehaviour fields. Repeating those two export paths is not a useful next step.
+
+A separate targeted reader has now been added under `scripts/assetstools-monobehaviour-probe/`. It uses the official AssetsTools.NET `AssetsTools.NET.Cpp2IL` package (pinned to 3.0.6), its `Cpp2IlTempGenerator`, and `AssetsManager.GetBaseField`. The official AssetsTools.NET documentation describes this IL2CPP workflow and bundle loading separately from UnityPy's TypeTreeGeneratorAPI. The reader consumes the same UnityFS bundle, matching Android ARM64 `libil2cpp.so`, and `global-metadata.dat`, but only attempts the 152 direct MonoBehaviour path IDs already inventoried by the Python analyzer.
+
+The workflow now builds the C# reader before the expensive AssetRipper export, then runs a short Cpp2IL metadata initialization preflight. The full 152-object read runs only if that preflight succeeds. Both preflight and read reports are uploaded with the analysis artifact. The reader reports matched IDs, successful reads, top-level field names/types, custom-field counts, errors, and unmatched targets. It does not modify Unity assets.
+
+The .NET 8 project compiled successfully in scaffold validation #287 (zero warnings and zero errors). The first source-contract test in that run failed because the validation run started from an earlier commit before the Unity workflow step was added; this was a commit-order race, not a C# compile failure. A subsequent validation must verify the final test set. No real Unity bundle has yet been read by AssetsTools.NET, so custom field recovery remains unconfirmed until a fresh Unity analysis artifact reports actual decoded fields.
+
+Official references:
+- AssetsTools.NET IL2CPP MonoBehaviour setup: https://github.com/nesrak1/AssetsTools.NET/wiki/Getting-Started:-MonoBehaviour-reading
+- AssetsTools.NET bundle reading: https://github.com/nesrak1/AssetsTools.NET/wiki/Getting-Started:-Bundle-file-reading
+- NuGet package: https://www.nuget.org/packages/AssetsTools.NET.Cpp2IL/3.0.6
+
+Next validation: confirm preflight initialization against the exact Android metadata/binary pair; if it passes, inspect representative `Particle`, `Particle_doom`, `BoardHealthSlider`, and `TextParticle` results before accepting any bulk custom-field count.
