@@ -188,6 +188,14 @@ jobs:
               print(f"Functional TypeTree probe passed: {unity_version}; objects={len(objects)}; candidates={len(candidates)}")
           PY
 
+      - name: Set up .NET SDK for independent MonoBehaviour reader
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build independent AssetsTools.NET MonoBehaviour reader
+        run: dotnet build scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release
+
       - name: Download pinned AssetRipper Linux x64 release
         run: |
           mkdir -p tools/assetripper
@@ -360,13 +368,7 @@ jobs:
 
       - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
         if: success()
-        run: |
-          dotnet run --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- \\
-            work/unity-input/data.unity3d \\
-            work/il2cpp-input/global-metadata.dat \\
-            work/il2cpp-input/libil2cpp.so \\
-            unity-raw-object-index-report.json \\
-            unity-monobehaviour-assetstools-report.json
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json
 
       - name: Map SpriteAtlas entries to textures and exported PNG candidates
         if: success()
