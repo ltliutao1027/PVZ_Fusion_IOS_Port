@@ -54,3 +54,9 @@ assert '"direct_component_mono_behaviour_custom_field_object_count":direct_compo
 assert '"direct_component_mono_behaviour_read_mode_counts":direct_component_mono_behaviour_read_mode_counts' in source
 
 assert 'key not in base_header_fields and key != "object_reader"' in source, "UnityPy reader internals must not be classified as serialized custom fields"
+
+assert 'from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator' in source, "MonoBehaviour TypeTree generator must be wired"
+assert 'generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes())' in source, "Generator must load the matching Android IL2CPP binary and metadata"
+assert 'env.typetree_generator = generator' in source, "Generated TypeTrees must be attached to the Unity environment"
+assert '"typetree_generator":typetree_generator_status' in source, "Generator availability and failures must be reported"
+assert '"typetree_error": safe_name(first_error)' in source, "Per-object TypeTree failures must be retained"
