@@ -146,14 +146,18 @@ for (var fileIndex = 0; fileIndex < bundleNames.Count; fileIndex++)
                         .Contains((string)field["name"]!, StringComparer.Ordinal))
                     .ToList();
 
-                var identity = identityByKey.TryGetValue(key, out var identityRow)
-                    ? new
+                object? identity = null;
+                if (identityByKey.TryGetValue(key, out var identityRow) &&
+                    identityRow.TryGetProperty("script", out var scriptElement) &&
+                    scriptElement.ValueKind == JsonValueKind.Object)
+                {
+                    identity = new
                     {
-                        className = identityRow.GetProperty("script").GetProperty("m_ClassName").GetString(),
-                        namespaceName = identityRow.GetProperty("script").GetProperty("m_Namespace").GetString(),
-                        assemblyName = identityRow.GetProperty("script").GetProperty("m_AssemblyName").GetString()
-                    }
-                    : null;
+                        className = scriptElement.TryGetProperty("m_ClassName", out var className) ? className.GetString() : null,
+                        namespaceName = scriptElement.TryGetProperty("m_Namespace", out var namespaceName) ? namespaceName.GetString() : null,
+                        assemblyName = scriptElement.TryGetProperty("m_AssemblyName", out var assemblyName) ? assemblyName.GetString() : null
+                    };
+                }
 
                 results.Add(new Dictionary<string, object?>
                 {
