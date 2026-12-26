@@ -53,6 +53,26 @@ def ptr_record(value):
                 "path_id": safe_name(path_id)}
     return None
 
+def external_file_candidates(external):
+    """Return normalized serialized-file names exposed by UnityPy FileIdentifier."""
+    values = []
+    if isinstance(external, dict):
+        values.extend(external.get(key) for key in ("name", "path", "file_path"))
+    else:
+        values.extend(getattr(external, key, None) for key in ("name", "path", "file_path"))
+    values.append(external)
+    candidates = []
+    for value in values:
+        if value is None:
+            continue
+        raw = safe_name(value).replace("\\\\", "/").strip()
+        if not raw:
+            continue
+        for candidate in (raw, raw.rsplit("/", 1)[-1]):
+            if candidate and candidate not in candidates:
+                candidates.append(candidate)
+    return candidates
+
 def resolve_pointer_target(source_file, pointer):
     """Resolve a serialized PPtr to an indexed object; fileID 0 is local."""
     record = ptr_record(pointer)
@@ -61,19 +81,17 @@ def resolve_pointer_target(source_file, pointer):
     file_id = record.get("file_id", "0")
     if file_id in ("0", "None", ""):
         return object_lookup.get((source_file, record["path_id"]))
-    # Unity external-file indices are one-based. Resolve by the source
-    # SerializedFile's externals table when UnityPy exposes it.
-    source = next((o.assets_file for o in objects if file_name(o) == source_file), None)
+    # Unity external-file indices are one-based. Reuse the prebuilt source-file
+    # index and match both FileIdentifier.name and FileIdentifier.path basenames.
+    source = assets_file_objects.get(source_file)
     externals = getattr(source, "externals", []) if source is not None else []
     try:
         external = externals[int(file_id) - 1]
-        external_name = safe_name(getattr(external, "name", external))
-        candidates = [external_name, Path(external_name).name]
-        for candidate in candidates:
+        for candidate in external_file_candidates(external):
             target = object_lookup.get((candidate, record["path_id"]))
             if target is not None:
                 return target
-    except Exception:
+    except (IndexError, TypeError, ValueError):
         pass
     return None
 
@@ -256,9 +274,12 @@ targets=[]
 scriptable_objects=[]
 mono_script_identity_index={}
 object_lookup={}
+assets_file_objects={}
 # Build the complete (serialized file, path ID) index before resolving any PPtrs.
 for indexed_obj in objects:
-    object_lookup[(file_name(indexed_obj), safe_name(getattr(indexed_obj, "path_id", None)))] = indexed_obj
+    indexed_file_name = file_name(indexed_obj)
+    object_lookup[(indexed_file_name, safe_name(getattr(indexed_obj, "path_id", None)))] = indexed_obj
+    assets_file_objects.setdefault(indexed_file_name, indexed_obj.assets_file)
 read_errors=Counter()
 mono_read_error_details=Counter()
 mono_script_pointer_count=0
@@ -557,13 +578,28 @@ while pending:
     fn=key[0]
     row={"type":typ,"path_id":key[1],"assets_file":fn,"byte_size":getattr(obj,"byte_size",None)}
     try:
-        # MonoBehaviour may have no custom TypeTree; retain UnityPy's base-header fallback.
+        # Direct MonoBehaviour components often have no dumpable generated
+        # TypeTree. Preserve their canonical Unity header and PPtrs so owner
+        # links and component inventories remain available without claiming
+        # that custom serialized fields were recovered.
+        selective_first_error = None
         try:
             data=obj.read()
-        except Exception:
-            if typ != "MonoBehaviour" or expand:
+            row["read_mode"] = "typetree"
+        except Exception as exc:
+            selective_first_error = exc
+            if typ != "MonoBehaviour" or expand or "base_header_node" not in globals():
                 raise
-            data=obj.read(check_read=False)
+            active_generator = env.typetree_generator
+            try:
+                env.typetree_generator = None
+                data = obj.read_typetree(
+                    nodes=base_header_node, wrap=False, check_read=False
+                )
+            finally:
+                env.typetree_generator = active_generator
+            row["read_mode"] = "base_header_fallback"
+            row["typetree_error"] = type(selective_first_error).__name__ + ": " + safe_name(selective_first_error)[:300]
         successfully_read_selective.add(key)
         if expand:
             selective_type_counts[typ]+=1
