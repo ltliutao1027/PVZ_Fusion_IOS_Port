@@ -11,6 +11,8 @@ validation = Path(".github/workflows/ios-port-validation.yml").read_text(encodin
 assert 'AssetsTools.NET.Cpp2IL' in project
 assert 'Version="3.0.6"' in project
 assert 'new Cpp2IlTempGenerator(metadataPath, il2cppPath)' in source
+assert 'InitializeCpp2IL()' in source and 'SetUnityVersion(' in source
+assert 'args[0] == "--preflight"' in source
 assert 'manager.MonoTempGenerator' in source
 assert 'LoadBundleFile(bundlePath, true)' in source
 assert 'LoadAssetsFileFromBundle(bundle, fileIndex, false)' in source
@@ -22,5 +24,8 @@ assert 'custom_field_object_count' in source
 assert 'unmatched_targets' in source
 assert 'Read selected MonoBehaviours with AssetsTools.NET Cpp2IL' in workflow
 assert 'unity-monobehaviour-assetstools-report.json' in workflow
+assert 'Preflight AssetsTools.NET Cpp2IL metadata backend' in workflow
+assert "steps.assetstools_cpp2il_preflight.outcome == 'success'" in workflow
+assert 'unity-monobehaviour-assetstools-preflight.json' in workflow
 assert 'dotnet build scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj' in validation
 print("AssetsTools.NET MonoBehaviour probe contract checks passed.")
