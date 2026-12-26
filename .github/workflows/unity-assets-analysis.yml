@@ -373,8 +373,8 @@ jobs:
 
       - name: Download pinned Unity class database package
         run: |
-          curl -fL --retry 3 \\
-            "https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk" \\
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk" \
             -o work/classdata.tpk
           test -s work/classdata.tpk
           echo "Pinned classdata.tpk size: $(stat -c%s work/classdata.tpk) bytes"
