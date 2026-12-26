@@ -562,6 +562,12 @@ jobs:
         run: |
           python3 -m py_compile scripts/audit_unity_monobehaviour_semantics.py
           python3 scripts/audit_unity_monobehaviour_semantics.py
+      - name: Resolve MonoBehaviour PPtr targets against the complete Unity object table
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_monobehaviour_pptr_targets.py
+          python3 scripts/test_unity_monobehaviour_pptr_targets.py
+          python3 scripts/analyze_unity_monobehaviour_pptr_targets.py
 
       - name: Install native ARM64 disassembly dependencies
         if: success()
@@ -868,6 +874,7 @@ jobs:
             unity-monobehaviour-assetstools-preflight.json
             unity-monobehaviour-il2cpp-field-schema-report.json
             unity-monobehaviour-semantic-audit-report.json
+            unity-monobehaviour-pptr-targets-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
             unity-fusion-animation-dependency-report.json
