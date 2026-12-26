@@ -217,6 +217,7 @@ var report = new Dictionary<string, object?>
     ["limitations"] = new[]
     {
         "This is an independent AssetsTools.NET/Cpp2IL reader, not a Unity Editor or Unity Test Runner execution.",
+        "Nested child values are emitted recursively, including PPtr members, but serialized field byte offsets are not exposed by this probe.",
         "A generated field template and a successful byte read do not alone prove semantic correctness; compare representative field values and object byte bounds before bulk acceptance."
     }
 };
@@ -260,7 +261,11 @@ static Dictionary<string, object?> SummarizeField(AssetTypeValueField field)
     }
 
     if (field.Children.Count > 0)
-        result["children"] = field.Children.Select(child => child.TemplateField.Name).ToArray();
+    {
+        // Preserve nested serialized values (not just child names). This is
+        // essential for Vector/Color structs and PPtr m_FileID/m_PathID links.
+        result["children"] = field.Children.Select(SummarizeField).ToList();
+    }
 
     return result;
 }

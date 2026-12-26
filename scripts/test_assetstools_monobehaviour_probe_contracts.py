@@ -42,4 +42,7 @@ assert 'Preflight AssetsTools.NET Cpp2IL metadata backend' in workflow
 assert "steps.assetstools_cpp2il_preflight.outcome == 'success'" in workflow
 assert 'unity-monobehaviour-assetstools-preflight.json' in workflow
 assert 'dotnet build scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj' in validation
+assert 'field.Children.Select(SummarizeField).ToList()' in source
+assert 'Nested child values are emitted recursively' in source
+assert 'serialized field byte offsets are not exposed' in source
 print("AssetsTools.NET MonoBehaviour probe contract checks passed.")
