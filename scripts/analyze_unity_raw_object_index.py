@@ -3,6 +3,7 @@
 from collections import Counter
 from pathlib import Path
 import json
+import traceback
 
 INPUT = Path("work/unity-input/data.unity3d")
 OUT = Path("unity-raw-object-index-report.json")
@@ -195,6 +196,7 @@ mono_script_identity_index={}
 object_lookup={}
 read_errors=Counter()
 mono_read_error_details=Counter()
+typetree_failure_samples=[]
 for obj in objects:
     typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
     typ=safe_name(typ)
@@ -206,14 +208,22 @@ for obj in objects:
         try:
             data = None
             first_error = None
+            first_error_traceback = None
             try:
                 data = obj.read()
             except Exception as exc:
                 first_error = exc
-                # MonoBehaviour assets often lack their custom typetree. UnityPy's
-                # documented fallback reads only the base MonoBehaviour header,
-                # including m_Name and m_Script, with check_read=False.
-                data = obj.read(check_read=False)
+                first_error_traceback = traceback.format_exc()
+                # UnityPy consults env.typetree_generator even for check_read=False.
+                # If generated-node construction fails, temporarily detach the
+                # generator so the canonical class-database MonoBehaviour header
+                # can still recover m_Name, m_Script and GameObject identity.
+                active_generator = env.typetree_generator
+                try:
+                    env.typetree_generator = None
+                    data = obj.read(check_read=False)
+                finally:
+                    env.typetree_generator = active_generator
             def field(value, key, default=None):
                 if isinstance(value, dict):
                     return value.get(key, default)
@@ -238,6 +248,14 @@ for obj in objects:
                         script_info[key] = safe_name(value)
             class_name = script_info.get("m_ClassName", "")
             mono_path_id = safe_name(getattr(obj, "path_id", None))
+            if first_error is not None and len(typetree_failure_samples) < 12:
+                typetree_failure_samples.append({
+                    "path_id": mono_path_id,
+                    "assets_file": fn,
+                    "script": script_info,
+                    "error": type(first_error).__name__ + ": " + safe_name(first_error)[:500],
+                    "traceback": (first_error_traceback or "")[-6000:]
+                })
             data_fields = data if isinstance(data, dict) else attrs(data)
             base_header_fields = {
                 "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset",
@@ -577,6 +595,7 @@ report={
  "scriptable_object_candidate_count":len(scriptable_objects),
  "read_errors":dict(read_errors),
  "mono_behaviour_read_error_details":[{"error":k,"count":v} for k,v in mono_read_error_details.most_common(20)],
+ "mono_behaviour_typetree_failure_samples":typetree_failure_samples,
  "limitations":[
   "This report indexes SpriteAtlas/Sprite/Texture2D objects and selectively follows particle owner GameObjects, attached components, and Transform ancestry; it does not deserialize every scene object.",
   "PPtr references are recorded as stored in object fields; file_id resolution still requires mapping each file_id to the serialized-file table.",
