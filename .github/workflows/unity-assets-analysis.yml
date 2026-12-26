@@ -557,6 +557,12 @@ jobs:
           python3 -m py_compile scripts/index_il2cpp_mono_behaviour_fields.py
           python3 scripts/index_il2cpp_mono_behaviour_fields.py
 
+      - name: Audit MonoBehaviour serialized values and PPtr references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_unity_monobehaviour_semantics.py
+          python3 scripts/audit_unity_monobehaviour_semantics.py
+
       - name: Install native ARM64 disassembly dependencies
         if: success()
         run: |
@@ -861,6 +867,7 @@ jobs:
             unity-monobehaviour-assetstools-report.json
             unity-monobehaviour-assetstools-preflight.json
             unity-monobehaviour-il2cpp-field-schema-report.json
+            unity-monobehaviour-semantic-audit-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
             unity-fusion-animation-dependency-report.json

@@ -78,3 +78,6 @@ jobs:
 
       - name: Verify IL2CPP MonoBehaviour field schema index contracts
         run: python3 scripts/test_il2cpp_mono_behaviour_field_schema.py
+
+      - name: Verify MonoBehaviour semantic audit
+        run: python3 scripts/test_unity_monobehaviour_semantic_audit.py
