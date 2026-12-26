@@ -52,3 +52,5 @@ assert '"direct_component_mono_behaviour_identity_missing_count":direct_componen
 assert '"direct_component_mono_behaviour_script_identity_unresolved_count":direct_component_mono_behaviour_script_identity_unresolved_count' in source
 assert '"direct_component_mono_behaviour_custom_field_object_count":direct_component_mono_behaviour_custom_field_object_count' in source
 assert '"direct_component_mono_behaviour_read_mode_counts":direct_component_mono_behaviour_read_mode_counts' in source
+
+assert 'key not in base_header_fields and key != "object_reader"' in source, "UnityPy reader internals must not be classified as serialized custom fields"
