@@ -291,3 +291,6 @@ The parser now rebuilds the generated tree with the canonical MonoBehaviour root
 - This fallback is a hypothesis to validate against the actual APK/IL2CPP inputs; no custom serialized fields are claimed recovered until the next complete Unity analysis run shows successful full TypeTrees and field values.
 - Related upstream evidence: UnityPy issue #388 documents a separate TypeTreeGeneratorAPI 0.0.10 header-alignment defect in generated MonoBehaviour trees; this repository already substitutes UnityPy's canonical header nodes to avoid that specific alignment issue. The #304 traceback shows the current failure is earlier, during raw node export.
 - Next validation: check whether JSON export succeeds for the known classes `NewPVZ.Particle`, `BoardHealthSlider`, and `Particle_doom`; then inspect full TypeTree read counts, custom field counts, PPtr references, and per-class failures. If JSON export also fails, isolate assembly/class resolution and test alternate TypeTreeGenerator backends rather than continuing to change payload parsing.
+
+
+- Static validation #283 completed successfully after the JSON fallback change (13 main validation steps plus post-job cleanup). This verifies syntax and source contracts only; it does not execute TypeTreeGeneratorAPI against the Unity archive.
