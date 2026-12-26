@@ -139,6 +139,7 @@ typetree_generator_status={"enabled":False,"unity_version":None,"error":None}
 # this pass. Use them to synthesize stripped MonoBehaviour TypeTrees.
 try:
     from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+    from UnityPy.helpers.TypeTreeNode import TypeTreeNode
     if objects:
         unity_version = safe_name(getattr(objects[0].assets_file, "unity_version", ""))
         il2cpp_path = Path("work/il2cpp-input/libil2cpp.so")
@@ -168,11 +169,26 @@ try:
                         raise ValueError("Unexpected generated MonoBehaviour header: " + repr(generated_header_names))
                     base_name_index = next(i for i,node in enumerate(base_children) if node.m_Name == "m_Name")
                     generated_name_index = next(i for i,node in enumerate(generated_children) if node.m_Name == "m_Name")
-                    generated_node.m_Children = (
+                    # TypeTreeGeneratorAPI currently returns a flat tree whose first
+                    # node can be level 1. Reusing that root makes UnityPy's raw-node
+                    # dumper reject the tree ("failed to dump nodes raw"). Rebuild
+                    # the root from UnityPy's canonical MonoBehaviour node instead.
+                    merged_children = (
                         base_children[:base_name_index + 1]
                         + generated_children[generated_name_index + 1:]
                     )
-                    return generated_node
+                    root = TypeTreeNode(
+                        base_header_node.m_Level,
+                        base_header_node.m_Type,
+                        base_header_node.m_Name,
+                        0,
+                        0,
+                        m_MetaFlag=base_header_node.m_MetaFlag,
+                        m_Children=merged_children,
+                        m_Index=base_header_node.m_Index,
+                    )
+                    generator.cache[(assembly, fullname)] = root
+                    return root
                 generator.get_nodes_up = get_nodes_up_with_canonical_header
                 header_alignment_patch["enabled"] = True
             except Exception as exc:
@@ -221,7 +237,12 @@ for obj in objects:
                 active_generator = env.typetree_generator
                 try:
                     env.typetree_generator = None
-                    data = obj.read(check_read=False)
+                    # Parse the canonical header explicitly; ObjectReader.read()
+                    # can still enter wrapper/conversion paths that depend on
+                    # generated nodes or Unity default resources.
+                    data = obj.read_typetree(
+                        nodes=base_header_node, wrap=False, check_read=False
+                    )
                 finally:
                     env.typetree_generator = active_generator
             def field(value, key, default=None):
