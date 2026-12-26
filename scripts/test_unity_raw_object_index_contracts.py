@@ -95,3 +95,11 @@ assert "pointer_resolution_diagnostics" in source and '"external_candidates": ca
 assert 'data = obj.read_typetree(' in source and 'nodes=base_header_node, wrap=False, check_read=False' in source, "Selective direct MonoBehaviour reads must have a canonical-header fallback"
 assert 'row["read_mode"] = "base_header_fallback"' in source, "Selective fallback reads must be distinguished from full TypeTree reads"
 assert '"mono_script_external_resolution_diagnostics"' in source, "External MonoScript resolution diagnostics must be included in the report"
+
+
+schema_indexer = Path("scripts/index_il2cpp_mono_behaviour_fields.py").read_text(encoding="utf-8")
+assert "def parse_dump(path):" in schema_indexer
+assert "def inherited_fields(schema, seen=None):" in schema_indexer
+assert "il2cpp_declared_fields_including_bases" in schema_indexer
+assert '"native_offsets_are_serialized_offsets": False' in schema_indexer
+assert "SerializeField" in schema_indexer and "SerializeReference" in schema_indexer
