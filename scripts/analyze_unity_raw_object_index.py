@@ -65,7 +65,7 @@ def external_file_candidates(external):
     for value in values:
         if value is None:
             continue
-        raw = safe_name(value).replace("\\\\", "/").strip()
+        raw = safe_name(value).replace("\\", "/").strip()
         if not raw:
             continue
         for candidate in (raw, raw.rsplit("/", 1)[-1]):
