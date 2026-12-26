@@ -74,3 +74,4 @@ assert 'if base_header_names != expected_header:' in source and 'if generated_he
 workflow = Path(".github/workflows/unity-assets-analysis.yml").read_text(encoding="utf-8")
 assert "Preflight IL2CPP-backed MonoBehaviour TypeTree generator" in workflow, "TypeTree generator must be preflighted before the long AssetRipper export"
 assert workflow.index("Preflight IL2CPP-backed MonoBehaviour TypeTree generator") < workflow.index("Download pinned AssetRipper Linux x64 release"), "TypeTree generator preflight must run before expensive AssetRipper work"
+assert "Functional MonoBehaviour TypeTree generation probe" in workflow or "Functional TypeTree probe passed" in workflow, "Preflight must exercise actual script-to-TypeTree generation before AssetRipper"
