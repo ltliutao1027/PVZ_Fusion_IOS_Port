@@ -236,3 +236,11 @@ Run #299 completed its GitHub Actions job, but the MonoBehaviour analysis itself
 This is consistent with UnityPy's generated TypeTree root-level problem: its generated flat node sequence can start at level 1 rather than using a real `MonoBehaviour` root. UnityPy issue #340 documents this failure mode and demonstrates rebuilding the tree around the canonical root. The earlier header-alignment protection addresses a separate issue (#388) and does not fix the root-level problem by itself.
 
 The parser now rebuilds the generated tree with the canonical MonoBehaviour root and canonical serialized header, caches that rebuilt node, and uses an explicit canonical-header `read_typetree` fallback instead of the higher-level `obj.read(check_read=False)` wrapper. These are code-level corrections only; the custom-field recovery rate remains unverified until a subsequent full Unity analysis artifact confirms successful reads, plausible custom fields, and valid script PPtrs.
+
+
+## 2026-12-26 checkpoint: Unity analysis run #300 preflight regression
+
+- Run #300 (51903596519) failed in Preflight IL2CPP-backed MonoBehaviour TypeTree generator before AssetRipper export; all downstream extraction steps were skipped and the artifact reports export_exists: false.
+- The preflight invoked the raw TypeTreeGenerator.get_nodes_up directly. That bypassed the canonical MonoBehaviour-root repair already installed by analyze_unity_raw_object_index.py, so it rejected the same flat generated-node shape that the analyzer patch is intended to normalize. The first 24 candidate MonoBehaviours were URP package types, which exposed the mismatch immediately.
+- Corrected .github/workflows/unity-assets-analysis.yml to install the same canonical header/root merge around get_nodes_up before the functional probe. This aligns preflight behavior with the analyzer's runtime behavior; it does not yet prove custom fields can be recovered.
+- Next verification must run the full Unity analysis and inspect successful MonoBehaviour reads, custom-field counts, script PPtrs, and particle owner links. No new asset-analysis metrics are available from #300.
