@@ -3,6 +3,48 @@ using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 using AssetsTools.NET.Cpp2IL;
 
+if (args.Length == 5 && args[0] == "--preflight")
+{
+    var metadata = args[1];
+    var binary = args[2];
+    var version = args[3];
+    var reportPath = args[4];
+    var status = "failed";
+    string? error = null;
+    try
+    {
+        if (!File.Exists(metadata) || !File.Exists(binary))
+            throw new FileNotFoundException("IL2CPP metadata or binary input is missing");
+        var versionParts = System.Text.RegularExpressions.Regex.Matches(version, @"\\d+")
+            .Select(match => int.Parse(match.Value)).ToArray();
+        if (versionParts.Length < 3)
+            throw new ArgumentException("Unity version must contain major, minor, and patch numbers");
+        using var generator = new Cpp2IlTempGenerator(metadata, binary);
+        generator.SetUnityVersion(versionParts[0], versionParts[1], versionParts[2]);
+        generator.InitializeCpp2IL();
+        status = "passed";
+    }
+    catch (Exception ex)
+    {
+        error = ex.GetType().Name + ": " + ex.Message;
+    }
+
+    var preflightReport = new
+    {
+        reader = "AssetsTools.NET.Cpp2IL",
+        package_version = "3.0.6",
+        unity_version = version,
+        metadata_bytes = File.Exists(metadata) ? new FileInfo(metadata).Length : 0,
+        il2cpp_binary_bytes = File.Exists(binary) ? new FileInfo(binary).Length : 0,
+        status,
+        error
+    };
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(reportPath))!);
+    File.WriteAllText(reportPath, JsonSerializer.Serialize(preflightReport, new JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine(JsonSerializer.Serialize(preflightReport));
+    return status == "passed" ? 0 : 1;
+}
+
 if (args.Length != 5)
 {
     Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json>");
