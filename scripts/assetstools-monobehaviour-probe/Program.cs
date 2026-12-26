@@ -19,10 +19,17 @@ if (args.Length == 5 && args[0] == "--preflight")
             .Select(match => int.Parse(match.Value)).ToArray();
         if (versionParts.Length < 3)
             throw new ArgumentException("Unity version must contain major, minor, and patch numbers");
-        using var generator = new Cpp2IlTempGenerator(metadata, binary);
-        generator.SetUnityVersion(versionParts[0], versionParts[1], versionParts[2]);
-        generator.InitializeCpp2IL();
-        status = "passed";
+        var generator = new Cpp2IlTempGenerator(metadata, binary);
+        try
+        {
+            generator.SetUnityVersion(versionParts[0], versionParts[1], versionParts[2]);
+            generator.InitializeCpp2IL();
+            status = "passed";
+        }
+        finally
+        {
+            generator.Dispose();
+        }
     }
     catch (Exception ex)
     {
