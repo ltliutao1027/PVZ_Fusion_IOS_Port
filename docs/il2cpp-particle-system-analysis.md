@@ -211,3 +211,6 @@ The next full Unity analysis must verify:
 - whether generated header alignment or per-class generation errors affect m_Script/field decoding.
 
 Do not treat the integration as recovered data until a fresh Unity analysis artifact confirms those counts. The ordinary scaffold CI validates source contracts only and does not exercise UnityPy against the APK.
+
+
+A compatibility guard also preserves UnityPy's canonical MonoBehaviour base-header nodes through m_Name when generated TypeTrees are assembled. This is important because generated backends have a documented header-alignment discrepancy that can shift m_Script and subsequent payload fields. The report records whether this guard was installed; the next full analysis must still verify the decoded script pointers and field payloads against the original fallback inventory.
