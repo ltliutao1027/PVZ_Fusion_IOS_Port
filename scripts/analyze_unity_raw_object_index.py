@@ -158,6 +158,13 @@ try:
                     generated_node = original_get_nodes_up(assembly, fullname)
                     base_children = list(base_header_node.m_Children)
                     generated_children = list(generated_node.m_Children)
+                    expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]
+                    base_header_names = [node.m_Name for node in base_children[:4]]
+                    generated_header_names = [node.m_Name for node in generated_children[:4]]
+                    if base_header_names != expected_header:
+                        raise ValueError("Unexpected canonical MonoBehaviour header: " + repr(base_header_names))
+                    if generated_header_names != expected_header:
+                        raise ValueError("Unexpected generated MonoBehaviour header: " + repr(generated_header_names))
                     base_name_index = next(i for i,node in enumerate(base_children) if node.m_Name == "m_Name")
                     generated_name_index = next(i for i,node in enumerate(generated_children) if node.m_Name == "m_Name")
                     generated_node.m_Children = (
