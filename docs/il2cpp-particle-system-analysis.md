@@ -312,3 +312,8 @@ Official references:
 - NuGet package: https://www.nuget.org/packages/AssetsTools.NET.Cpp2IL/3.0.6
 
 Next validation: confirm preflight initialization against the exact Android metadata/binary pair; if it passes, inspect representative `Particle`, `Particle_doom`, `BoardHealthSlider`, and `TextParticle` results before accepting any bulk custom-field count.
+
+
+### AssetsTools.NET probe build validation follow-up
+
+The first AssetsTools.NET C# project build passed in validation run #287 before the metadata preflight was added. The next revision exposed that `Cpp2IlTempGenerator` has a public `Dispose()` method but does not implement `IDisposable`, so it cannot be declared with C# `using`. The preflight now calls `Dispose()` explicitly in a `finally` block. Validation run #290 then completed successfully: the .NET 8 project built with zero warnings/errors, all Python source-contract checks passed, and the AssetsTools.NET probe contract test passed. This remains a compile/static-contract result; the next Unity analysis run is the first execution against the actual APK metadata and UnityFS bundle.
