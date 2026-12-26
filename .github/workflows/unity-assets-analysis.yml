@@ -58,6 +58,21 @@ jobs:
           done
           test "$downloaded" -eq 1
           ls -lh PVZ_Fusion_4.2_AZ.apk
+          # Preserve the exact IL2CPP binary/metadata pair from this APK so
+          # UnityPy can generate missing MonoBehaviour TypeTrees in the next pass.
+          mkdir -p work/il2cpp-input
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("PVZ_Fusion_4.2_AZ.apk") as z:
+              metadata = next((n for n in z.namelist() if n.endswith("global-metadata.dat")), None)
+              binary = next((n for n in z.namelist() if n.endswith("libil2cpp.so") and "arm64-v8a" in n), None)
+              if not metadata or not binary:
+                  raise SystemExit("Matching ARM64 IL2CPP binary or global-metadata.dat missing from APK")
+              Path("work/il2cpp-input/global-metadata.dat").write_bytes(z.read(metadata))
+              Path("work/il2cpp-input/libil2cpp.so").write_bytes(z.read(binary))
+              print(f"Prepared TypeTree inputs: {binary} + {metadata}")
+          PY
 
       - name: Extract Unity data archive and inspect its header
         run: |
