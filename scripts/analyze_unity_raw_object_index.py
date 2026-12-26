@@ -145,8 +145,35 @@ try:
         if il2cpp_path.is_file() and metadata_path.is_file():
             generator = TypeTreeGenerator(unity_version)
             generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes())
+            # Keep UnityPy's canonical MonoBehaviour header nodes. Some generated
+            # backends mark m_GameObject/m_Script alignment differently, shifting
+            # the script PPtr and corrupting every following serialized field.
+            header_alignment_patch = {"enabled":False,"error":None}
+            try:
+                header_object = next(obj for obj in objects
+                                     if safe_name(getattr(getattr(obj,"type",None),"name",None)) == "MonoBehaviour")
+                base_header_node = header_object._get_typetree_node()
+                original_get_nodes_up = generator.get_nodes_up
+                def get_nodes_up_with_canonical_header(assembly, fullname):
+                    generated_node = original_get_nodes_up(assembly, fullname)
+                    base_children = list(base_header_node.m_Children)
+                    generated_children = list(generated_node.m_Children)
+                    base_name_index = next(i for i,node in enumerate(base_children) if node.m_Name == "m_Name")
+                    generated_name_index = next(i for i,node in enumerate(generated_children) if node.m_Name == "m_Name")
+                    generated_node.m_Children = (
+                        base_children[:base_name_index + 1]
+                        + generated_children[generated_name_index + 1:]
+                    )
+                    return generated_node
+                generator.get_nodes_up = get_nodes_up_with_canonical_header
+                header_alignment_patch["enabled"] = True
+            except Exception as exc:
+                header_alignment_patch["error"] = type(exc).__name__ + ": " + safe_name(exc)[:300]
             env.typetree_generator = generator
-            typetree_generator_status.update({"enabled":True,"unity_version":unity_version})
+            typetree_generator_status.update({
+                "enabled":True,"unity_version":unity_version,
+                "header_alignment_patch":header_alignment_patch
+            })
         else:
             typetree_generator_status.update({"error":"matching IL2CPP binary or metadata is unavailable"})
     else:
