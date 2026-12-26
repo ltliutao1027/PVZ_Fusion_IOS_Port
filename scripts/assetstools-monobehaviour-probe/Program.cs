@@ -15,7 +15,7 @@ if (args.Length == 5 && args[0] == "--preflight")
     {
         if (!File.Exists(metadata) || !File.Exists(binary))
             throw new FileNotFoundException("IL2CPP metadata or binary input is missing");
-        var versionParts = System.Text.RegularExpressions.Regex.Matches(version, @"\\d+")
+        var versionParts = System.Text.RegularExpressions.Regex.Matches(version, @"\d+")
             .Select(match => int.Parse(match.Value)).ToArray();
         if (versionParts.Length < 3)
             throw new ArgumentException("Unity version must contain major, minor, and patch numbers");
