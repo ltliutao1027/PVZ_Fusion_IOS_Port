@@ -102,7 +102,10 @@ var manager = new AssetsManager
 // AssetsTools.NET uses its own Cpp2IL-backed template generator. This does not
 // call UnityPy or TypeTreeGeneratorAPI and is intentionally limited to the
 // direct MonoBehaviour inventory already selected by the Python analyzer.
-manager.MonoTempGenerator = new Cpp2IlTempGenerator(metadataPath, il2cppPath);
+var monoTempGenerator = new Cpp2IlTempGenerator(metadataPath, il2cppPath);
+monoTempGenerator.SetUnityVersion(2022, 3, 62);
+monoTempGenerator.InitializeCpp2IL();
+manager.MonoTempGenerator = monoTempGenerator;
 
 var bundle = manager.LoadBundleFile(bundlePath, true);
 var bundleNames = bundle.file.GetAllFileNames();
