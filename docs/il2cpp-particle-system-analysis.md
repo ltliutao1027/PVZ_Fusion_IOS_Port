@@ -170,3 +170,30 @@ The separate particle/gameplay candidate list remains keyword-filtered and conti
 The parser now reports the number of successfully read direct MonoBehaviour components independently from the number of rows emitted in the script-identity inventory. It also reports how many direct components are missing an identity row, how many inventory rows lack a resolved MonoScript class name, how many expose candidate custom serialized fields, and the TypeTree-versus-base-header-fallback distribution.
 
 These counters prevent a partial inventory from being mistaken for complete script identity coverage. The custom-field count remains a structural signal only: it does not claim that field values or gameplay semantics have been decoded. The next full Unity asset analysis should compare these counters against the Run #297 baseline of 152 direct MonoBehaviours and inspect unresolved identities before selecting a TypeTree/serialized-file mapping strategy.
+
+
+## Unity asset extraction Run #298 — direct MonoBehaviour identity validation
+
+Run #298 completed successfully (run ID `51830120848`, artifact ID `17866472709`, commit `4c9a4c42ea623b4af076da302f569dbbcd0be122`). The 171.8 MB artifact's raw-object report confirms:
+
+| Metric | Run #298 |
+|---|---:|
+| Unity environment objects | 236,494 |
+| Serialized files | 8 |
+| Selectively read hierarchy objects | 1,440 |
+| Selective unresolved references | 0 |
+| Direct component reads | 371 |
+| Direct component unresolved references | 0 |
+| MonoBehaviour objects in archive | 21,921 |
+| Direct MonoBehaviour reads | 152 |
+| Direct MonoBehaviour identity inventory rows | 152 |
+| Missing identity rows | 0 |
+| Rows without a resolved MonoScript class | 0 |
+| MonoBehaviour read errors | 0 |
+| Read mode: normal TypeTree / base-header fallback | 1 / 151 |
+
+All 152 direct MonoBehaviour components have a resolved class, namespace/assembly where applicable, and stored script pointer. This validates script identity coverage for the selected direct-component set; it does not mean custom gameplay fields were decoded.
+
+A report-accounting defect was found during review: all 152 rows initially appeared to have custom serialized fields because UnityPy exposes an internal `object_reader` attribute in the fallback object's attributes. The raw rows show only Unity base fields (`m_Enabled`, `m_GameObject`, `m_Name`, `m_Script`) plus that Python-side reader handle. None of the 152 rows has a genuine non-base serialized field. The parser now explicitly excludes `object_reader` from candidate custom-field names, and a source-contract assertion guards this case. The Run #298 custom-field count of 152 must therefore be treated as a false positive, not as evidence of decoded business fields.
+
+The next technical target is to recover actual MonoBehaviour payload data through Unity TypeTree/typeless serialized data and robust MonoScript/file-table mapping. The current inventory is strong identity evidence, but 151/152 direct components used base-header fallback, so their custom C# fields remain unavailable.
