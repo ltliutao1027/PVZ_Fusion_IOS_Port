@@ -132,6 +132,27 @@ except Exception as exc:
     raise SystemExit(f"UnityPy import failed: {exc}")
 
 env=UnityPy.load(str(INPUT))
+objects=list(env.objects)
+typetree_generator_status={"enabled":False,"unity_version":None,"error":None}
+# The workflow extracts the matching Android IL2CPP binary and metadata before
+# this pass. Use them to synthesize stripped MonoBehaviour TypeTrees.
+try:
+    from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+    if objects:
+        unity_version = safe_name(getattr(objects[0].assets_file, "unity_version", ""))
+        il2cpp_path = Path("work/il2cpp-input/libil2cpp.so")
+        metadata_path = Path("work/il2cpp-input/global-metadata.dat")
+        if il2cpp_path.is_file() and metadata_path.is_file():
+            generator = TypeTreeGenerator(unity_version)
+            generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes())
+            env.typetree_generator = generator
+            typetree_generator_status.update({"enabled":True,"unity_version":unity_version})
+        else:
+            typetree_generator_status.update({"error":"matching IL2CPP binary or metadata is unavailable"})
+    else:
+        typetree_generator_status.update({"error":"Unity environment contains no objects"})
+except Exception as exc:
+    typetree_generator_status.update({"error":type(exc).__name__ + ": " + safe_name(exc)[:400]})
 type_counts=Counter()
 file_counts=Counter()
 targets=[]
@@ -140,7 +161,6 @@ mono_script_identity_index={}
 object_lookup={}
 read_errors=Counter()
 mono_read_error_details=Counter()
-objects=list(env.objects)
 for obj in objects:
     typ=getattr(getattr(obj,"type",None),"name",None) or safe_name(getattr(obj,"type", "unknown"))
     typ=safe_name(typ)
@@ -201,6 +221,7 @@ for obj in objects:
                 "script_pointer": ptr_record(script_ptr),
                 "game_object_pointer": ptr_record(field(data, "m_GameObject")),
                 "read_mode": "typetree" if first_error is None else "base_header_fallback",
+                "typetree_error": safe_name(first_error)[:500] if first_error is not None else None,
                 "serialized_field_names": [
                     key for key in data_fields
                     if not key.startswith("_") and key not in ("object_reader",)
@@ -495,6 +516,7 @@ for component in scriptable_objects:
 report={
  "input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown"),
  "environment_object_count":len(objects),
+ "typetree_generator":typetree_generator_status,
  "serialized_file_count":len(file_counts),
  "serialized_files":[{"name":k,"object_count":v} for k,v in file_counts.most_common()],
  "object_type_counts":[{"type":k,"count":v} for k,v in type_counts.most_common()],
@@ -528,7 +550,7 @@ report={
  ]
 }
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-print(json.dumps({"unitypy_version":report["unitypy_version"],
+print(json.dumps({"unitypy_version":report["unitypy_version"],"typetree_generator":typetree_generator_status,
  "environment_object_count":len(objects),"serialized_file_count":len(file_counts),
  "target_object_counts":report["target_object_counts"],
  "target_object_total":len(targets),"selective_object_read_count":sum(selective_type_counts.values()),
