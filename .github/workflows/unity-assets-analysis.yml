@@ -89,6 +89,28 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check TypeTreeGeneratorAPI
 
+      - name: Preflight IL2CPP-backed MonoBehaviour TypeTree generator
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import UnityPy
+          from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+          env = UnityPy.load("work/unity-input/data.unity3d")
+          objects = list(env.objects)
+          if not objects:
+              raise SystemExit("Unity archive contains no objects for TypeTree preflight")
+          unity_version = objects[0].assets_file.unity_version
+          binary = Path("work/il2cpp-input/libil2cpp.so").read_bytes()
+          metadata = Path("work/il2cpp-input/global-metadata.dat").read_bytes()
+          generator = TypeTreeGenerator(unity_version)
+          generator.load_il2cpp(binary, metadata)
+          required = ("get_nodes_up", "get_nodes")
+          missing = [name for name in required if not callable(getattr(generator, name, None))]
+          if missing:
+              raise SystemExit("TypeTreeGenerator API is missing: " + ", ".join(missing))
+          print(f"TypeTree generator preflight passed for Unity {unity_version}; objects={len(objects)}")
+          PY
+
       - name: Download pinned AssetRipper Linux x64 release
         run: |
           mkdir -p tools/assetripper
