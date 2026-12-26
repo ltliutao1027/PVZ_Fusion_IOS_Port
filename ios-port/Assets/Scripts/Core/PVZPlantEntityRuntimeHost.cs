@@ -1,0 +1,128 @@
+using System;
+using UnityEngine;
+
+namespace PVZFusion.IOSPort.Core
+{
+    /// <summary>
+    /// Plant-specific lifecycle adapter layered over the shared GameEntity host.
+    /// This remains a port-side reconstruction, not the original PlantEntity.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class PVZPlantEntityRuntimeHost : PVZGameEntityRuntimeHost
+    {
+        public event Action<Vector3> Moved;
+        public event Action<PVZPlantEntityRuntimeHost> Removed;
+        public event Action<PVZPlantEntityRuntimeHost> StateChanged;
+        public event Action<PVZPlantEntityRuntimeHost> Died;
+
+        public bool IsAsleep { get; private set; }
+        public bool IsWakingUp { get; private set; }
+        public bool IsBeingGrabbed { get; private set; }
+        public bool IsOffGround { get; private set; }
+        public bool NativeState80 { get; private set; }
+        public bool NativeState81 { get; private set; }
+        public bool NativeState82 { get; private set; }
+
+        private bool _deathNotified;
+
+        public override bool SetHealthSnapshot(bool hasHealthComponent, float currentHealth, float maxHealth)
+        {
+            if (!base.SetHealthSnapshot(hasHealthComponent, currentHealth, maxHealth))
+                return false;
+            PublishStateChanged();
+            return true;
+        }
+
+        private void PublishStateChanged()
+        {
+            Action<PVZPlantEntityRuntimeHost> callback = StateChanged;
+            if (callback != null)
+                callback(this);
+        }
+
+        public void NotifyMoved(Vector3 movementOffset)
+        {
+            if (IsRemoved)
+                return;
+            Action<Vector3> callback = Moved;
+            if (callback != null)
+                callback(movementOffset);
+        }
+
+        public bool SetRuntimeState(
+            bool isAsleep,
+            bool isWakingUp,
+            bool isBeingGrabbed,
+            bool isOffGround,
+            bool nativeState80,
+            bool nativeState81,
+            bool nativeState82,
+            bool hasHealthComponent,
+            float currentHealth,
+            float maxHealth)
+        {
+            if (IsRemoved || !IsFinite(currentHealth) || !IsFinite(maxHealth) ||
+                currentHealth < 0f || maxHealth < 0f ||
+                (hasHealthComponent && (maxHealth <= 0f || currentHealth > maxHealth)))
+                return false;
+
+            IsAsleep = isAsleep;
+            IsWakingUp = isWakingUp;
+            IsBeingGrabbed = isBeingGrabbed;
+            IsOffGround = isOffGround;
+            NativeState80 = nativeState80;
+            NativeState81 = nativeState81;
+            NativeState82 = nativeState82;
+            return SetHealthSnapshot(hasHealthComponent, currentHealth, maxHealth);
+        }
+
+        public override bool NotifyDeath()
+        {
+            if (IsRemoved || _deathNotified || IsDead)
+                return false;
+
+            IsDead = true;
+            _deathNotified = true;
+            DispatchRemoved();
+
+            Action<PVZPlantEntityRuntimeHost> died = Died;
+            Died = null;
+            if (died != null)
+                died(this);
+            DispatchEntityDied();
+            return true;
+        }
+
+        public override bool NotifyRemoved()
+        {
+            if (IsRemoved)
+                return false;
+            DispatchRemoved();
+            return true;
+        }
+
+        private void DispatchRemoved()
+        {
+            if (!MarkRemoved())
+                return;
+
+            Action<PVZPlantEntityRuntimeHost> callback = Removed;
+            Removed = null;
+            Moved = null;
+            StateChanged = null;
+            if (callback != null)
+                callback(this);
+            DispatchEntityRemoved();
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        protected override void OnDestroy()
+        {
+            NotifyRemoved();
+        }
+    }
+}

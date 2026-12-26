@@ -1,0 +1,943 @@
+name: Unity asset extraction analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the Android APK"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-unity-assets-analysis
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extract and inspect Unity assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Validate analysis script syntax
+        run: |
+          python3 -m py_compile scripts/*.py
+
+      - name: Validate iOS reconstruction scaffold
+        run: |
+          python3 scripts/validate_ios_scaffold.py
+
+      - name: Verify recovered plant placement branch contracts
+        run: |
+          python3 scripts/test_placement_branch_contracts.py
+
+      - name: Download Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          downloaded=0
+          for attempt in 1 2 3 4 5; do
+            rm -f PVZ_Fusion_4.2_AZ.apk
+            if gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "PVZ_Fusion_4.2_AZ.apk" && \
+              test -s PVZ_Fusion_4.2_AZ.apk; then
+              downloaded=1
+              break
+            fi
+            echo "APK download attempt $attempt/5 failed."
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          test "$downloaded" -eq 1
+          ls -lh PVZ_Fusion_4.2_AZ.apk
+          # Preserve the exact IL2CPP binary/metadata pair from this APK so
+          # UnityPy can generate missing MonoBehaviour TypeTrees in the next pass.
+          mkdir -p work/il2cpp-input
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("PVZ_Fusion_4.2_AZ.apk") as z:
+              metadata = next((n for n in z.namelist() if n.endswith("global-metadata.dat")), None)
+              binary = next((n for n in z.namelist() if n.endswith("libil2cpp.so") and "arm64-v8a" in n), None)
+              if not metadata or not binary:
+                  raise SystemExit("Matching ARM64 IL2CPP binary or global-metadata.dat missing from APK")
+              Path("work/il2cpp-input/global-metadata.dat").write_bytes(z.read(metadata))
+              Path("work/il2cpp-input/libil2cpp.so").write_bytes(z.read(binary))
+              print(f"Prepared TypeTree inputs: {binary} + {metadata}")
+          PY
+
+      - name: Extract Unity data archive and inspect its header
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk
+          rm -f PVZ_Fusion_4.2_AZ.apk
+          test -s work/unity-input/data.unity3d
+          cat unity-input-report.json
+
+      - name: Install UnityPy for raw serialized-object inspection
+        run: |
+          python3 -m pip install --disable-pip-version-check UnityPy
+
+      - name: Install Unity IL2CPP typetree generator
+        run: |
+          python3 -m pip install --disable-pip-version-check TypeTreeGeneratorAPI
+
+      - name: Preflight IL2CPP-backed MonoBehaviour TypeTree generator
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import UnityPy
+          from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+          from UnityPy.helpers.TypeTreeNode import TypeTreeNode
+          env = UnityPy.load("work/unity-input/data.unity3d")
+          objects = list(env.objects)
+          if not objects:
+              raise SystemExit("Unity archive contains no objects for TypeTree preflight")
+          unity_version = objects[0].assets_file.unity_version
+          binary = Path("work/il2cpp-input/libil2cpp.so").read_bytes()
+          metadata = Path("work/il2cpp-input/global-metadata.dat").read_bytes()
+          generator = TypeTreeGenerator(unity_version)
+          generator.load_il2cpp(binary, metadata)
+          required = ("get_nodes_up", "get_nodes")
+          missing = [name for name in required if not callable(getattr(generator, name, None))]
+          if missing:
+              raise SystemExit("TypeTreeGenerator API is missing: " + ", ".join(missing))
+          # Mirror the canonical MonoBehaviour-root repair used by the real analyzer.
+          # Probing the raw generator here would reject the exact flat-node shape
+          # that the analyzer repairs before UnityPy attempts to dump raw nodes.
+          candidates = [obj for obj in objects if getattr(getattr(obj, "type", None), "name", "") == "MonoBehaviour"]
+          if not candidates:
+              raise SystemExit("Unity archive contains no MonoBehaviour objects")
+          base_header_node = candidates[0]._get_typetree_node()
+          expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]
+          base_children = list(base_header_node.m_Children)
+          if [node.m_Name for node in base_children[:4]] != expected_header:
+              raise SystemExit("Unexpected canonical MonoBehaviour header")
+          original_get_nodes_up = generator.get_nodes_up
+          def repaired_get_nodes_up(assembly, fullname):
+              generated_node = original_get_nodes_up(assembly, fullname)
+              generated_children = list(generated_node.m_Children)
+              if [node.m_Name for node in generated_children[:4]] != expected_header:
+                  raise RuntimeError("generated MonoBehaviour header does not match canonical header")
+              base_name_index = next(i for i, node in enumerate(base_children) if node.m_Name == "m_Name")
+              generated_name_index = next(i for i, node in enumerate(generated_children) if node.m_Name == "m_Name")
+              root = TypeTreeNode(
+                  base_header_node.m_Level, base_header_node.m_Type, base_header_node.m_Name,
+                  0, 0, m_MetaFlag=base_header_node.m_MetaFlag,
+                  m_Children=base_children[:base_name_index + 1] + generated_children[generated_name_index + 1:],
+                  m_Index=base_header_node.m_Index,
+              )
+              generator.cache[(assembly, fullname)] = root
+              return root
+          generator.get_nodes_up = repaired_get_nodes_up
+          env.typetree_generator = generator
+          probe_errors = []
+          probe_succeeded = False
+          for candidate in candidates[:24]:
+              try:
+                  env.typetree_generator = None
+                  header = candidate.read(check_read=False)
+              finally:
+                  env.typetree_generator = generator
+              script_ptr = getattr(header, "m_Script", None)
+              script_data = None
+              if script_ptr is not None:
+                  for method_name in ("read", "deref", "resolve"):
+                      method = getattr(script_ptr, method_name, None)
+                      if callable(method):
+                          try:
+                              script_data = method()
+                              if script_data is not None:
+                                  break
+                          except Exception:
+                              pass
+              if script_data is None:
+                  continue
+              class_name = getattr(script_data, "m_ClassName", "")
+              namespace = getattr(script_data, "m_Namespace", "")
+              assembly = getattr(script_data, "m_AssemblyName", "")
+              if not class_name or not assembly:
+                  continue
+              fullname = f"{namespace}.{class_name}" if namespace else class_name
+              try:
+                  node = generator.get_nodes_up(assembly, fullname)
+                  if node is None or not getattr(node, "m_Children", None):
+                      raise RuntimeError("generator returned an empty MonoBehaviour TypeTree")
+                  print(f"Functional TypeTree probe passed: {assembly}:{fullname}; root={node.m_Type}; children={len(node.m_Children)}")
+                  probe_succeeded = True
+                  break
+              except Exception as exc:
+                  probe_errors.append(f"{assembly}:{fullname}: {type(exc).__name__}: {exc}")
+          if not probe_succeeded:
+              details = " | ".join(probe_errors[:8]) or "no resolvable MonoScript candidates"
+              # Keep this diagnostic non-blocking: UnityPy may fail to synthesize
+              # TypeTrees for package/URP types even when the archive can still be
+              # exported and the canonical MonoBehaviour header can be recovered.
+              # The raw-object analyzer records per-object failures and fallback
+              # counts; do not discard all downstream asset evidence at preflight.
+              print("WARNING: functional MonoBehaviour TypeTree probe did not pass: " + details)
+              print("Continuing with AssetRipper export and per-object raw-header fallback diagnostics.")
+          else:
+              print(f"Functional TypeTree probe passed: {unity_version}; objects={len(objects)}; candidates={len(candidates)}")
+          PY
+
+      - name: Set up .NET SDK for independent MonoBehaviour reader
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build independent AssetsTools.NET MonoBehaviour reader
+        run: dotnet build scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release
+
+      - name: Preflight AssetsTools.NET Cpp2IL metadata backend
+        id: assetstools_cpp2il_preflight
+        continue-on-error: true
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- --preflight work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so 2022.3.62f1c1 unity-monobehaviour-assetstools-preflight.json
+
+      - name: Download pinned AssetRipper Linux x64 release
+        run: |
+          mkdir -p tools/assetripper
+          curl -fL --retry 3 \
+            "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz" \
+            -o /tmp/AssetRipper_linux_x64.tar.xz
+          echo "6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e  /tmp/AssetRipper_linux_x64.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/AssetRipper_linux_x64.tar.xz -C tools/assetripper
+          echo "Extracted AssetRipper package contents:"
+          find tools/assetripper -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -n 100
+          echo "Detecting the Linux ELF application host..."
+          RIPPER=""
+          while IFS= read -r candidate; do
+            if file "$candidate" | grep -q "ELF .* executable"; then
+              RIPPER="$candidate"
+              break
+            fi
+          done < <(find tools/assetripper -type f -print)
+          if [ -z "$RIPPER" ]; then
+            echo "No ELF executable found in the official AssetRipper archive."
+            find tools/assetripper -maxdepth 3 -type f -exec file {} \\;
+            exit 1
+          fi
+          chmod +x "$RIPPER"
+          echo "Detected executable: $RIPPER"
+          echo "ASSET_RIPPER=$PWD/$RIPPER" >> "$GITHUB_ENV"
+          "$RIPPER" --help
+
+      - name: Load Unity data archive and export primary assets
+        timeout-minutes: 150
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/primary-export
+          "$ASSET_RIPPER" --headless --port 6969 --log-path "$PWD/assetripper.log" > assetripper-console.log 2>&1 &
+          RIPPER_PID=$!
+          cleanup() {
+            kill "$RIPPER_PID" 2>/dev/null || true
+            wait "$RIPPER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:6969/Commands -o /tmp/assetripper-commands.html; then
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "AssetRipper web service did not become ready."
+            echo "Detailed runtime logs are intentionally not printed."
+            exit 1
+          fi
+
+          echo "Loading extracted data.unity3d..."
+          curl -sS -o /tmp/load-response.txt -w "Load HTTP status: %{http_code}\n" \
+            -X POST http://127.0.0.1:6969/LoadFile \
+            --data-urlencode "Path=$PWD/work/unity-input/data.unity3d"
+
+          LOADED=0
+          for i in $(seq 1 180); do
+            if curl -fsS http://127.0.0.1:6969/Commands -o /tmp/assetripper-commands.html && \
+               grep -q "/Export/PrimaryContent" /tmp/assetripper-commands.html; then
+              LOADED=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$LOADED" -ne 1 ]; then
+            echo "AssetRipper did not finish loading the archive."
+            echo "See workflow step status; detailed runtime logs are intentionally not printed."
+            exit 1
+          fi
+
+          echo "Exporting primary content..."
+          curl -sS -o /tmp/export-response.txt -w "Export HTTP status: %{http_code}\n" \
+            -X POST http://127.0.0.1:6969/Export/PrimaryContent \
+            --data-urlencode "Path=$PWD/work/primary-export"
+          test -d work/primary-export
+          find work/primary-export -type f -print | sed -n '1,40p'
+
+      - name: Analyze Unity JSON content and object references
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_json_content.py
+
+      - name: Analyze Unity binary level and configuration data
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_bytes.py
+
+      - name: Parse readable Unity bytes configuration schemas
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_bytes_structure.py
+
+      - name: Extract full gameplay level and plant configuration values
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_gameplay_configs.py
+          python3 scripts/analyze_unity_gameplay_configs.py
+
+      - name: Link level configuration references to exported assets
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_config_links.py
+
+      - name: Analyze GLB model hierarchy and asset references
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_glb_structure.py
+
+      - name: Reconstruct cross-links between game configs, models, and assets
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_object_links.py
+
+      - name: Survey Unity scene and UI object structures
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_scene_ui.py
+
+      - name: Survey serialized Unity object references and hierarchy links
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_serialized_links.py
+
+      - name: Resolve serialized object reference candidates
+        if: success()
+        run: |
+          python3 scripts/analyze_unity_object_reference_resolution.py
+
+      - name: Build Unity GUID cross-link index
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_guid_crosslinks.py
+          python3 scripts/analyze_unity_guid_crosslinks.py
+
+      - name: Inspect structural context of shared Unity GUIDs
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_guid_contexts.py
+          python3 scripts/analyze_unity_guid_contexts.py
+
+      - name: Analyze skeleton hierarchy and match GLB model nodes
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_bone_models.py
+          python3 scripts/analyze_unity_bone_models.py
+
+      - name: Inventory Unity animation assets and GLB animation channels
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_assets.py
+          python3 scripts/analyze_unity_animation_assets.py
+
+      - name: Inspect Reanim resource structure and sprite atlas candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_reanim_resources.py
+          python3 scripts/analyze_unity_reanim_resources.py
+
+      - name: Index raw Unity SpriteAtlas Sprite and Texture2D objects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_raw_object_index.py
+          python3 scripts/analyze_unity_raw_object_index.py
+
+      - name: Download pinned Unity class database package
+        run: |
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk" \
+            -o work/classdata.tpk
+          test -s work/classdata.tpk
+          echo "Pinned classdata.tpk size: $(stat -c%s work/classdata.tpk) bytes"
+
+      - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
+        if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json work/classdata.tpk
+
+      - name: Map SpriteAtlas entries to textures and exported PNG candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_sprite_atlas_map.py
+          python3 scripts/analyze_unity_sprite_atlas_map.py
+
+      - name: Validate SpriteAtlas PNG candidates against texture rectangles
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_sprite_texture_candidates.py scripts/extract_unity_referenced_texture2d_raw.py
+          python3 scripts/analyze_unity_sprite_texture_candidates.py
+
+      - name: Extract raw bytes for referenced Texture2D objects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_referenced_texture2d_raw.py
+          python3 scripts/extract_unity_referenced_texture2d_raw.py
+
+      - name: Crop SpriteAtlas entries from decoded Texture2D images
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_sprite_atlas_crops.py
+          python3 scripts/extract_unity_sprite_atlas_crops.py
+
+      - name: Index raw Unity animation clips and controllers
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_raw_animation_index.py
+          python3 scripts/analyze_unity_raw_animation_index.py
+
+      - name: Inspect nested Unity animation payloads and state machines
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_nested.py
+          python3 scripts/analyze_unity_animation_nested.py
+
+      - name: Decode Unity StreamedClip animation curves
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_curve_decode.py
+          python3 scripts/analyze_unity_animation_curve_decode.py
+
+      - name: Correlate animation bindings with GameObject hierarchies
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_hierarchy.py
+          python3 scripts/analyze_unity_animation_hierarchy.py
+
+      - name: Link Animator controllers to clips and GameObjects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_controller_links.py
+          python3 scripts/analyze_unity_animation_controller_links.py
+
+      - name: Inspect serialized scripts and runtime Animator assignment candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_runtime_assignment.py
+          python3 scripts/analyze_unity_animation_runtime_assignment.py
+
+      - name: Correlate plant Animators with SpriteRenderer Sprite references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_plant_animation_runtime.py
+          python3 scripts/analyze_unity_plant_animation_runtime.py
+
+      - name: Recover plant Animator state machines and state-to-motion links
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_plant_animation_states.py
+          python3 scripts/analyze_unity_plant_animation_states.py
+
+      - name: Match animation bindings against Animator-relative Transform paths
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_relative_paths.py
+          python3 scripts/analyze_unity_animation_relative_paths.py
+
+      - name: Decode AnimationClip PPtr curves and Sprite references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_animation_pptr_curves.py
+          python3 scripts/analyze_unity_animation_pptr_curves.py
+
+      - name: Join PPtr Sprite assignments to Animator hierarchy paths
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_sprite_binding_paths.py
+          python3 scripts/analyze_unity_sprite_binding_paths.py
+
+      - name: Re-download APK for IL2CPP metadata
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          downloaded=0
+          for attempt in 1 2 3 4 5; do
+            rm -f PVZ_Fusion_4.2_AZ.apk
+            if gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk" && \
+              test -s PVZ_Fusion_4.2_AZ.apk; then
+              downloaded=1
+              break
+            fi
+            echo "APK re-download attempt $attempt/5 failed."
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          test "$downloaded" -eq 1
+
+      - name: Prepare Android IL2CPP metadata
+        if: success()
+        run: |
+          mkdir -p work/il2cpp-input
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("PVZ_Fusion_4.2_AZ.apk")
+          with zipfile.ZipFile(apk) as z:
+              candidates = [n for n in z.namelist() if n.endswith("global-metadata.dat")]
+              if not candidates:
+                  raise SystemExit("global-metadata.dat not found in APK")
+              chosen = candidates[0]
+              Path("work/il2cpp-input/global-metadata.dat").write_bytes(z.read(chosen))
+              print(f"Extracted {chosen}")
+          PY
+
+      - name: Extract Android IL2CPP binary matching APK metadata
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("PVZ_Fusion_4.2_AZ.apk")
+          with zipfile.ZipFile(apk) as z:
+              candidates = [n for n in z.namelist() if n.endswith("libil2cpp.so") and "arm64-v8a" in n]
+              if not candidates:
+                  raise SystemExit("Android arm64-v8a libil2cpp.so not found in APK")
+              chosen = candidates[0]
+              out = Path("work/il2cpp-input/libil2cpp.so")
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(z.read(chosen))
+              print(f"Extracted matching Android binary: {chosen} ({out.stat().st_size} bytes)")
+          PY
+          echo "IL2CPP_BINARY=$PWD/work/il2cpp-input/libil2cpp.so" >> "$GITHUB_ENV"
+      - name: Download Il2CppDumper
+        if: success()
+        run: |
+          mkdir -p tools/il2cppdumper
+          curl -fL "https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip" -o /tmp/il2cppdumper.zip
+          unzip -q /tmp/il2cppdumper.zip -d tools/il2cppdumper
+          DUMPER="$(find tools/il2cppdumper -type f -name Il2CppDumper.dll -print -quit)"
+          test -n "$DUMPER"
+          echo "IL2CPP_DUMPER=$DUMPER" >> "$GITHUB_ENV"
+
+      - name: Setup .NET runtime for Il2CppDumper
+        if: success()
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Run Il2CppDumper
+        if: success()
+        run: |
+          mkdir -p work/il2cpp-dump
+          script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
+
+      - name: Index direct MonoBehaviour identities against IL2CPP field declarations
+        if: success()
+        run: |
+          python3 -m py_compile scripts/index_il2cpp_mono_behaviour_fields.py
+          python3 scripts/index_il2cpp_mono_behaviour_fields.py
+
+      - name: Audit MonoBehaviour serialized values and PPtr references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_unity_monobehaviour_semantics.py
+          python3 scripts/audit_unity_monobehaviour_semantics.py
+      - name: Resolve MonoBehaviour PPtr targets against the complete Unity object table
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_monobehaviour_pptr_targets.py
+          python3 scripts/test_unity_monobehaviour_pptr_targets.py
+          python3 scripts/analyze_unity_monobehaviour_pptr_targets.py
+
+      - name: Install native ARM64 disassembly dependencies
+        if: success()
+        run: |
+          python3 -m pip install --disable-pip-version-check capstone pyelftools
+
+      - name: Analyze native ARM64 cross-references for fusion methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_native_cross_references.py
+          python3 scripts/analyze_il2cpp_fusion_native_cross_references.py
+
+      - name: Map fusion indirect-call memory operands to IL2CPP fields
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_memory_access_map.py
+          python3 scripts/analyze_il2cpp_fusion_memory_access_map.py
+
+      - name: Analyze fusion indirect-call register provenance
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_register_provenance.py
+          python3 scripts/analyze_il2cpp_fusion_register_provenance.py
+
+      - name: Analyze fusion indirect calls with CFG-aware reaching definitions
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_cfg_dataflow.py
+          python3 scripts/analyze_il2cpp_fusion_cfg_dataflow.py
+
+      - name: Classify fusion indirect-call dispatch instruction shapes
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_indirect_dispatch_shapes.py
+          python3 scripts/analyze_il2cpp_fusion_indirect_dispatch_shapes.py
+
+      - name: Verify IL2CPP interface dispatch layout against fusion callsites
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
+          python3 scripts/analyze_il2cpp_fusion_interface_dispatch_layout.py
+
+      - name: Map fusion indirect calls to IL2CPP class vtable methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_vtable_targets.py
+          python3 scripts/analyze_il2cpp_fusion_vtable_targets.py
+
+      - name: Resolve fusion interface-dispatch TypeInfo cells and contract methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_interface_targets.py
+          python3 scripts/analyze_il2cpp_fusion_interface_targets.py
+
+      - name: Refine fusion lifecycle stubs and UI virtual dispatch targets
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_lifecycle_ui_refinement.py
+          python3 scripts/analyze_il2cpp_fusion_lifecycle_ui_refinement.py
+
+      - name: Disassemble concrete Plant lifecycle override implementations
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_plant_lifecycle_override_native.py
+          python3 scripts/analyze_il2cpp_plant_lifecycle_override_native.py
+
+      - name: Trace Plant lifecycle override control flow and direct calls
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_plant_lifecycle_override_cfg.py
+          python3 scripts/analyze_il2cpp_plant_lifecycle_override_cfg.py
+      - name: Refine lifecycle CFG external branch targets and indirect BR provenance
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_plant_lifecycle_override_cfg_refinement.py
+          python3 scripts/analyze_il2cpp_plant_lifecycle_override_cfg_refinement.py
+
+      - name: Index IL2CPP runtime and animation logic
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_runtime_index.py
+          python3 scripts/analyze_il2cpp_runtime_index.py
+          python3 -m py_compile scripts/analyze_il2cpp_gameplay_system_map.py
+          python3 scripts/analyze_il2cpp_gameplay_system_map.py
+          python3 -m py_compile scripts/analyze_il2cpp_plant_catalog.py
+          python3 scripts/analyze_il2cpp_plant_catalog.py
+          python3 -m py_compile scripts/analyze_unity_plant_asset_correlation.py
+          python3 scripts/analyze_unity_plant_asset_correlation.py
+          python3 -m py_compile scripts/analyze_unity_plant_sprite_objects.py
+          python3 scripts/analyze_unity_plant_sprite_objects.py
+          python3 -m py_compile scripts/analyze_unity_plant_sprite_atlas.py
+          python3 scripts/analyze_unity_plant_sprite_atlas.py
+          python3 -m py_compile scripts/analyze_unity_plant_animation_state_sprites.py
+          python3 scripts/analyze_unity_plant_animation_state_sprites.py
+
+      - name: Correlate plant animation parameters with runtime plant methods
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_plant_animation_runtime_logic.py
+          python3 scripts/analyze_unity_plant_animation_runtime_logic.py
+
+      - name: Decode PlantFusionRecipes serialized instances
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_fusion_recipes.py
+          python3 scripts/analyze_unity_fusion_recipes.py
+
+      - name: Join fusion recipes to plant visual asset dependencies
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_fusion_asset_dependencies.py
+          python3 scripts/analyze_unity_fusion_asset_dependencies.py
+
+      - name: Join fusion recipes to serialized plant animation state graphs
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_fusion_animation_dependencies.py
+          python3 scripts/analyze_unity_fusion_animation_dependencies.py
+
+      - name: Rank IL2CPP fusion gameplay entrypoint signatures
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_gameplay_entrypoints.py
+          python3 scripts/analyze_il2cpp_fusion_gameplay_entrypoints.py
+
+      - name: Join fusion recipes to static combat dependency signatures
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_combat_dependencies.py
+          python3 scripts/analyze_il2cpp_fusion_combat_dependencies.py
+
+      - name: Map static references around combat core types
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_reference_map.py
+          python3 scripts/analyze_il2cpp_combat_core_reference_map.py
+
+      - name: Bridge serialized fusion recipes, assets, animation graphs and IL2CPP evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
+          python3 scripts/analyze_unity_il2cpp_fusion_evidence_bridge.py
+
+      - name: Correlate fusion UI, recipe, card and plant lifecycle evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_fusion_execution_chain_candidates.py
+          python3 scripts/analyze_il2cpp_fusion_execution_chain_candidates.py
+
+      - name: Rank combat core dependency hubs and connected components
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_dependency_centrality.py
+          python3 scripts/analyze_il2cpp_combat_core_dependency_centrality.py
+
+      - name: Aggregate pairwise combat core interaction candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_pairwise_interactions.py
+          python3 scripts/analyze_il2cpp_combat_core_pairwise_interactions.py
+
+      - name: Identify evidence-backed combat interaction pipeline candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_pipeline_candidates.py
+          python3 scripts/analyze_il2cpp_combat_core_pipeline_candidates.py
+
+      - name: Classify combat pipeline method-signature evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_method_evidence.py
+          python3 scripts/analyze_il2cpp_combat_method_evidence.py
+
+      - name: Build focused IL2CPP combat core method inventory
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_combat_core_method_inventory.py
+          python3 scripts/analyze_il2cpp_combat_core_method_inventory.py
+
+      - name: Audit iOS port feasibility and missing build prerequisites
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_ios_port_feasibility.py
+          python3 scripts/audit_ios_port_feasibility.py
+
+      - name: Audit Unity project reconstruction inputs and Android plugin dependencies
+        if: success()
+        run: |
+          python3 -m py_compile scripts/audit_unity_project_reconstruction.py
+          python3 scripts/audit_unity_project_reconstruction.py
+
+      - name: Reconstruct serialized Unity scene hierarchies and inspect startup metadata
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_scene_reconstruction.py
+          python3 scripts/analyze_unity_scene_reconstruction.py
+
+      - name: Bridge scene MonoBehaviours to IL2CPP types and method RVAs
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_scene_il2cpp_bridge.py
+          python3 scripts/analyze_unity_scene_il2cpp_bridge.py
+
+      - name: Map Unity startup and scene lifecycle evidence
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_lifecycle.py
+          python3 scripts/analyze_unity_startup_lifecycle.py
+
+      - name: Decode Android manifest and map Unity startup scene-transition candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_chain.py
+          python3 scripts/analyze_unity_startup_chain.py
+
+      - name: Trace Android ARM64 native calls across Unity startup and scene transitions
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_native_calls.py
+          python3 scripts/analyze_unity_startup_native_calls.py
+
+      - name: Find whole-binary callers of scene events and startup managers
+        if: success()
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_global_callers.py
+          python3 scripts/analyze_unity_startup_global_callers.py
+
+      - name: Inspect argument-register setup for scene and manager calls
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_argument_flow.py
+          python3 scripts/analyze_unity_startup_argument_flow.py
+
+      - name: Deeply inspect scene lifecycle callback and delegate provenance
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_lifecycle_deep.py
+          python3 scripts/analyze_unity_startup_lifecycle_deep.py
+
+      - name: Correlate legacy scene bind arguments and save delegate candidates
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_startup_bind_save_correlation.py
+          python3 scripts/analyze_unity_startup_bind_save_correlation.py
+
+      - name: Build iOS lifecycle reconstruction handoff specification
+        if: success()
+        run: |
+          python3 -m py_compile scripts/build_ios_lifecycle_reconstruction_spec.py
+          python3 scripts/build_ios_lifecycle_reconstruction_spec.py
+
+      - name: Generate compact Unity asset report
+        if: always()
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk 2>/dev/null || true
+          {
+            echo "AssetRipper release: 2.0.0"
+            echo "Linux x64 SHA256: 6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e"
+            echo "Runtime logs are retained only on the ephemeral runner and are not uploaded."
+          } > unity-runtime-summary.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("unity-export-report.json")
+          data = json.loads(p.read_text()) if p.exists() else {}
+          data["assetripper_version"] = "2.0.0"
+          data["input_report_present"] = Path("unity-input-report.json").exists()
+          p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+          PY
+
+      - name: Upload compact analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-unity-assets-analysis
+          path: |
+            unity-input-report.json
+            unity-export-report.json
+            unity-content-report.json
+            unity-bytes-report.json
+            unity-bytes-structure-report.json
+            unity-gameplay-config-report.json
+            unity-config-link-report.json
+            unity-glb-structure-report.json
+            unity-object-link-report.json
+            unity-scene-ui-report.json
+            unity-serialized-links-report.json
+            unity-object-reference-resolution-report.json
+            unity-guid-crosslink-report.json
+            unity-guid-context-report.json
+            unity-bone-model-report.json
+            unity-animation-assets-report.json
+            unity-reanim-resource-report.json
+            unity-sprite-atlas-map-report.json
+            unity-sprite-texture-validation-report.json
+            unity-texture2d-raw-extraction-report.json
+            work/texture2d-raw/
+            work/sprite-crops/
+            unity-sprite-crop-report.json
+            unity-raw-object-index-report.json
+            unity-monobehaviour-assetstools-report.json
+            unity-monobehaviour-assetstools-preflight.json
+            unity-monobehaviour-il2cpp-field-schema-report.json
+            unity-monobehaviour-semantic-audit-report.json
+            unity-monobehaviour-pptr-targets-report.json
+            unity-fusion-recipes-report.json
+            unity-fusion-asset-dependency-report.json
+            unity-fusion-animation-dependency-report.json
+            il2cpp-fusion-gameplay-entrypoints-report.json
+            il2cpp-fusion-combat-dependency-report.json
+            unity-il2cpp-fusion-evidence-bridge-report.json
+            il2cpp-fusion-execution-chain-candidates-report.json
+            il2cpp-fusion-native-cross-reference-report.json
+            il2cpp-fusion-memory-access-map-report.json
+            il2cpp-fusion-register-provenance-report.json
+            il2cpp-fusion-cfg-dataflow-report.json
+            il2cpp-fusion-indirect-dispatch-shapes-report.json
+            work/il2cpp-dump/script.json
+            work/il2cpp-dump/dump.cs
+            work/il2cpp-input/global-metadata.dat
+            work/il2cpp-input/libil2cpp.so
+            il2cpp-fusion-interface-dispatch-layout-report.json
+            il2cpp-fusion-vtable-target-map-report.json
+            il2cpp-fusion-interface-target-map-report.json
+            il2cpp-fusion-lifecycle-ui-refinement-report.json
+            il2cpp-plant-lifecycle-override-native-report.json
+            il2cpp-plant-lifecycle-override-cfg-report.json
+            il2cpp-plant-lifecycle-override-cfg-refinement-report.json
+            work/il2cpp-dump/il2cpp.h
+            il2cpp-combat-core-reference-map-report.json
+            il2cpp-combat-core-dependency-centrality-report.json
+            il2cpp-combat-core-pairwise-interaction-report.json
+            il2cpp-combat-core-pipeline-candidates-report.json
+            il2cpp-combat-method-evidence-report.json
+            il2cpp-combat-core-method-inventory-report.json
+            unity-raw-animation-index-report.json
+            unity-animation-nested-report.json
+            unity-animation-curve-decode-report.json
+            unity-animation-hierarchy-report.json
+            unity-animation-controller-links-report.json
+            unity-animation-runtime-assignment-report.json
+            unity-plant-animation-runtime-report.json
+            unity-plant-animation-state-graph-report.json
+            unity-animation-relative-path-report.json
+            unity-animation-pptr-curve-report.json
+            unity-animation-sprite-binding-report.json
+            unity-plant-animation-state-sprite-report.json
+            unity-plant-animation-runtime-logic-report.json
+            unity-runtime-summary.txt
+            ios-port-feasibility-audit-report.json
+            unity-project-reconstruction-audit-report.json
+            unity-scene-reconstruction-report.json
+            unity-scene-il2cpp-bridge-report.json
+            unity-startup-lifecycle-report.json
+            unity-startup-chain-report.json
+            unity-startup-native-call-report.json
+            unity-startup-argument-flow-report.json
+            unity-startup-lifecycle-deep-report.json
+            unity-startup-bind-save-correlation-report.json
+            ios-lifecycle-reconstruction-spec.json
+            unity-startup-global-callers-report.json
+            il2cpp-runtime-index-report.json
+            il2cpp-gameplay-structure-report.json
+            il2cpp-gameplay-system-map-report.json
+            il2cpp-plant-runtime-catalog-report.json
+            unity-plant-asset-correlation-report.json
+            unity-plant-sprite-object-correlation-report.json
+            unity-plant-sprite-atlas-correlation-report.json
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 6

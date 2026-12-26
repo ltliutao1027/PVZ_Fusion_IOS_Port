@@ -1,0 +1,55 @@
+using NUnit.Framework;
+using PVZFusion.IOSPort.Core;
+using UnityEngine;
+
+namespace PVZFusion.IOSPort.Tests
+{
+    public sealed class PVZGridSpatialLayoutTests
+    {
+        [Test]
+        public void DefaultDirectionSigns_MapFromFirstCellCorner()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.zero, Vector3.zero, 5, 3, 2f, 1f);
+
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(2.1f, -1.1f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(1, 1), grid);
+        }
+
+        [Test]
+        public void ExplicitNegativeColumnAndPositiveRowDirections_AreRespected()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                new Vector3(10f, 20f, 0f),
+                Vector3.left, Vector3.up, 4, 4, 2f, 3f);
+
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(7f, 24f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(1, 1), grid);
+        }
+
+        [Test]
+        public void OutsideAndNegativeCoordinates_AreRejected()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 2, 2, 1f, 1f);
+
+            Vector2Int grid;
+            Assert.IsFalse(layout.TryGetGridFromPosition(new Vector3(-0.01f, 0f, 0f), out grid));
+            Assert.IsFalse(layout.TryGetGridFromPosition(new Vector3(2f, 0f, 0f), out grid));
+            Assert.IsFalse(layout.TryGetGridFromPosition(new Vector3(0f, 1f, 0f), out grid));
+        }
+
+        [Test]
+        public void CellCenterAndBounds_UseConfiguredDimensions()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                new Vector3(1f, 2f, 0f), Vector3.right, Vector3.down, 3, 2, 2f, 4f);
+
+            Assert.AreEqual(new Vector3(4f, -4f, 0f), layout.GetCellCenter(1, 1));
+            Bounds bounds = layout.GetCellBounds(1, 1);
+            Assert.AreEqual(new Vector3(2f, 4f, 0f), bounds.size);
+        }
+    }
+}

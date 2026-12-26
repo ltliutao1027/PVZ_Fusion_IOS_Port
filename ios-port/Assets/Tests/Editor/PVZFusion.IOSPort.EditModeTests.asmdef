@@ -1,0 +1,20 @@
+{
+  "name": "PVZFusion.IOSPort.EditModeTests",
+  "rootNamespace": "PVZFusion.IOSPort.Tests",
+  "references": [
+    "PVZFusion.IOSPort.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "versionDefines": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "noEngineReferences": false
+}
