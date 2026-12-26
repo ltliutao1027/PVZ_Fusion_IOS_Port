@@ -79,3 +79,12 @@ workflow = Path(".github/workflows/unity-assets-analysis.yml").read_text(encodin
 assert "Preflight IL2CPP-backed MonoBehaviour TypeTree generator" in workflow, "TypeTree generator must be preflighted before the long AssetRipper export"
 assert workflow.index("Preflight IL2CPP-backed MonoBehaviour TypeTree generator") < workflow.index("Download pinned AssetRipper Linux x64 release"), "TypeTree generator preflight must run before expensive AssetRipper work"
 assert "Functional MonoBehaviour TypeTree generation probe" in workflow or "Functional TypeTree probe passed" in workflow, "Preflight must exercise actual script-to-TypeTree generation before AssetRipper"
+
+assert 'if isinstance(value, dict):' in source and 'd = value' in source, "Raw PPtr dictionaries must be recognized"
+assert 'def resolve_pointer_target(source_file, pointer):' in source, "MonoScript PPtrs must resolve through the serialized object index"
+assert 'def read_monoscript_identity(source_file, pointer):' in source, "MonoScript identity must be read independently from MonoBehaviour TypeTree generation"
+assert 'for indexed_obj in objects:' in source, "The complete object index must exist before resolving cross-object pointers"
+assert 'script_info, script_object = read_monoscript_identity(fn, script_ptr)' in source
+assert '"mono_script_pointer_count":mono_script_pointer_count' in source
+assert '"mono_script_resolved_count":mono_script_resolved_count' in source
+assert '"mono_script_unresolved_count":max(0, mono_script_pointer_count - mono_script_resolved_count)' in source
