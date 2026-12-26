@@ -60,6 +60,9 @@ assert 'generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes
 assert 'env.typetree_generator = generator' in source, "Generated TypeTrees must be attached to the Unity environment"
 assert '"typetree_generator":typetree_generator_status' in source, "Generator availability and failures must be reported"
 assert '"typetree_error": safe_name(first_error)' in source, "Per-object TypeTree failures must be retained"
+assert 'active_generator = env.typetree_generator' in source and 'env.typetree_generator = None' in source, "Failed generated reads must retry the canonical base header without the generator"
+assert 'first_error_traceback = traceback.format_exc()' in source, "Generated TypeTree failures must retain a diagnostic traceback"
+assert '"mono_behaviour_typetree_failure_samples":typetree_failure_samples' in source, "Representative generated TypeTree failures must be included in the report"
 
 assert 'base_header_node = header_object._get_typetree_node()' in source, "Canonical MonoBehaviour header must be captured before generated reads"
 assert 'generated_node.m_Children = (' in source, "Generated TypeTree must retain the canonical Unity header alignment"
