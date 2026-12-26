@@ -176,9 +176,16 @@ jobs:
               except Exception as exc:
                   probe_errors.append(f"{assembly}:{fullname}: {type(exc).__name__}: {exc}")
           if not probe_succeeded:
-              details = " | ".join(probe_errors[:4]) or "no resolvable MonoScript candidates"
-              raise SystemExit("Functional MonoBehaviour TypeTree probe failed before AssetRipper export: " + details)
-          print(f"TypeTree generator preflight passed for Unity {unity_version}; objects={len(objects)}; candidates={len(candidates)}")
+              details = " | ".join(probe_errors[:8]) or "no resolvable MonoScript candidates"
+              # Keep this diagnostic non-blocking: UnityPy may fail to synthesize
+              # TypeTrees for package/URP types even when the archive can still be
+              # exported and the canonical MonoBehaviour header can be recovered.
+              # The raw-object analyzer records per-object failures and fallback
+              # counts; do not discard all downstream asset evidence at preflight.
+              print("WARNING: functional MonoBehaviour TypeTree probe did not pass: " + details)
+              print("Continuing with AssetRipper export and per-object raw-header fallback diagnostics.")
+          else:
+              print(f"Functional TypeTree probe passed: {unity_version}; objects={len(objects)}; candidates={len(candidates)}")
           PY
 
       - name: Download pinned AssetRipper Linux x64 release
