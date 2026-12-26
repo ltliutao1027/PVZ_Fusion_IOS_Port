@@ -84,3 +84,6 @@ jobs:
 
       - name: Verify full Unity object PPtr target resolver
         run: python3 scripts/test_unity_monobehaviour_pptr_targets.py
+
+      - name: Verify referenced MonoBehaviour component inventory
+        run: python3 scripts/test_prepare_unity_pptr_monobehaviour_inventory.py
