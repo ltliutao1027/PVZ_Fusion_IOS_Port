@@ -103,3 +103,9 @@ assert "def inherited_fields(schema, seen=None):" in schema_indexer
 assert "il2cpp_declared_fields_including_bases" in schema_indexer
 assert '"native_offsets_are_serialized_offsets": False' in schema_indexer
 assert "SerializeField" in schema_indexer and "SerializeReference" in schema_indexer
+
+assert "def generator_nodes_from_json(payload):" in source, "JSON node export fallback parser is missing"
+assert "original_get_nodes(assembly, fullname)" in source, "Raw TypeTree node export must remain the primary path"
+assert 'getattr(generator, "get_nodes_as_json", None)' in source, "JSON node export must be used when raw marshalling fails"
+assert '"json_fallback_success_count"' in source and '"json_fallback_failure_count"' in source
+assert '"typetree_node_export_diagnostics"' in source, "The raw-vs-JSON TypeTree export result must be reported"
