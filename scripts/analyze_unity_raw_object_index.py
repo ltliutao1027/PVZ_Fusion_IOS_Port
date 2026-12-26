@@ -86,13 +86,24 @@ def resolve_pointer_target(source_file, pointer):
     source = assets_file_objects.get(source_file)
     externals = getattr(source, "externals", []) if source is not None else []
     try:
-        external = externals[int(file_id) - 1]
-        for candidate in external_file_candidates(external):
+        external_index = int(file_id) - 1
+        external = externals[external_index]
+        candidates = external_file_candidates(external)
+        pointer_resolution_diagnostics[(source_file, file_id)] = {
+            "external_index_zero_based": external_index,
+            "externals_count": len(externals),
+            "external_candidates": candidates,
+            "external_record": compact_value(external),
+        }
+        for candidate in candidates:
             target = object_lookup.get((candidate, record["path_id"]))
             if target is not None:
                 return target
-    except (IndexError, TypeError, ValueError):
-        pass
+    except (IndexError, TypeError, ValueError) as exc:
+        pointer_resolution_diagnostics[(source_file, file_id)] = {
+            "externals_count": len(externals),
+            "error": type(exc).__name__ + ": " + safe_name(exc)[:200],
+        }
     return None
 
 def read_monoscript_identity(source_file, pointer):
@@ -275,6 +286,7 @@ scriptable_objects=[]
 mono_script_identity_index={}
 object_lookup={}
 assets_file_objects={}
+pointer_resolution_diagnostics={}
 # Build the complete (serialized file, path ID) index before resolving any PPtrs.
 for indexed_obj in objects:
     indexed_file_name = file_name(indexed_obj)
@@ -335,6 +347,9 @@ for obj in objects:
                     "path_id": safe_name(getattr(obj, "path_id", None)),
                     "script_pointer": script_pointer_record,
                     "target_found": script_object is not None,
+                    "external_resolution": pointer_resolution_diagnostics.get(
+                        (fn, script_pointer_record.get("file_id"))
+                    ),
                 })
             if not script_info and script_ptr is not None:
                 # Keep the old wrapper-based resolution as a secondary fallback.
@@ -712,6 +727,10 @@ report={
  "mono_script_resolved_count":mono_script_resolved_count,
  "mono_script_unresolved_count":max(0, mono_script_pointer_count - mono_script_resolved_count),
  "mono_script_unresolved_samples":mono_script_unresolved_samples,
+ "mono_script_external_resolution_diagnostics":[
+     {"assets_file":key[0],"file_id":key[1],"details":value}
+     for key,value in sorted(pointer_resolution_diagnostics.items())
+ ],
  "direct_component_mono_behaviour_count":direct_component_mono_behaviour_read_count,
  "direct_component_mono_behaviour_inventory_count":len(direct_component_mono_behaviours),
  "direct_component_mono_behaviour_identity_missing_count":direct_component_mono_behaviour_identity_missing_count,
