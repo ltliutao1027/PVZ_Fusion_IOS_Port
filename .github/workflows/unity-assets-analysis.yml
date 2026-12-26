@@ -371,9 +371,17 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_raw_object_index.py
           python3 scripts/analyze_unity_raw_object_index.py
 
+      - name: Download pinned Unity class database package
+        run: |
+          curl -fL --retry 3 \\
+            "https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk" \\
+            -o work/classdata.tpk
+          test -s work/classdata.tpk
+          echo "Pinned classdata.tpk size: $(stat -c%s work/classdata.tpk) bytes"
+
       - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
         if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
-        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json work/classdata.tpk
 
       - name: Map SpriteAtlas entries to textures and exported PNG candidates
         if: success()
