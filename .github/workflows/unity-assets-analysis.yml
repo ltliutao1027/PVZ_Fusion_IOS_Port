@@ -358,6 +358,16 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_raw_object_index.py
           python3 scripts/analyze_unity_raw_object_index.py
 
+      - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
+        if: success()
+        run: |
+          dotnet run --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- \\
+            work/unity-input/data.unity3d \\
+            work/il2cpp-input/global-metadata.dat \\
+            work/il2cpp-input/libil2cpp.so \\
+            unity-raw-object-index-report.json \\
+            unity-monobehaviour-assetstools-report.json
+
       - name: Map SpriteAtlas entries to textures and exported PNG candidates
         if: success()
         run: |
@@ -833,6 +843,7 @@ jobs:
             work/sprite-crops/
             unity-sprite-crop-report.json
             unity-raw-object-index-report.json
+            unity-monobehaviour-assetstools-report.json
             unity-monobehaviour-il2cpp-field-schema-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
