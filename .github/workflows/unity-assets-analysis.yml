@@ -95,6 +95,7 @@ jobs:
           from pathlib import Path
           import UnityPy
           from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+          from UnityPy.helpers.TypeTreeNode import TypeTreeNode
           env = UnityPy.load("work/unity-input/data.unity3d")
           objects = list(env.objects)
           if not objects:
@@ -108,9 +109,35 @@ jobs:
           missing = [name for name in required if not callable(getattr(generator, name, None))]
           if missing:
               raise SystemExit("TypeTreeGenerator API is missing: " + ", ".join(missing))
-          # Exercise real script-to-TypeTree generation before the expensive AssetRipper export.
-          env.typetree_generator = generator
+          # Mirror the canonical MonoBehaviour-root repair used by the real analyzer.
+          # Probing the raw generator here would reject the exact flat-node shape
+          # that the analyzer repairs before UnityPy attempts to dump raw nodes.
           candidates = [obj for obj in objects if getattr(getattr(obj, "type", None), "name", "") == "MonoBehaviour"]
+          if not candidates:
+              raise SystemExit("Unity archive contains no MonoBehaviour objects")
+          base_header_node = candidates[0]._get_typetree_node()
+          expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]
+          base_children = list(base_header_node.m_Children)
+          if [node.m_Name for node in base_children[:4]] != expected_header:
+              raise SystemExit("Unexpected canonical MonoBehaviour header")
+          original_get_nodes_up = generator.get_nodes_up
+          def repaired_get_nodes_up(assembly, fullname):
+              generated_node = original_get_nodes_up(assembly, fullname)
+              generated_children = list(generated_node.m_Children)
+              if [node.m_Name for node in generated_children[:4]] != expected_header:
+                  raise RuntimeError("generated MonoBehaviour header does not match canonical header")
+              base_name_index = next(i for i, node in enumerate(base_children) if node.m_Name == "m_Name")
+              generated_name_index = next(i for i, node in enumerate(generated_children) if node.m_Name == "m_Name")
+              root = TypeTreeNode(
+                  base_header_node.m_Level, base_header_node.m_Type, base_header_node.m_Name,
+                  0, 0, m_MetaFlag=base_header_node.m_MetaFlag,
+                  m_Children=base_children[:base_name_index + 1] + generated_children[generated_name_index + 1:],
+                  m_Index=base_header_node.m_Index,
+              )
+              generator.cache[(assembly, fullname)] = root
+              return root
+          generator.get_nodes_up = repaired_get_nodes_up
+          env.typetree_generator = generator
           probe_errors = []
           probe_succeeded = False
           for candidate in candidates[:24]:
