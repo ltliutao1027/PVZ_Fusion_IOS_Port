@@ -64,5 +64,39 @@ namespace PVZFusion.IOSPort.Tests
 
             Assert.AreEqual(new Vector2(-4f, 6f), _body.position);
         }
+        
+        [Test]
+        public void AdvanceFixedStep_IntegratesAccelerationAndPublishesVelocity()
+        {
+            _movement.Velocity = new Vector2(2f, -1f);
+            _movement.Acceleration = new Vector2(3f, 4f);
+
+            Assert.IsTrue(_movement.AdvanceFixedStep(0.5f));
+
+            Assert.AreEqual(new Vector2(3.5f, 1f), _movement.Velocity);
+            Assert.AreEqual(new Vector2(3.5f, 1f), _body.velocity);
+        }
+
+        [Test]
+        public void AdvanceFixedStep_WhenMovementDisabled_StopsBodyWithoutChangingStoredVelocity()
+        {
+            _movement.Velocity = new Vector2(2f, 3f);
+            _movement.Acceleration = new Vector2(5f, 7f);
+            _body.velocity = new Vector2(8f, 9f);
+            _movement.CanMove = false;
+
+            Assert.IsTrue(_movement.AdvanceFixedStep(1f));
+
+            Assert.AreEqual(new Vector2(2f, 3f), _movement.Velocity);
+            Assert.AreEqual(Vector2.zero, _body.velocity);
+        }
+
+        [Test]
+        public void AdvanceFixedStep_WhenBodyIsMissing_ReturnsFalse()
+        {
+            _movement.Body = null;
+
+            Assert.IsFalse(_movement.AdvanceFixedStep(0.02f));
+        }
     }
 }

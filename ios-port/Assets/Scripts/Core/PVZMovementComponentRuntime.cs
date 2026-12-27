@@ -3,9 +3,9 @@ using UnityEngine;
 namespace PVZFusion.IOSPort.Core
 {
     /// <summary>
-    /// Port-side movement adapter for the verified native MovementComponent.Move
-    /// operation. Velocity/acceleration ticking is intentionally not implemented
-    /// until its native FixedUpdate semantics are fully recovered.
+    /// Port-side adapter for the verified native MovementComponent operations.
+    /// Fixed-step velocity integration mirrors the recovered native instructions.
+    /// Native grid-cell synchronization remains a separate integration task.
     /// </summary>
     public sealed class PVZMovementComponentRuntime : PVZEntityComponentRuntime
     {
@@ -22,6 +22,42 @@ namespace PVZFusion.IOSPort.Core
         {
             get { return _canMove; }
             set { _canMove = value; }
+        }
+
+        [SerializeField] private Vector2 _velocity;
+        [SerializeField] private Vector2 _acceleration;
+
+        public Vector2 Velocity
+        {
+            get { return _velocity; }
+            set { _velocity = value; }
+        }
+
+        public Vector2 Acceleration
+        {
+            get { return _acceleration; }
+            set { _acceleration = value; }
+        }
+
+        /// <summary>
+        /// Mirrors MovementComponent.OnFixedUpdate: integrate acceleration into
+        /// the stored velocity, then publish it to Rigidbody2D. When movement is
+        /// disabled, the native branch publishes a zero velocity.
+        /// </summary>
+        public bool AdvanceFixedStep(float deltaTime)
+        {
+            if (_rigidbody == null)
+                return false;
+
+            if (!_canMove)
+            {
+                _rigidbody.velocity = Vector2.zero;
+                return true;
+            }
+
+            _velocity += _acceleration * deltaTime;
+            _rigidbody.velocity = _velocity;
+            return true;
         }
 
         /// <summary>
