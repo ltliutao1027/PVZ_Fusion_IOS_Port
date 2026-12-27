@@ -1,0 +1,108 @@
+{
+  "title": "Recovered original board coordinate conversion and camera input behavior",
+  "source": {
+    "run": "Focused camera and pointer IL2CPP disassembly #1",
+    "run_id": 52126468478,
+    "artifact_id": 17982502757,
+    "binary": "PVZ_Fusion_4.2_AZ.apk ARM64 libil2cpp.so",
+    "warning": "All addresses are Android ARM64 RVAs, not iOS addresses. Global float values remain symbolic until mapped to original data."
+  },
+  "column_mapping": {
+    "method": "Mouse.GetColumnFromX(float x)",
+    "rva": "0x244c7f8",
+    "logic": [
+      "If x < global_float[0xcf4000+0x18], return column 0.",
+      "Otherwise compute trunc((x + global_float[0xcf3000+0xe2c) / global_float[0xcf3000+0x864).",
+      "Clamp only the upper bound to Board.columns - 1; Board column count is read at offset 0x154 and decremented by one."
+    ],
+    "center_x": "column * global_float[0xcf3000+0x864] + global_float[0xcf3000+0xe64]",
+    "status": "formula recovered; serialized/global float values not yet resolved"
+  },
+  "row_mapping": {
+    "method": "Mouse.GetRowFromY(float x, float y)",
+    "rva": "0x244c8a4",
+    "board_mode_flag_offset": "0x268",
+    "board_row_count_offset": "0x150",
+    "branches": [
+      {
+        "when": "board mode flag is true and x <= 1.5",
+        "result": "return row 0"
+      },
+      {
+        "when": "board mode flag is true and x > 1.5 and y <= global_float[0xcf3000+0x818]",
+        "result": "return row 0"
+      },
+      {
+        "when": "board mode flag is true and x > 1.5 and y > global_float[0xcf3000+0x818]",
+        "result": "clamp(trunc((4.0 - y) / global_float[0xcf3000+0xe68]), 0, row_count - 1)"
+      },
+      {
+        "when": "board mode flag is false and row_count == 6 and y > global_float[0xcf3000+0x818]",
+        "result": "return row 0"
+      },
+      {
+        "when": "board mode flag is false and row_count == 6 and y <= global_float[0xcf3000+0x818]",
+        "result": "clamp(trunc((global_float[0xcf3000+0x818] - y) / global_float[0xcf3000+0xe68]), 0, 5)"
+      },
+      {
+        "when": "board mode flag is false and row_count != 6 and y > global_float[0xcf3000+0x818]",
+        "result": "return row 0"
+      },
+      {
+        "when": "board mode flag is false and row_count != 6 and y <= global_float[0xcf3000+0x818]",
+        "result": "clamp(trunc((global_float[0xcf3000+0x818] - y) / global_float[0xcf3000+0xb10]), 0, row_count - 1)"
+      }
+    ],
+    "additional_special_case": "In the board-mode-true branch with x <= 1.5, the native code computes an intermediate from x * global_float[0xcf3000+0xa74] + y - 0.5 and compares it with global_float[0xcf3000+0xc74]; the row conversion then uses global_float[0xcf3000+0xa00]. This branch's complete return edge and exact numeric values need a second pass before implementation.",
+    "center_y": "For board mode true: global_float[0xcf3000+0xe18] - row * global_float[0xcf3000+0xe68]. For board mode false: same origin minus row * (global_float[0xcf3000+0xe68] when row_count==6, otherwise global_float[0xcf3000+0xb10]).",
+    "status": "major branches recovered; special x<=1.5 branch and numeric constants still require confirmation"
+  },
+  "pointer_update": {
+    "method": "Mouse.Update()",
+    "rva": "0x244bd1c",
+    "behavior": [
+      "Updates held-item drawing and plant preview before coordinate conversion.",
+      "Reads pointer world coordinates into fields at offsets 0x98 and 0x9c.",
+      "Calls GetColumnFromX and GetRowFromY; stores column and row at offsets 0x28 and 0x2c.",
+      "Computes cell center using GetBoxXFromColumn and GetBoxYFromRow; stores coordinates at offsets 0x30 and 0x34.",
+      "The coordinate conversion is therefore centralized in these methods; iOS touch should feed the same world-coordinate conversion boundary."
+    ],
+    "status": "confirmed"
+  },
+  "camera_drag": {
+    "method": "CamaraFollowMouse.Update()",
+    "rva": "0x2463104",
+    "behavior": [
+      "Input.GetMouseButtonDown(0) begins following and records ScreenToWorldPoint(mousePosition) in lastMousePosition (field offset 0x34).",
+      "Input.GetMouseButtonUp(0) ends following.",
+      "While following, obtains current pointer world position, subtracts the stored anchor, scales movement by moveSpeed (offset 0x20) and deltaTime, then applies the inverse displacement to camera transform.",
+      "Calls AdjustCameraPosition after camera movement and refreshes the stored pointer anchor.",
+      "Scene values: moveSpeed=300; minPosition=(-17,-21); maxPosition=(42,9).",
+      "AdjustCameraPosition clamps camera center using min/max plus/minus half viewport extents derived from orthographic size and aspect."
+    ],
+    "zoom": "Update also reads an Input axis and changes orthographic size. The axis string/value mapping has not been resolved; do not guess its name or replace it with pinch zoom without a deliberate porting decision.",
+    "status": "drag and clamp behavior confirmed; zoom input identity unresolved"
+  },
+  "camera_control": {
+    "methods": {
+      "Selecting": "0x3f0956c",
+      "Idle": "0x3f09618",
+      "SelectingMoveNext": "0x3f09c94",
+      "IdleMoveNext": "0x3f097d8"
+    },
+    "behavior": [
+      "Selecting() and Idle() are async UniTask wrappers that construct their corresponding state machines and invoke MoveNext.",
+      "Previously extracted Animator controller has idle/selecting plus two transition states; idle->idleToSelecting is triggered by parameter selecting, selecting->selectingToIdle by idle, and transitions complete at exit time 1.",
+      "Focused disassembly found no direct BL calls to Selecting() or Idle() inside the four focused owners (Mouse, CamaraFollowMouse, CameraControl, InitBoard).",
+      "External call sites may use async state machines, virtual/interface dispatch, delegates, or other methods not included in the focused artifact."
+    ],
+    "status": "method behavior and state machine confirmed; external caller chain unresolved"
+  },
+  "ios_porting_constraints": [
+    "Use UITouch begin/move/end as the pointer lifecycle equivalent, but retain world-space anchor updates and moveSpeed*deltaTime behavior.",
+    "Keep tap/placement separate from camera drag arbitration; do not turn every touch into a click.",
+    "Do not hardcode row/column dimensions or board mode; derive from reconstructed board configuration.",
+    "Do not implement the unresolved special row branch or zoom axis by guesswork.",
+    "Translate formulas, not Android RVA addresses, into the iOS codebase."
+  ]
+}
