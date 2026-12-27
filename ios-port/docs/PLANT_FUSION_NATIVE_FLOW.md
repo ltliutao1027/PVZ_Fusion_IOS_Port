@@ -3,8 +3,8 @@
 Source: focused IL2CPP native disassembly artifact from workflow run #5, commit
 `3afd8fb055925522e467d4408c4063e94ad5e24d`.
 
-This note records call-flow facts visible in the ARM64 disassembly. It does not
-claim Unity Editor compilation or runtime validation.
+This note records call-flow facts visible in the ARM64 disassembly and metadata.
+It does not claim Unity Editor compilation or runtime validation.
 
 ## Confirmed call flow
 
@@ -12,21 +12,40 @@ claim Unity Editor compilation or runtime validation.
   both resolve a target through `PlacementPreview.GetPlacementGrid` and enter
   `EntityManager.CreatePlant`.
 - `EntityManager.CreatePlant(Board, PlantType, int, int)` at RVA `0x3f14d70`
-  validates/resolves the target grid and then calls
-  `EntityManager.CreateResolvedPlant` at RVA `0x3f1b130`.
-- The fusion lookup itself is not implemented in the short
-  `CreatePlant` wrapper. The grid-side method
-  `Grid.FindFusionTarget(PlantType, PlantEntity, out PlantType)` at RVA
-  `0x3efa318` performs candidate discovery and calls
+  resolves the target and enters `EntityManager.CreateResolvedPlant` at RVA
+  `0x3f1b130`.
+- The grid-side method `Grid.FindFusionTarget(PlantType, PlantEntity, out PlantType)`
+  at RVA `0x3efa318` discovers candidate plants and calls
   `EntityManager.TryGetFusionResult` at RVA `0x3f1af40`.
 - `TryGetFusionResult` constructs a `ValueTuple<PlantType, PlantType>` from
-  the incoming and existing plant types and queries the manager's
-  `fusionRecipes` dictionary (field offset `0x48`). A successful dictionary
-  lookup writes the resolved result type through the out parameter.
-- `Grid.FindFusionTarget` walks the grid's plant candidates, filters candidates
-  before querying the recipe, and returns the selected target while writing the
-  resolved plant type. The native code also checks target/candidate state and
-  runs placement-related checks before accepting the result.
+  incoming and existing types, then queries the manager's
+  `fusionRecipes` dictionary (field offset `0x48`).
+
+## Fusion recipe data model and directionality
+
+The IL2CPP metadata defines a dedicated ScriptableObject:
+
+- `PlantFusionRecipes` (TypeDefIndex 14248), asset menu
+  `配置文件/植物融合配方`, with `List<PlantFusionRecipes.Recipe> recipes`
+  at field offset `0x18`.
+- `PlantFusionRecipes.Recipe` (TypeDefIndex 14247) contains:
+  - `incoming`: the plant held by the player;
+  - `existing`: the plant on the target grid that may be replaced;
+  - `result`: the resulting plant type;
+  - `unordered`: when enabled, the two input plants may be swapped.
+- The `EntityManager` constructor creates the `fusionRecipes` dictionary,
+  obtains the recipe asset/list, iterates its recipe entries, and inserts the
+  incoming/existing key with the result value.
+- The constructor's native loop checks the recipe's `unordered` flag and, when
+  set, also inserts the reversed existing/incoming key with the same result.
+  Therefore the runtime dictionary uses ordered tuple keys, but recipe assets
+  can explicitly opt into symmetric matching. Recipes without that flag remain
+  direction-sensitive.
+- `TryGetFusionResult` itself performs the dictionary lookup; it does not
+  independently infer symmetry.
+
+This resolves the earlier uncertainty: symmetry is data-driven per recipe, not
+an automatic property of every fusion pair.
 
 ## Plant movement
 
@@ -37,11 +56,10 @@ claim Unity Editor compilation or runtime validation.
   the move can be resolved against the destination contents.
 - When the move resolves through the destination, `MovePlant` calls
   `CreateResolvedPlant`, passing the destination result, replaced entity,
-  and moving entity. Otherwise the function follows a separate ordinary
-  repositioning path.
-- `CreateResolvedPlant` is therefore the shared entity-construction/replacement
-  path used by normal planting and resolved moves. Its full side effects still
-  need to be mapped before reimplementation.
+  and moving entity. Otherwise it follows a separate ordinary repositioning path.
+- `CreateResolvedPlant` is the shared entity-construction/replacement path
+  used by normal planting and resolved moves. Its full side effects still need
+  to be mapped before reimplementation.
 
 ## Relevant RVAs
 
@@ -57,13 +75,12 @@ claim Unity Editor compilation or runtime validation.
 
 ## Still unresolved
 
-1. Extract the complete fusion recipe table and confirm whether recipe keys are
-   direction-sensitive or normalized. The current native evidence shows an
-   ordered tuple lookup; it does not prove symmetric recipes.
+1. Extract the actual serialized `PlantFusionRecipes` asset contents to obtain
+   the complete list of plant pairs and result types.
 2. Fully map `CreateResolvedPlant` side effects: replaced-plant cleanup,
    moving-plant cleanup, entity initialization, grid occupancy, effects, and
    resource/cost changes.
 3. Map the candidate ordering and every rejection condition in
    `Grid.FindFusionTarget`.
-4. Validate the reconstructed rules against Unity runtime behavior and actual
-   game assets. Static disassembly and scaffold CI are not runtime tests.
+4. Validate reconstructed rules against Unity runtime behavior and actual game
+   assets. Static disassembly and scaffold CI are not runtime tests.
