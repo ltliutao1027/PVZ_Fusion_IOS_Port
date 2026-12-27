@@ -146,33 +146,56 @@ namespace PVZFusion.IOSPort.Core
             if (!TryLoadPrefab(plantType, out prefab, out error))
                 return false;
 
-            GameObject created = UnityEngine.Object.Instantiate(
-                prefab, worldPosition, worldRotation, parent);
-            PVZPlantEntityRuntimeHost entityHost =
-                created.GetComponent<PVZPlantEntityRuntimeHost>();
-            if (entityHost == null)
-                entityHost = created.AddComponent<PVZPlantEntityRuntimeHost>();
-
-
-            PVZRuntimePlantLifecycleBridge bridge =
-                created.GetComponent<PVZRuntimePlantLifecycleBridge>();
-            if (bridge == null)
-                bridge = created.AddComponent<PVZRuntimePlantLifecycleBridge>();
-
-            if (!bridge.Initialize(adapter, plantType) ||
-                !entityHost.SetGridPosition(
-                    bridge.Record.Handle.Column, bridge.Record.Handle.Row) ||
-                !bridge.BindEntityLifecycle(entityHost))
+            GameObject stagingRoot = new GameObject("PVZPlantFactoryStaging");
+            stagingRoot.SetActive(false);
+            GameObject created = null;
+            PVZRuntimePlantLifecycleBridge bridge = null;
+            try
             {
-                bridge.NotifyRemoved();
-                UnityEngine.Object.Destroy(created);
-                error = "Plant instance was created, but runtime registration or lifecycle binding failed.";
+                created = UnityEngine.Object.Instantiate(
+                    prefab, worldPosition, worldRotation, stagingRoot.transform);
+
+                PVZPlantEntityRuntimeHost entityHost =
+                    created.GetComponent<PVZPlantEntityRuntimeHost>();
+                if (entityHost == null)
+                    entityHost = created.AddComponent<PVZPlantEntityRuntimeHost>();
+
+                bridge = created.GetComponent<PVZRuntimePlantLifecycleBridge>();
+                if (bridge == null)
+                    bridge = created.AddComponent<PVZRuntimePlantLifecycleBridge>();
+
+                if (!bridge.Initialize(adapter, plantType) ||
+                    !entityHost.SetGridPosition(
+                        bridge.Record.Handle.Column, bridge.Record.Handle.Row) ||
+                    !bridge.BindEntityLifecycle(entityHost))
+                {
+                    bridge.NotifyRemoved();
+                    UnityEngine.Object.Destroy(created);
+                    error = "Plant instance was created, but runtime registration or lifecycle binding failed.";
+                    return false;
+                }
+
+                created.transform.SetParent(parent, true);
+                UnityEngine.Object.Destroy(stagingRoot);
+                stagingRoot = null;
+                instance = created;
+                error = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                if (bridge != null)
+                    bridge.NotifyRemoved();
+                if (created != null)
+                    UnityEngine.Object.Destroy(created);
+                error = "Plant instance creation failed: " + exception.Message;
                 return false;
             }
-
-            instance = created;
-            error = null;
-            return true;
+            finally
+            {
+                if (stagingRoot != null)
+                    UnityEngine.Object.Destroy(stagingRoot);
+            }
         }
     }
 }
