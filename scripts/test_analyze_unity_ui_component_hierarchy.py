@@ -8,14 +8,14 @@ SPEC.loader.exec_module(M)
 
 class Type(Enum):
     GameObject = 1
-    RectTransform = 2
-    CanvasRenderer = 3
-    Sprite = 4
+    RectTransform = 224
+    CanvasRenderer = 222
+    Sprite = 213
 class Assets:
     name = "resources.assets"
 class Obj:
     def __init__(self, path_id, kind, data):
-        self.path_id, self.type, self.assets_file, self.data = path_id, Type(kind), Assets(), data
+        self.path_id, self.type, self.assets_file, self.data = path_id, Type[kind], Assets(), data
     def read(self): return self.data
 class PPtr:
     __slots__ = ("m_PathID", "m_FileID")
