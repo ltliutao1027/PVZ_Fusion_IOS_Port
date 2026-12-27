@@ -24,6 +24,13 @@ This document records the NewPVZ runtime contract recovered from the IL2CPP meta
 - `Board` (NewPVZ TypeDefIndex 14255) owns plant/zombie/bullet/particle collections and exposes `RegisterPlant(PlantEntity)` RVA `0x3F03618`.
 - `EntityManager.CreatePlant` RVA `0x3F14D70`; `CreateResolvedPlant` RVA `0x3F1B130`.
 
+## Resource initialization evidence
+
+- `EntityManager.InitPlantData()` (`0x3F1ACF0`) calls the IL2CPP generic instantiation of `Resources.LoadAll<T>(string)` and iterates the returned asset array. For each non-null entry it reads the `PlantDataAsset.thePlantType` value and inserts the asset into `EntityManager.plantDatas` (field offset `0x20`) keyed by that enum value.
+- `EntityManager` constructor (`0x3F1A538`) invokes `InitPlantData` and `InitZombieData` after constructing its dictionaries. This establishes that PlantData assets are discovered from a Resources path at runtime, rather than being inferred from preview filenames.
+- The exact Resources path is held in an IL2CPP string field and is not printed in the current instruction report. The next extraction artifact will retain Il2CppDumper's `stringliteral.json` so the path and related resource-name literals can be correlated with the static initialization code.
+- This does not yet explain how `plantPrefabs` (field offset `0x10`) is populated. Its dictionary is consumed by `CreateResolvedPlant`, but its loading/assignment path still needs to be traced. Do not substitute the similarly named `_previews` JSON files for those GameObject references.
+
 ## Confirmed creation responsibilities
 
 The recovered call graph and CreateResolvedPlant disassembly establish that fusion replacement is not an integer-only grid mutation. The resolved-plant path uses the result's prefab and PlantData, initializes the entity's board/type/cell/world placement and sorting, creates runtime data components, applies sleeping state, emits particle/sound effects, retires replaced/moving entities, registers the new plant with Board, and sends PlantPlaced notification. Branch-specific ordering and failure cleanup still need parity verification.
