@@ -320,7 +320,10 @@ namespace PVZFusion.IOSPort.Core
         {
             if (!IsRegistered(committedRecord))
                 return false;
-            if (replacedRecord != null && IsRegistered(replacedRecord))
+            if (replacedRecord != null &&
+                (IsRegistered(replacedRecord) ||
+                 replacedRecord.Handle.Column != committedRecord.Handle.Column ||
+                 replacedRecord.Handle.Row != committedRecord.Handle.Row))
                 return false;
 
             if (!_board.UnregisterPlant(committedRecord.Handle))
