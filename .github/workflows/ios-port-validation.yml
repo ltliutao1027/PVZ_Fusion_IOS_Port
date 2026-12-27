@@ -62,6 +62,9 @@ jobs:
       - name: Verify serialized scene reconstruction baseline
         run: python3 scripts/test_scene_reconstruction_baseline.py
 
+      - name: Verify scene transform and component reconstruction evidence
+        run: python3 scripts/test_scene_component_reconstruction.py
+
       - name: Verify legacy scene save-once lifecycle contracts
         run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
 
