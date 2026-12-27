@@ -213,3 +213,8 @@ The Board adapter emits `DefeatTransitionRequested` after writing Defeat. This i
 For negative columns, a zombie attached to a Board is offered to `Board.TryLoseFromZombie`; a true result preserves the zombie and returns early. A false result, a non-zombie, or a missing Board proceeds to entity removal. For the right edge, removal occurs only when column is greater than the configured Board boundary. A missing-Board fallback is used only when explicitly supplied; the native fallback operand remains unresolved.
 
 Movement invokes this raw-coordinate path after direct Move and fixed-step synchronization. Boundary tests now cover default row projection, injected row suppression, non-threat zombie removal, exiting-Board rejection, already-defeated Board preservation, threat-AI defeat transition, non-zombie left removal, inclusive right-boundary comparison, and explicit null-Board fallback. The exact cached row-suppression type and null-Board fallback source remain open reverse-engineering items.
+
+
+## Direct Movement boundary path correction
+
+The direct `PVZMovementComponentRuntime.TryMove` path now invokes `TryProcessRawGridPosition`, matching the fixed-step path. Previously, direct Move still called the valid-cell-only `TryUpdateGridPosition`, which rejected negative columns before the Board policy could run. A regression test now drives a direct move across the left boundary and asserts that the raw column is published and the non-zombie entity is removed by policy.
