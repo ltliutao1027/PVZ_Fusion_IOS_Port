@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_il2cpp_native_disassembly import TARGET_TYPES, parse_target_methods
 
-required = {"Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager"}
+required = {"Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager", "InputManager"}
 assert required <= TARGET_TYPES
 sample = """
 public class Mouse // TypeDefIndex: 2455
@@ -25,7 +25,7 @@ public bool TryGetGridFromScreenPoint(Camera camera, Vector3 screenPosition, out
 public Vector3 GetPositionFromGrid(int column, int row) { }
 }
 }
-public class CameraControl // TypeDefIndex: 14269
+public class InputManager // TypeDefIndex: 14225\n{\n// RVA: 0x3EFB508 Offset: 0x3EFB508 VA: 0x3EFB508\nprivate void UpdateMouseGrid() { }\n}\npublic class CameraControl // TypeDefIndex: 14269
 {
 // RVA: 0x3F0956C Offset: 0x3F0956C VA: 0x3F0956C
 public UniTask Selecting() { }
