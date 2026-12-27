@@ -5,6 +5,15 @@ using UnityEngine;
 namespace PVZFusion.IOSPort.Core
 {
     /// <summary>
+    /// Values recovered from NewPVZ.Team.
+    /// </summary>
+    public enum PVZEntityTeam
+    {
+        Player = 0,
+        AI = 1
+    }
+
+    /// <summary>
     /// Port-side reconstruction of the shared GameEntity ownership boundary.
     /// Board/row/column/dying/component concepts are grounded in the IL2CPP
     /// field layout; this class does not claim native runtime parity.
@@ -18,6 +27,7 @@ namespace PVZFusion.IOSPort.Core
 
         public int TheColumn { get; private set; }
         public int TheRow { get; private set; }
+        public PVZEntityTeam Team { get; set; }
         public bool IsDead { get; protected set; }
         public bool IsRemoved { get; private set; }
         public int ComponentCount { get { return _components.Count; } }

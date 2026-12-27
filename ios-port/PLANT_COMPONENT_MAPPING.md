@@ -181,3 +181,17 @@ The earlier uncertainty about the right-edge branch's predicate is resolved: it 
 The negative-column path's runtime type check uses the cached ZombieEntity type. When the entity is a ZombieEntity, native code invokes `Board.TryLoseFromZombie`; a true result returns early, while false continues to entity removal. This method's guards include Board boolean offset `0x98`, zombie `IsThreat` (RVA `0x3F20EA4`), and zombie state at offset `0x38`. The Board state at offset `0x80` is set to `5` only on a later guarded branch. Those fields are not yet represented as named port state.
 
 The port now exposes `PVZGridSpatialLayout.TryGetRawGridFromPosition`, which computes signed floor-based coordinates without applying board bounds, while retaining `TryGetGridFromPosition` as the in-bounds convenience API. Tests cover a negative column and a right-edge column. This is a projection primitive only: MovementComponent still does not publish raw out-of-board coordinates or execute Board removal/loss policy until a Board adapter is implemented.
+
+
+## Board.TryLoseFromZombie: recovered semantic field names
+
+A field-layout cross-check against the exact `NewPVZ.Board` and base `GameEntity` declarations resolves the important offsets used by `Board.TryLoseFromZombie` (RVA `0x3F02374`):
+
+- `Board + 0x98` is `isExiting`; the method returns false when it is true.
+- `ZombieEntity + 0x38` is the inherited `GameEntity.team` field. `Team.AI = 1`; the method requires this value.
+- `ZombieEntity.get_IsThreat()` (RVA `0x3F20EA4`) returns false immediately when inherited `GameEntity.dying` at `+0x68` is true or `ZombieEntity.HasLostHead` at `+0xEE` is true. Otherwise it delegates to another helper at RVA `0x497FCE8`, whose full semantic contract is not yet resolved.
+- `Board + 0x80` is `BoardStatus`: `InGame = 2`, `Defeat = 5`. When the prior guards pass and status is InGame, the method writes Defeat and executes additional board/UI/level side effects. If status is already Defeat, the final comparison also returns true. Other statuses return false.
+
+Thus the observed return contract is: reject exiting boards, null/non-threatening/non-AI zombies; return true when the board is already in Defeat or when the guarded InGame-to-Defeat path succeeds; otherwise false. The transition path contains further null-guarded calls and side effects (including a board-level entity action, gameplay/UI callbacks, and a coroutine/tween path) and must not be replaced with a bare host `NotifyDeath` or a generic game-over flag.
+
+The port now declares `PVZEntityTeam.Player = 0` and `PVZEntityTeam.AI = 1` on `PVZGameEntityRuntimeHost`, exposing the verified inherited team field for later Board policy integration. This is data parity only; `TryLoseFromZombie` and its side effects remain unimplemented.
