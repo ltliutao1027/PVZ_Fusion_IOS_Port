@@ -63,15 +63,17 @@ Confirmed managed/native entry points:
 - `NewPVZ.Game.BoardInput.OnUpdate()`: RVA `0x3f39e4c`. It dispatches update to the active input object through the active input slot; the native body also polls mouse-button transitions and dispatches the corresponding virtual input callbacks.
 - `BoardInput.ChangeInputType(InputType, object)`: RVA `0x3f355e8`. This is the input-mode transition entry point used by card selection and input subclasses.
 - `Input_Planting.MouseLeftDown(BoardInput)`: RVA `0x3f3b0b8`. It immediately delegates to `Input_Planting.PlaceAtScreenPoint` at RVA `0x3f3b0e4`.
-- `Input_Planting.PlaceAtScreenPoint` calls `PlacementPreview.GetPlacementGrid(screenPosition, out PlantType)` at RVA `0x3f3fc54`. It rejects missing preview/grid results and runs additional state/availability checks before dispatching the selected plant placement path. The final placement operation reaches the board/grid-side native helper at RVA `0x3f14d70`; its semantic name and full downstream fusion/occupancy behavior still need a separate caller/callee trace.
-- `Input_FusionShortcut.MouseLeftDown`: RVA `0x3f3d430`, delegates to its own `PlaceAtScreenPoint` at RVA `0x3f3d45c`. That path obtains a placement grid, checks the shortcut/target state, and invokes a distinct grid-side helper at RVA `0x3f14d70` before clearing/changing the input mode.
+- `Input_Planting.PlaceAtScreenPoint` calls `PlacementPreview.GetPlacementGrid(screenPosition, out PlantType)` at RVA `0x3f3fc54`. It rejects missing preview/grid results and runs additional state/availability checks before dispatching the selected plant placement path. The final placement operation calls `EntityManager.CreatePlant(Board, PlantType, column, row)` at RVA `0x3f14d70`. Its downstream fusion/occupancy behavior is not yet fully decoded.
+- `Input_FusionShortcut.MouseLeftDown`: RVA `0x3f3d430`, delegates to its own `PlaceAtScreenPoint` at RVA `0x3f3d45c`. That path obtains a placement grid, checks the shortcut/target state, and invokes `EntityManager.CreatePlant` at RVA `0x3f14d70` before clearing/changing the input mode.
 - `PlacementPreview.GetPlacementGrid(Vector2, out PlantType)` at RVA `0x3f3fc54` is shared by normal plant placement and the fusion shortcut path. It checks pointer/UI and preview state before returning a grid; do not replace this with the hover-only `InputManager.theMouseGrid`.
-- `Input_Planting_zombie.MouseLeftDown` at RVA `0x3f3a300` follows a separate preview/grid validation path and calls a different board helper at RVA `0x3f1c404`.
+- `Input_Planting_zombie.MouseLeftDown` at RVA `0x3f3a300` follows a separate preview/grid validation path and calls `EntityManager.CreateZombie(Board, ZombieType, column, row)` at RVA `0x3f1c404`.
 - `Input_Glove.ClickAt` at RVA `0x3f3dd08` is a separate plant-pickup/move interaction and uses its own target/board path.
 
 Important distinction: the card's `OnPointerDown` handler (RVA `0x3f35478`) is the card selection route; it validates card availability/cooldown and transitions BoardInput to the selected input type. The world placement click is then handled by the active `Input_Planting` object's `MouseLeftDown`, not by treating card pointer-down as the final placement event.
 
-This recovers the key screen-touch-to-placement entry path, but not yet the complete semantic contract for the final grid helper, plant occupancy/fusion resolution, or the exact scene object that supplies the board plane. The method code is Android ARM64 analysis evidence and must be mapped to the iOS Unity runtime rather than copied as platform machine code.
+This recovers the key screen-touch-to-placement entry path, but not yet the complete semantic contract for the final grid helper, plant occupancy/fusion resolution, or the exact scene object that supplies the board plane. The next focused extraction will include `EntityManager.TryGetFusionResult` (RVA `0x3f1af40`), `CreateResolvedPlant` (RVA `0x3f1b130`), `CreatePlant`, `TryResolvePlantMove`, `MovePlant`, and the NewPVZ `Grid`/`Board` methods. This is needed to distinguish direct placement, replacement, fusion-result lookup, and moving-plant behavior.
+
+The method code is Android ARM64 analysis evidence and must be mapped to the iOS Unity runtime rather than copied as platform machine code.
 
 ### Remaining plane-source uncertainty
 
