@@ -26,14 +26,14 @@
     "branches": [
       {
         "when": "board mode flag is true and x <= 1.5",
+        "result": "Use the special x/y mapping: t = x * global_float[0xcf3000+0xa74] + y - 0.5; if t > global_float[0xcf3000+0xc74], return row 0; otherwise convert (global_float[0xcf3000+0xc74] - t) / global_float[0xcf3000+0xa00] to int. The exceptional infinity path is unusual and must be preserved only after exact constant/value validation."
+      },
+      {
+        "when": "board mode flag is true and x > 1.5 and y > global_float[0xcf3000+0x818]",
         "result": "return row 0"
       },
       {
         "when": "board mode flag is true and x > 1.5 and y <= global_float[0xcf3000+0x818]",
-        "result": "return row 0"
-      },
-      {
-        "when": "board mode flag is true and x > 1.5 and y > global_float[0xcf3000+0x818]",
         "result": "clamp(trunc((4.0 - y) / global_float[0xcf3000+0xe68]), 0, row_count - 1)"
       },
       {
@@ -53,7 +53,7 @@
         "result": "clamp(trunc((global_float[0xcf3000+0x818] - y) / global_float[0xcf3000+0xb10]), 0, row_count - 1)"
       }
     ],
-    "additional_special_case": "In the board-mode-true branch with x <= 1.5, the native code computes an intermediate from x * global_float[0xcf3000+0xa74] + y - 0.5 and compares it with global_float[0xcf3000+0xc74]; the row conversion then uses global_float[0xcf3000+0xa00]. This branch's complete return edge and exact numeric values need a second pass before implementation.",
+    "additional_special_case": "For board mode true with x <= 1.5, native code computes t = x * global_float[0xcf3000+0xa74] + y - 0.5. If t > global_float[0xcf3000+0xc74], return row 0; otherwise convert (global_float[0xcf3000+0xc74] - t) / global_float[0xcf3000+0xa00] to int. The unusual infinity conversion edge must be checked before implementation. Exact numeric values remain unresolved.",
     "center_y": "For board mode true: global_float[0xcf3000+0xe18] - row * global_float[0xcf3000+0xe68]. For board mode false: same origin minus row * (global_float[0xcf3000+0xe68] when row_count==6, otherwise global_float[0xcf3000+0xb10]).",
     "status": "major branches recovered; special x<=1.5 branch and numeric constants still require confirmation"
   },
