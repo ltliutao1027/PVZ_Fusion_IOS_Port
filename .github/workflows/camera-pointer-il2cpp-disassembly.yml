@@ -101,5 +101,6 @@ jobs:
           path: |
             camera-pointer-native-disassembly.txt
             work/il2cpp-dump/dump.cs
+            work/il2cpp-dump/stringliteral.json
           if-no-files-found: error
           retention-days: 7
