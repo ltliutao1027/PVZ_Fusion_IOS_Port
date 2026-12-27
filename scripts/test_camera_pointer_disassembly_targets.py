@@ -13,6 +13,7 @@ required = {
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
     "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
     "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
+    "AnimComponent", "MovementComponent",
 }
 assert required <= TARGET_TYPES
 sample = """
@@ -45,6 +46,32 @@ public void .ctor() { }
 private void LoadPlant() { }
 // RVA: 0x244A598 Offset: 0x244A598 VA: 0x244A598
 private void LoadPlant(PlantType thePlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview") { }
+}
+public class AnimComponent : EntityComponent
+{
+// RVA: 0x3F0AAF4 Offset: 0x3F06AF4 VA: 0x3F0AAF4
+public override string get_Name() { }
+// RVA: 0x3F0AB34 Offset: 0x3F06B34 VA: 0x3F0AB34
+public override void InitComponent() { }
+// RVA: 0x3F0AB90 Offset: 0x3F06B90 VA: 0x3F0AB90
+public override void HandleNotice(NoticeType noticeType) { }
+// RVA: 0x3F0ABE4 Offset: 0x3F06BE4 VA: 0x3F06BE4
+public void OnAnimMove(Vector2 delta) { }
+// RVA: 0x3F0ABF8 Offset: 0x3F06BF8 VA: 0x3F06BF8
+public override void OnFixedUpdate(float dt) { }
+}
+public class MovementComponent : EntityComponent
+{
+// RVA: 0x3F12E18 Offset: 0x3F0EE18 VA: 0x3F12E18
+public override string get_Name() { }
+// RVA: 0x3F119C4 Offset: 0x3F0D9C4 VA: 0x3F0D9C4
+public override void InitComponent() { }
+// RVA: 0x3F1274C Offset: 0x3F0E74C VA: 0x3F0E74C
+public override void OnFixedUpdate(float dt) { }
+// RVA: 0x3F0ACF0 Offset: 0x3F06CF0 VA: 0x3F06CF0
+public void Move(Vector2 position) { }
+// RVA: 0x3F12E6C Offset: 0x3F0EE6C VA: 0x3F0EE6C
+private void UpdateGridPosition() { }
 }
 public class PlantDataAsset // TypeDefIndex: 14245
 {
@@ -133,6 +160,12 @@ expected = {
     ("PlantDataAsset", 0x3EFEB5C), ("PlantDataAsset", 0x3EFEE50),
     ("GameEntity", 0x3F1EBB0), ("GameEntity", 0x3F1ECB8),
     ("EntityComponent", 0x3F19A9C),
+    ("AnimComponent", 0x3F0AAF4), ("AnimComponent", 0x3F0AB34),
+    ("AnimComponent", 0x3F0AB90), ("AnimComponent", 0x3F0ABE4),
+    ("AnimComponent", 0x3F0ABF8),
+    ("MovementComponent", 0x3F12E18), ("MovementComponent", 0x3F119C4),
+    ("MovementComponent", 0x3F1274C), ("MovementComponent", 0x3F0ACF0),
+    ("MovementComponent", 0x3F12E6C),
 }
 assert expected <= found, f"missing targets: {expected - found}"
 print("Pointer, planting, tool, and fusion input disassembly targets: PASS")

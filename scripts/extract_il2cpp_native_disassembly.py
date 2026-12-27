@@ -13,6 +13,7 @@ TARGET_TYPES = {
     "PlacementPreview", "Card", "EntityManager", "Grid", "PlantEntity",
     "PlantDataAsset", "GameEntity", "EntityComponent",
     "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
+    "AnimComponent", "MovementComponent",
 }
 TYPE_RE = re.compile(
     r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
