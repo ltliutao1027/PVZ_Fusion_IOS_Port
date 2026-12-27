@@ -27,6 +27,7 @@ namespace PVZFusion.IOSPort.Core
             DefeatTransitionRequested;
 
         [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
+        [SerializeField] private PVZBoardAudioRuntime audioRuntime;
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
         public PVZBoardInputRuntime BoardInput { get; private set; }
@@ -44,6 +45,12 @@ namespace PVZFusion.IOSPort.Core
 
             if (DefeatEffects == null)
                 DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
+
+            if (audioRuntime != null)
+            {
+                DefeatEffects.PauseMusic = delegate { audioRuntime.PauseMusic(); };
+                DefeatEffects.PlayRollInSound = delegate { audioRuntime.PlayRollInSound(); };
+            }
 
             if (defeatServiceAdapter != null)
                 BindDefeatServiceAdapter(defeatServiceAdapter);
@@ -116,6 +123,7 @@ namespace PVZFusion.IOSPort.Core
             BoardInput = null;
             LevelData = null;
             defeatServiceAdapter = null;
+            audioRuntime = null;
         }
     }
 }

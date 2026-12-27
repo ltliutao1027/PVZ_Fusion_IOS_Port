@@ -145,6 +145,23 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(0f, Time.timeScale);
         }
 
+
+        [Test]
+        public void BoardAudioRuntime_RejectsMissingAudioReferences()
+        {
+            GameObject audioObject = new GameObject("board-audio-runtime-test");
+            try
+            {
+                PVZBoardAudioRuntime audio = audioObject.AddComponent<PVZBoardAudioRuntime>();
+                Assert.IsFalse(audio.PauseMusic());
+                Assert.IsFalse(audio.PlayRollInSound());
+            }
+            finally
+            {
+                Object.DestroyImmediate(audioObject);
+            }
+        }
+
         [Test]
         public void ExitingBoard_RejectsLoss()
         {

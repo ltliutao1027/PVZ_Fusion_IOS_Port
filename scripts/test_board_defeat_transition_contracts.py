@@ -9,6 +9,7 @@ effects = (CORE / "PVZBoardDefeatTransitionEffects.cs").read_text(encoding="utf-
 adapter = (CORE / "PVZBoardDefeatServiceAdapter.cs").read_text(encoding="utf-8")
 board_input = (CORE / "PVZBoardInputRuntime.cs").read_text(encoding="utf-8")
 level_data = (CORE / "PVZLevelDataRuntime.cs").read_text(encoding="utf-8")
+audio = (CORE / "PVZBoardAudioRuntime.cs").read_text(encoding="utf-8")
 tests = (TESTS / "PVZBoardRuntimeHostTests.cs").read_text(encoding="utf-8")
 
 def require(condition, message):
@@ -50,6 +51,12 @@ require("NotifyLevelDataOfLoss = delegate" in effects and "board.LevelData.OnBoa
         "Default defeat effects must dispatch the LevelData loss callback")
 require("virtual void OnBoardLose(PVZBoardRuntimeHost board)" in level_data,
         "LevelData runtime must preserve virtual callback dispatch")
+require("PVZBoardAudioRuntime" in board and "audioRuntime.PauseMusic()" in board and "audioRuntime.PlayRollInSound()" in board,
+        "Board must optionally bind the concrete audio runtime")
+require("PlayOneShot(rollInClip, 0.5f)" in audio and "musicSource.Pause()" in audio,
+        "Audio runtime must implement pause and native RollIn volume")
+require("BoardAudioRuntime_RejectsMissingAudioReferences" in tests,
+        "Audio runtime missing-reference regression test is missing")
 require("DefaultDefeatEffects_DispatchLevelDataLossCallback" in tests,
         "LevelData loss callback integration regression test is missing")
 require("DefaultDefeatEffects_PauseUnityScaledTime" in tests,
