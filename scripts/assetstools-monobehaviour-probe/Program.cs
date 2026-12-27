@@ -52,9 +52,9 @@ if (args.Length == 5 && args[0] == "--preflight")
     return status == "passed" ? 0 : 1;
 }
 
-if (args.Length != 6)
+if (args.Length != 7)
 {
-    Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json> <classdata.tpk>");
+    Console.Error.WriteLine("Usage: <bundle> <global-metadata.dat> <libil2cpp.so> <raw-object-report.json> <output-report.json> <classdata.tpk> <scene-serialized-object-report.json>");
     return 2;
 }
 
@@ -64,8 +64,9 @@ var il2cppPath = args[2];
 var inventoryPath = args[3];
 var outputPath = args[4];
 var classPackagePath = args[5];
+var sceneReportPath = args[6];
 
-foreach (var required in new[] { bundlePath, metadataPath, il2cppPath, inventoryPath, classPackagePath })
+foreach (var required in new[] { bundlePath, metadataPath, il2cppPath, inventoryPath, classPackagePath, sceneReportPath })
 {
     if (!File.Exists(required))
         throw new FileNotFoundException("Required probe input is missing", required);
@@ -76,6 +77,7 @@ var inventory = inventoryDocument.RootElement.GetProperty("direct_component_mono
 var targetsByFile = new Dictionary<string, HashSet<long>>(StringComparer.OrdinalIgnoreCase);
 var identityByKey = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
 var targetCount = 0;
+var sceneTargetKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 foreach (var row in inventory.EnumerateArray())
 {
@@ -89,6 +91,31 @@ foreach (var row in inventory.EnumerateArray())
     ids.Add(pathId);
     identityByKey[$"{fileName}|{pathId}"] = row;
     targetCount++;
+}
+
+// Include scene-local MonoBehaviours from level0/level1; the original inventory
+// covers resources.assets only, so scene components were previously never decoded.
+using (var sceneDocument = JsonDocument.Parse(File.ReadAllText(sceneReportPath)))
+{
+    var scenes = sceneDocument.RootElement.GetProperty("scenes");
+    foreach (var scene in scenes.EnumerateObject())
+    {
+        foreach (var row in scene.Value.GetProperty("objects").EnumerateArray())
+        {
+            if (!row.TryGetProperty("type", out var typeElement) || typeElement.GetString() != "MonoBehaviour")
+                continue;
+            var fileName = Path.GetFileName(row.GetProperty("serialized_file").GetString() ?? scene.Name);
+            var pathId = row.GetProperty("path_id").GetInt64();
+            if (!targetsByFile.TryGetValue(fileName, out var ids))
+            {
+                ids = new HashSet<long>();
+                targetsByFile[fileName] = ids;
+            }
+            ids.Add(pathId);
+            sceneTargetKeys.Add($"{fileName}|{pathId}");
+        }
+    }
+    targetCount += sceneTargetKeys.Count;
 }
 
 var results = new List<Dictionary<string, object?>>();
@@ -212,6 +239,10 @@ var report = new Dictionary<string, object?>
     ["target_inventory_count"] = targetCount,
     ["matched_target_count"] = matchedKeys.Count,
     ["successful_read_count"] = results.Count,
+    ["scene_target_count"] = sceneTargetKeys.Count,
+    ["scene_matched_count"] = sceneTargetKeys.Count(matchedKeys.Contains),
+    ["scene_successful_read_count"] = results.Count(item => sceneTargetKeys.Contains($"{item["assets_file"]}|{item["path_id"]}")),
+    ["scene_custom_field_object_count"] = results.Count(item => sceneTargetKeys.Contains($"{item["assets_file"]}|{item["path_id"]}") && (int)item["custom_field_count"]! > 0),
     ["custom_field_object_count"] = results.Count(item => (int)item["custom_field_count"]! > 0),
     ["error_count"] = errors.Count,
     ["unmatched_target_count"] = unmatched.Count,

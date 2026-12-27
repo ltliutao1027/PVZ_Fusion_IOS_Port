@@ -397,7 +397,7 @@ jobs:
 
       - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
         if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
-        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json work/classdata.tpk
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-raw-object-index-report.json unity-monobehaviour-assetstools-report.json work/classdata.tpk unity-scene-serialized-object-report.json
 
       - name: Map SpriteAtlas entries to textures and exported PNG candidates
         if: success()
@@ -926,6 +926,7 @@ jobs:
             unity-raw-object-index-report.json
             unity-monobehaviour-assetstools-report.json
             unity-monobehaviour-assetstools-preflight.json
+            unity-scene-assetstools-report.json
             unity-monobehaviour-il2cpp-field-schema-report.json
             unity-monobehaviour-semantic-audit-report.json
             unity-monobehaviour-pptr-targets-report.json
