@@ -25,6 +25,23 @@ The port's `TryAddRuntimeComponentFromTemplate` is only a MonoBehaviour template
 | `DamageSpriteComponent` | `rendererPath`, `useEntityHealth`, `strictThresholds`, `intactSprite`, `stages[]` (ratio, sprite, native Particle, offset) | `PVZDamageSpriteComponentRuntime` | Partial. Port stage particle is only a generic Component placeholder; native Particle spawning/pooling is not implemented. |
 | `HealWhileChewingComponent` | `healthPerSecond` | `PVZHealWhileChewingComponentRuntime` | Partial. Accumulator exists. Native call path and the counterintuitive Recover arithmetic must remain evidence-based. |
 
+## AnimComponent recovered behavior
+
+Native declaration at TypeDefIndex 14271:
+
+- private `Animator anim` at offset `0x18`;
+- `Vector2 accumulatedRootMotionDelta` at offset `0x20`;
+- constant shoot trigger name `"shoot"`.
+
+Recovered method evidence:
+
+- `InitComponent` RVA `0x3F0AB34` resolves an Animator from the owning entity's Unity object, stores it in `anim`, and registers notice type value `3`.
+- `OnAnimMove(Vector2)` RVA `0x3F0ABE4` adds incoming movement delta to `accumulatedRootMotionDelta`.
+- `OnFixedUpdate(float)` RVA `0x3F0ABF8` reads and processes the accumulated delta; the full downstream movement/clear semantics should be preserved from the remaining instructions before implementing a matching adapter.
+- `HandleNotice(NoticeType)` RVA `0x3F0AB90` handles registered notices; do not assume every notice maps to the shoot trigger without recovering its branch conditions.
+
+Implementation consequence: a future `PVZAnimComponentRuntime` should be an explicit adapter with Animator binding, notice registration/dispatch integration, and accumulated root-motion state. Merely adding an Animator reference or calling `SetTrigger("shoot")` is not a complete reconstruction. It must be attached before the serialized entity components, as required by `CreateRunTimeData`.
+
 ## Native component inventory
 
 The dump identifies **27 concrete EntityComponent-derived types**, including subclasses inherited through the abstract `ArmorComponent` and `MovementComponent` intermediates. The abstract `EntityComponent`, `ArmorComponent`, and `MovementComponent` bases are not counted as concrete runtime types.
@@ -67,7 +84,7 @@ Native declarations:
 - `PlantComponentCondition` is abstract and exposes `IsMet(PlantEntity)`.
 - The dump identifies `LevelCompletedCondition` with a serialized `Level level` field and `IsMet` at RVA `0x3EFEAD0`.
 
-The condition's exact comparison semantics have not yet been recovered from executable instructions. Do not implement it as a guessed "current level >= configured level" rule.
+The `IsMet` body at RVA `0x3EFEAD0` obtains the level-progress context and calls `LevelManager.IsLevelCompleted(Level)` at RVA `0x3F47940`, passing the serialized `level`. This establishes delegation to the level manager's completion query; it does not establish an ordinal comparison such as current level >= configured level. The internals of `IsLevelCompleted` still need inspection before a port-side completion provider can claim behavioral parity.
 
 ## Asset/data blockers
 
