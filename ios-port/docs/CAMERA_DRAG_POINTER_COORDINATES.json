@@ -1,0 +1,104 @@
+{
+  "title": "Camera drag and board pointer coordinate recovery",
+  "source": {
+    "binary": "Android ARM64 libil2cpp.so",
+    "metadata": "Android IL2CPP dump.cs",
+    "analysis_run_id": 52107708449,
+    "analysis_run_number": 325,
+    "analysis_commit": "bdae2616c932f51f9abf7d59fb9e977c0adf6bd2",
+    "method_rvas_are_android_only": true
+  },
+  "camera_follow_mouse": {
+    "class": "CamaraFollowMouse",
+    "fields": {
+      "moveSpeed": {"offset": "0x20", "scene_value": 300},
+      "minPosition": {"offset": "0x24", "scene_value": [-17, -21]},
+      "maxPosition": {"offset": "0x2C", "scene_value": [42, 9]},
+      "lastMousePosition": {"offset": "0x34"},
+      "isFollowing": {"offset": "0x40"},
+      "Camera": {"offset": "0x48"}
+    },
+    "methods": {
+      "Awake": "0x2463094",
+      "Update": "0x2463104",
+      "AdjustCameraPosition": "0x2463468",
+      "ResetCamera": "0x2463564"
+    },
+    "update_evidence": [
+      "Input.GetMouseButtonDown(0) begins following and captures Camera.main.ScreenToWorldPoint(Input.mousePosition) as the previous pointer world position.",
+      "Input.GetMouseButtonUp(0) ends following.",
+      "While following, the current pointer is converted with Camera.main.ScreenToWorldPoint(Input.mousePosition); the world-position delta is scaled by moveSpeed and Time.deltaTime, applied with the camera-motion sign, and followed by AdjustCameraPosition().",
+      "Input.GetAxis(string) is read in Update and used to adjust Camera.main.orthographicSize; the literal axis-name string is not recovered in this report."
+    ],
+    "clamp_evidence": {
+      "method": "AdjustCameraPosition",
+      "rva": "0x2463468",
+      "behavior": "Clamps camera center against minPosition/maxPosition after accounting for half of the orthographic viewport.",
+      "horizontal_half_extent": "orthographicSize * camera.aspect",
+      "vertical_half_extent": "orthographicSize",
+      "center_bounds": {
+        "x": "[minPosition.x + horizontal_half_extent, maxPosition.x - horizontal_half_extent]",
+        "y": "[minPosition.y + vertical_half_extent, maxPosition.y - vertical_half_extent]"
+      },
+      "note": "This is the mathematical interpretation of the recovered floating-point instructions; exact serialized bounds are retained separately above."
+    },
+    "ios_adaptation": [
+      "Replace the mouse-button source with touch begin/end while preserving the captured world-space anchor.",
+      "Use the same world-space delta and moveSpeed * deltaTime scaling for drag motion.",
+      "Apply the same viewport-aware clamp after each drag update.",
+      "Keep zoom input optional on iOS and map it to a deliberate pinch gesture only after the original axis mapping is confirmed."
+    ]
+  },
+  "mouse_board_pointer": {
+    "class": "Mouse",
+    "methods": {
+      "Update": "0x244BD1C",
+      "GetColumnFromX": "0x244C7F8",
+      "GetRowFromY": "0x244C8A4",
+      "GetBoxXFromColumn": "0x244CA3C",
+      "GetBoxYFromRow": "0x244CA5C",
+      "MouseClick": "0x244CAC4"
+    },
+    "update_evidence": [
+      "Mouse.Update samples Input.mousePosition and converts it through Camera.main.ScreenToWorldPoint.",
+      "The resulting world x/y values are passed to GetColumnFromX and GetRowFromY.",
+      "The computed row and column are stored on Mouse, and the corresponding board-cell center coordinates are obtained through GetBoxXFromColumn/GetBoxYFromRow.",
+      "Mouse.Update then drives pointer-held item rendering/preview and click handling through its existing methods."
+    ],
+    "coordinate_mapping": {
+      "column": {
+        "behavior": "Converts world x into a grid column using serialized/runtime board geometry, truncates to an integer index, and clamps to the valid column range.",
+        "exact_formula_status": "Partially recovered; the arithmetic is visible, but the referenced runtime geometry constants and board configuration must be resolved before hardcoding a numeric origin or cell width."
+      },
+      "row": {
+        "behavior": "Converts world y (with x also supplied) into a valid row index.",
+        "exact_formula_status": "Mode-dependent branches are present; the exact constants and branch conditions remain to be resolved."
+      },
+      "cell_center": {
+        "behavior": "Dedicated methods map a column and row back to world-space cell coordinates."
+      }
+    },
+    "ios_adaptation": [
+      "Feed touch position into the same screen-to-world conversion and row/column mapping boundary.",
+      "Keep tap/click dispatch separate from drag movement so a camera drag does not accidentally plant or select.",
+      "Do not replace board coordinate methods with guessed fixed grid dimensions."
+    ]
+  },
+  "confirmed_contract": [
+    "Camera drag is based on pointer world-space displacement, not raw screen-pixel displacement.",
+    "The drag uses moveSpeed and frame delta time.",
+    "Camera position is constrained by minPosition/maxPosition with viewport extents included.",
+    "The Mouse component independently converts pointer position into board row/column and cell-center coordinates."
+  ],
+  "unresolved": [
+    "Exact string passed to Input.GetAxis and the original zoom input semantics.",
+    "Numeric world-space origin/cell dimensions and all mode-specific row conversion branches.",
+    "Tap-versus-drag arbitration threshold and whether camera drag is enabled in every game mode.",
+    "The external callsites that invoke CameraControl.Selecting/Idle."
+  ],
+  "limitations": [
+    "RVA values are Android ARM64 addresses, not iOS addresses.",
+    "The report derives method behavior from static disassembly and metadata; it is not a live Unity runtime trace.",
+    "The exact numeric grid formula must not be implemented from this report alone."
+  ]
+}

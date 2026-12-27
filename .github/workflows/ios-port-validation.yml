@@ -74,6 +74,9 @@ jobs:
       - name: Verify legacy scene save-once lifecycle contracts
         run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
 
+      - name: Verify recovered camera drag and pointer coordinate evidence
+        run: python3 scripts/test_camera_drag_pointer_coordinates.py
+
       - name: Verify recovered placement branch contracts
         run: python3 scripts/test_placement_branch_contracts.py
 
