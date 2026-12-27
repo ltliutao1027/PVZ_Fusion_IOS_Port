@@ -155,3 +155,14 @@ Important correction to the previous prose: the instruction `ldr w0, [x20, #0x5C
 `Board.TryLoseFromZombie` (RVA `0x3F02374`) also has meaningful guards and side effects, not a simple boolean game-over toggle. The observed body checks a cached/global state, a Board boolean at offset `0x98`, a non-null zombie, the zombie threat predicate (RVA `0x3F20EA4`), and a zombie integer state at offset `0x38`. It then checks a Board state integer at offset `0x80`; on the matching branch it writes state value `5` and invokes further zombie, board, level/gameplay, and UI-related methods. The exact semantic names and full side-effect contract of those state fields/calls remain to be recovered. Do not encode these numeric states as port enums until their declarations and call targets are verified.
 
 Implementation remains intentionally blocked on the complete Board/zombie adapter contract. In particular, do not use `PVZGridSpatialLayout.ContainsGrid` as a substitute for the native sequence: the native column write can precede boundary handling, and the row update is conditional. Add raw-coordinate projection and a dedicated board policy only after the type-check and comparison-value provenance are resolved.
+
+
+### Resolved right-edge comparison getter
+
+The branch at `UpdateGridPosition` RVA `0x3F12FDC` calls `Board.get_ColumNum()` (RVA `0x3EFFB58`) on the branch where the preceding predicate is true. The getter body loads the Board's object at offset `0x20` and dispatches the column-count query through that object. The alternate branch reads a 32-bit value at offset `0x5C` from its own receiver. Therefore:
+
+- The native method name `Board.get_ColumNum` is confirmed for the primary comparison branch.
+- The alternate receiver/field at offset `0x5C` is still not identified; it must not be described as `Board.columnNum`.
+- The Board dump separately declares a public `columnNum` field at offset `0x154`; the getter's actual dispatch path means the port should call a board/config adapter rather than hard-code either offset.
+
+This resolves the getter name but not the preceding predicate's meaning or the alternate branch's receiver type. Right-edge handling remains unimplemented until those are established.
