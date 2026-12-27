@@ -52,12 +52,34 @@ namespace PVZFusion.IOSPort.Core
             if (_entries.ContainsKey(entry.plantType))
                 throw new ArgumentException("Duplicate PlantType resource mapping: " + entry.plantType);
 
-            _entries.Add(entry.plantType, entry);
+            _entries.Add(entry.plantType, Copy(entry));
         }
 
         public bool TryGet(int plantType, out PVZPlantPrefabResourceEntry entry)
         {
-            return _entries.TryGetValue(plantType, out entry);
+            PVZPlantPrefabResourceEntry stored;
+            if (!_entries.TryGetValue(plantType, out stored))
+            {
+                entry = null;
+                return false;
+            }
+
+            // The catalog is a verified-resource boundary. Never expose its
+            // mutable serialized entry instances to callers.
+            entry = Copy(stored);
+            return true;
+        }
+
+        private static PVZPlantPrefabResourceEntry Copy(
+            PVZPlantPrefabResourceEntry source)
+        {
+            return new PVZPlantPrefabResourceEntry
+            {
+                plantType = source.plantType,
+                path = source.path,
+                prefabSuffix = source.prefabSuffix,
+                previewSuffix = source.previewSuffix
+            };
         }
     }
 
