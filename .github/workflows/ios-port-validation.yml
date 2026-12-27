@@ -65,6 +65,9 @@ jobs:
       - name: Verify scene transform and component reconstruction evidence
         run: python3 scripts/test_scene_component_reconstruction.py
 
+      - name: Verify scene UI and Animator resource dependency inventory
+        run: python3 scripts/test_scene_resource_dependency_inventory.py
+
       - name: Verify legacy scene save-once lifecycle contracts
         run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
 
