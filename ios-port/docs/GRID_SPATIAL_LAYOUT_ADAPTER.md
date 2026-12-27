@@ -34,7 +34,7 @@ The recovered control flow is:
 
 This confirms that the NewPVZ screen-input path is camera- and board-plane-based, not a fixed screen-to-grid formula. The native code also normalizes the ray direction when its magnitude exceeds Unity's small-vector threshold before the plane intersection calculation.
 
-The disassembly shows the plane normal/distance being read through object references, but the semantic source and exact construction lifecycle of that plane are not yet proven. The exact tolerance constants and all pixelRect edge inclusivity details should also remain implementation details to verify rather than guessed values. Do not substitute a hard-coded plane or invent a board depth until those fields are traced.
+The ray/plane arithmetic is now recovered in more detail: it uses the ray origin and direction, a plane normal and distance, rejects a near-zero denominator, computes t = -(dot(normal, origin) + distance) / dot(normal, direction), and accepts only t > 0. The plane coefficients are loaded from a cached managed Plane object; the method also normalizes the ray direction when its magnitude exceeds Unity's small-vector threshold. The cached Plane is initialized through the Board.GetPlane lifecycle (RVA 0x21863f0), which is invoked by Board initialization. However, the exact scene Transform/component from which Board.GetPlane derives the plane is not yet semantically identified, so do not hard-code a plane height or normal. The exact tolerance constants and all pixelRect edge inclusivity details should also remain implementation details to verify rather than guessed values. Do not substitute a hard-coded plane or invent a board depth until those fields are traced.
 
 ### Integration boundary
 
