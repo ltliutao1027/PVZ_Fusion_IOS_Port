@@ -55,6 +55,24 @@ Native lifecycle and call chain:
 
 This is now a fully confirmed **pointer-to-highlight** chain. It still does not prove that a pointer press commits a plant placement; placement input must be traced separately.
 
+### Planting and fusion input path (focused artifact run #4)
+
+The expanded focused extraction completed successfully in workflow run #4 (artifact ID `17985331401`, commit `08a3629`). It contains 468 native methods, including the NewPVZ.BoardInput state dispatcher, card pointer handler, planting input, fusion shortcut input, placement preview, zombie placement, and glove input.
+
+Confirmed managed/native entry points:
+- `NewPVZ.Game.BoardInput.OnUpdate()`: RVA `0x3f39e4c`. It dispatches update to the active input object through the active input slot; the native body also polls mouse-button transitions and dispatches the corresponding virtual input callbacks.
+- `BoardInput.ChangeInputType(InputType, object)`: RVA `0x3f355e8`. This is the input-mode transition entry point used by card selection and input subclasses.
+- `Input_Planting.MouseLeftDown(BoardInput)`: RVA `0x3f3b0b8`. It immediately delegates to `Input_Planting.PlaceAtScreenPoint` at RVA `0x3f3b0e4`.
+- `Input_Planting.PlaceAtScreenPoint` calls `PlacementPreview.GetPlacementGrid(screenPosition, out PlantType)` at RVA `0x3f3fc54`. It rejects missing preview/grid results and runs additional state/availability checks before dispatching the selected plant placement path. The final placement operation reaches the board/grid-side native helper at RVA `0x3f14d70`; its semantic name and full downstream fusion/occupancy behavior still need a separate caller/callee trace.
+- `Input_FusionShortcut.MouseLeftDown`: RVA `0x3f3d430`, delegates to its own `PlaceAtScreenPoint` at RVA `0x3f3d45c`. That path obtains a placement grid, checks the shortcut/target state, and invokes a distinct grid-side helper at RVA `0x3f14d70` before clearing/changing the input mode.
+- `PlacementPreview.GetPlacementGrid(Vector2, out PlantType)` at RVA `0x3f3fc54` is shared by normal plant placement and the fusion shortcut path. It checks pointer/UI and preview state before returning a grid; do not replace this with the hover-only `InputManager.theMouseGrid`.
+- `Input_Planting_zombie.MouseLeftDown` at RVA `0x3f3a300` follows a separate preview/grid validation path and calls a different board helper at RVA `0x3f1c404`.
+- `Input_Glove.ClickAt` at RVA `0x3f3dd08` is a separate plant-pickup/move interaction and uses its own target/board path.
+
+Important distinction: the card's `OnPointerDown` handler (RVA `0x3f35478`) is the card selection route; it validates card availability/cooldown and transitions BoardInput to the selected input type. The world placement click is then handled by the active `Input_Planting` object's `MouseLeftDown`, not by treating card pointer-down as the final placement event.
+
+This recovers the key screen-touch-to-placement entry path, but not yet the complete semantic contract for the final grid helper, plant occupancy/fusion resolution, or the exact scene object that supplies the board plane. The method code is Android ARM64 analysis evidence and must be mapped to the iOS Unity runtime rather than copied as platform machine code.
+
 ### Remaining plane-source uncertainty
 
 The expanded 4096-byte window did not by itself establish the serialized scene Transform or component that creates the plane coefficients. In the NewPVZ projection method, the coefficients are loaded through a cached runtime/static object path; the NewPVZ GridManager managed declaration has no Plane field. The old global `Board.GetPlane()` remains a different type and must not be treated as its initializer. Keep the plane source unresolved until the static object references and scene component assignment are mapped.
