@@ -38,18 +38,18 @@ Focused artifact `pvz-gameplay-plant-runtime-native-disassembly` (run ID `521369
 
 - `PlantDataAsset.CreateRunTimeData(PlantEntity)` (`0x3EFEB5C`) first constructs an `AnimComponent` (its constructor is `0x3F0AD60`) and attaches it to the plant through `GameEntity.AddEntityComponent` (`0x3F1EBB0`). It then iterates the serialized `entityComponents` collection and routes each configured component through `AddRuntimeComponent`.
 - The same method separately iterates `conditionalComponents`. It reads each entry's condition and component, invokes the condition through a virtual call (the `IsMet(PlantEntity)` contract), and only routes the component through `AddRuntimeComponent` when the condition returns true. Thus conditional components are evaluated at runtime for the target plant, not blindly copied.
-- `AddRuntimeComponent(PlantEntity, EntityComponent)` (`0x3EFEE50`) obtains the configured component's runtime `Type` (`GetType`, `0x3EAE10C`), creates a fresh instance through `Activator.CreateInstance(Type)` (`0x3E95408`), invokes follow-up field/configuration-copy helpers, then hands the resulting component to `GameEntity.AddEntityComponent`. The helper is shared by unconditional and condition-approved components. The exact semantics of the two follow-up helpers still need verification.
-- `GameEntity.AddEntityComponent(EntityComponent)` (`0x3F1EBB0`) inserts the component into the entity's component collection, associates the component's owner reference (the component's `Entity` field is at offset `0x10`), and invokes the component's virtual initialization hook. This makes attach order observable: initialization occurs as part of attachment, not in a later generic sweep.
+- `AddRuntimeComponent(PlantEntity, EntityComponent)` (`0x3EFEE50`) obtains the configured component's runtime `Type` (`GetType`, `0x3EAE10C`), creates a fresh instance through `Activator.CreateInstance(Type)` (`0x3E95408`), serializes the configured object with `JsonUtility.ToJson(object)` (`0x49C8F0C`), then applies that JSON to the fresh instance with `JsonUtility.FromJsonOverwrite(string, object)` (`0x49C9270`). Only after this JSON round-trip does it call `GameEntity.AddEntityComponent`. This is a Unity-serialization-based clone, not `MemberwiseClone` and not a shared reference to the ScriptableObject's SerializeReference entry.
+- `GameEntity.AddEntityComponent(EntityComponent)` (`0x3F1EBB0`) appends the component to `GameEntity.components` (field offset `0x30`), updates the entity's component-type cache (`componentCache`, offset `0x58`), associates the owner through `EntityComponent.Entity` (offset `0x10`), then dispatches virtual slot 7, `InitComponent()`. Initialization is part of attachment, not a later generic sweep.
 - `EntityComponent.RegisterNotice(NoticeType)` (`0x3F0AB70`) forwards registration to its owning `GameEntity`. `GameEntity.RegisterNotice` (`0x3F1EE40`) and `UnRegisterNotice` (`0x3F1F02C`) maintain per-notice component registrations. `GameEntity.Notice` (`0x3F1ECB8`) dispatches the selected notice to registered components using their virtual notice handler.
 - The base `EntityComponent.InitComponent` and `HandleNotice` implementations are no-ops; concrete component subclasses supply behavior. A port must therefore preserve concrete serialized component types and invoke their own initialization/notice implementations.
 
 ### Runtime implementation implications
 
-1. Instantiate/clone each configured component as its concrete serialized type; do not share one configuration instance between multiple plants.
-2. Attach through a single owner-aware path: add to the plant component collection, set `Entity`, then call virtual `InitComponent` exactly once.
+1. For each configured component, call its concrete runtime type's parameterless constructor, serialize the config with Unity `JsonUtility.ToJson`, and restore the JSON onto the fresh instance with `JsonUtility.FromJsonOverwrite`; do not share one configuration instance between multiple plants.
+2. Attach through a single owner-aware path: append to the plant component list, update its concrete-type cache, set `Entity`, then call virtual `InitComponent` exactly once.
 3. Evaluate each `ConditionalPlantComponent.condition.IsMet(plant)` against the newly created plant before attaching its paired component.
 4. Implement notice registration/unregistration and dispatch with stable per-notice subscriber collections; avoid invoking components that have been detached or whose entity is dead.
-5. Keep native order: the default runtime component is attached first, then unconditional configured components, then condition-approved components. Verify concrete clone semantics and exception cleanup before claiming full parity.
+5. Keep native order: the default `AnimComponent` is constructed and attached first, then unconditional configured components, then condition-approved components. The component clone's exact JSON mechanism is now confirmed; exception cleanup and Unity JsonUtility edge cases still need parity tests.
 
 ## Asset evidence and limitation
 
@@ -58,8 +58,8 @@ The existing asset dependency report identifies an exact named preview/export ob
 ## Implementation gate / next work
 
 1. Resolve actual GameObject prefab and PlantDataAsset PPtrs for the base plants and fusion results; do not substitute preview JSON.
-2. Resolve the exact clone/instantiate primitive used by `AddRuntimeComponent`, including ownership of cloned nested references and cleanup on failure.
-3. Map concrete serialized component types and fields, then implement the owner-aware attach, condition evaluation, and notice lifecycle.
+2. Map concrete serialized component types and fields, and test Unity JsonUtility clone parity for nested serializable fields and Unity object references.
+3. Implement the owner-aware attach, type cache, condition evaluation, and notice lifecycle.
 4. Resolve actual GameObject prefab and PlantDataAsset PPtrs for base plants and fusion results; do not substitute preview JSON.
 5. Implement an asset-backed plant factory with rollback if component initialization or Board registration fails.
 6. Verify the ordering for old-plant death, new-plant registration, particle/sound, and PlantPlaced notification using focused tests.
