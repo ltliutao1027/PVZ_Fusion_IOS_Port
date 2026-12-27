@@ -80,6 +80,9 @@ jobs:
       - name: Verify recovered board coordinate and camera input evidence
         run: python3 scripts/test_board_coordinate_camera_input_evidence.py
 
+      - name: Verify legacy board coordinate mapper contract
+        run: python3 scripts/test_legacy_board_coordinate_mapper.py
+
       - name: Verify recovered placement branch contracts
         run: python3 scripts/test_placement_branch_contracts.py
 
