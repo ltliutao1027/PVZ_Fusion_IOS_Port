@@ -1,0 +1,142 @@
+{
+  "recipes": [
+    {
+      "incoming": 1,
+      "existing": 1,
+      "result": 1001,
+      "unordered": 0
+    },
+    {
+      "incoming": 0,
+      "existing": 0,
+      "result": 1018,
+      "unordered": 0
+    },
+    {
+      "incoming": 0,
+      "existing": 1018,
+      "result": 1019,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 1,
+      "result": 1000,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 2,
+      "result": 1002,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 3,
+      "result": 1003,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 4,
+      "result": 1004,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 5,
+      "result": 1005,
+      "unordered": 1
+    },
+    {
+      "incoming": 1,
+      "existing": 2,
+      "result": 1006,
+      "unordered": 1
+    },
+    {
+      "incoming": 1,
+      "existing": 3,
+      "result": 1007,
+      "unordered": 1
+    },
+    {
+      "incoming": 1,
+      "existing": 4,
+      "result": 1008,
+      "unordered": 1
+    },
+    {
+      "incoming": 1,
+      "existing": 5,
+      "result": 1009,
+      "unordered": 1
+    },
+    {
+      "incoming": 2,
+      "existing": 3,
+      "result": 1010,
+      "unordered": 1
+    },
+    {
+      "incoming": 2,
+      "existing": 4,
+      "result": 1011,
+      "unordered": 1
+    },
+    {
+      "incoming": 2,
+      "existing": 5,
+      "result": 1012,
+      "unordered": 1
+    },
+    {
+      "incoming": 3,
+      "existing": 4,
+      "result": 1013,
+      "unordered": 1
+    },
+    {
+      "incoming": 3,
+      "existing": 5,
+      "result": 1014,
+      "unordered": 1
+    },
+    {
+      "incoming": 5,
+      "existing": 4,
+      "result": 1015,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 1019,
+      "result": 1016,
+      "unordered": 1
+    },
+    {
+      "incoming": 3,
+      "existing": 1005,
+      "result": 1017,
+      "unordered": 1
+    },
+    {
+      "incoming": 0,
+      "existing": 1014,
+      "result": 1017,
+      "unordered": 1
+    },
+    {
+      "incoming": 5,
+      "existing": 1003,
+      "result": 1017,
+      "unordered": 1
+    },
+    {
+      "incoming": 3,
+      "existing": 3,
+      "result": 1020,
+      "unordered": 1
+    }
+  ]
+}
