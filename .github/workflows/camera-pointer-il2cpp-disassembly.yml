@@ -1,0 +1,98 @@
+name: Focused camera and pointer IL2CPP disassembly
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag containing the original Android APK"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-camera-pointer-il2cpp
+  cancel-in-progress: false
+
+jobs:
+  disassemble:
+    name: Recover camera and pointer method instructions
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Validate focused extraction contract
+        run: |
+          python3 -m py_compile scripts/extract_il2cpp_native_disassembly.py scripts/test_camera_pointer_disassembly_targets.py
+          python3 scripts/test_camera_pointer_disassembly_targets.py
+
+      - name: Download original Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk"
+          test -s PVZ_Fusion_4.2_AZ.apk
+          ls -lh PVZ_Fusion_4.2_AZ.apk
+
+      - name: Extract matching ARM64 IL2CPP binary and metadata
+        run: |
+          mkdir -p work/il2cpp-input
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("PVZ_Fusion_4.2_AZ.apk") as z:
+              names = z.namelist()
+              binary = [n for n in names if n.endswith("libil2cpp.so") and "arm64-v8a" in n]
+              metadata = [n for n in names if n.endswith("global-metadata.dat")]
+              if len(binary) != 1 or len(metadata) != 1:
+                  raise SystemExit(f"Expected one ARM64 binary and metadata; got {binary}, {metadata}")
+              Path("work/il2cpp-input/libil2cpp.so").write_bytes(z.read(binary[0]))
+              Path("work/il2cpp-input/global-metadata.dat").write_bytes(z.read(metadata[0]))
+              print("Binary:", binary[0])
+              print("Metadata:", metadata[0])
+          PY
+
+      - name: Download Il2CppDumper
+        run: |
+          mkdir -p tools/il2cppdumper
+          curl -fL --retry 3 "https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip" -o /tmp/il2cppdumper.zip
+          unzip -q /tmp/il2cppdumper.zip -d tools/il2cppdumper
+          DUMPER="$(find tools/il2cppdumper -type f -name Il2CppDumper.dll -print -quit)"
+          test -n "$DUMPER"
+          echo "IL2CPP_DUMPER=$PWD/$DUMPER" >> "$GITHUB_ENV"
+
+      - name: Set up .NET runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Generate IL2CPP method declarations
+        run: |
+          mkdir -p work/il2cpp-dump
+          script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$PWD/work/il2cpp-input/libil2cpp.so" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
+          test -s work/il2cpp-dump/dump.cs
+
+      - name: Install ARM64 disassembly dependencies
+        run: python3 -m pip install --disable-pip-version-check capstone pyelftools
+
+      - name: Disassemble camera, pointer, and board initialization methods
+        run: |
+          python3 scripts/extract_il2cpp_native_disassembly.py \
+            --binary work/il2cpp-input/libil2cpp.so \
+            --dump work/il2cpp-dump/dump.cs \
+            --output camera-pointer-native-disassembly.txt \
+            --max-bytes 1024
+
+      - name: Upload focused instruction evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-camera-pointer-native-disassembly
+          path: |
+            camera-pointer-native-disassembly.txt
+            work/il2cpp-dump/dump.cs
+          if-no-files-found: error
+          retention-days: 7
