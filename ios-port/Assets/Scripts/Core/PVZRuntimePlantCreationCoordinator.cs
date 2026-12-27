@@ -60,6 +60,11 @@ namespace PVZFusion.IOSPort.Core
                 analysis.ResolvedPlantType, out prefab, out error))
                 return false;
 
+            // An inactive staging root prevents active prefab scripts from
+            // observing a half-committed plant during Awake/OnEnable.
+            GameObject stagingRoot = new GameObject("PVZPlantCreationStaging");
+            stagingRoot.SetActive(false);
+
             GameObject created = null;
             PVZRuntimePlantRecord committedRecord = null;
             PVZPlantEntityRuntimeHost entityHost = null;
@@ -70,7 +75,7 @@ namespace PVZFusion.IOSPort.Core
             {
                 // Stage the real object before touching Board/Grid membership.
                 created = Object.Instantiate(
-                    prefab, worldPosition, worldRotation, parent);
+                    prefab, worldPosition, worldRotation, stagingRoot.transform);
 
                 entityHost = created.GetComponent<PVZPlantEntityRuntimeHost>();
                 if (entityHost == null)
@@ -109,8 +114,12 @@ namespace PVZFusion.IOSPort.Core
                     return false;
                 }
 
-                // Publish the new instance before releasing the old bridge.
-                // From here onward the replacement is bound to the committed record.
+                // Publish only after the record and lifecycle are bound. Reparenting
+                // out of the inactive staging root now permits Awake/OnEnable to run
+                // against a fully committed Board/Grid record.
+                created.transform.SetParent(parent, true);
+                Object.Destroy(stagingRoot);
+                stagingRoot = null;
                 instance = created;
                 error = null;
 
@@ -138,6 +147,11 @@ namespace PVZFusion.IOSPort.Core
                     Object.Destroy(created);
                 error = "Plant creation failed: " + exception.Message;
                 return false;
+            }
+            finally
+            {
+                if (stagingRoot != null)
+                    Object.Destroy(stagingRoot);
             }
         }
     }
