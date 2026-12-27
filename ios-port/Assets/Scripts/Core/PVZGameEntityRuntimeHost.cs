@@ -27,6 +27,8 @@ namespace PVZFusion.IOSPort.Core
 
         private readonly List<PVZEntityComponentRuntime> _components =
             new List<PVZEntityComponentRuntime>();
+        private readonly Dictionary<Type, PVZEntityComponentRuntime> _componentCache =
+            new Dictionary<Type, PVZEntityComponentRuntime>();
 
         protected virtual void Awake()
         {
@@ -48,13 +50,21 @@ namespace PVZFusion.IOSPort.Core
 
         public bool AttachComponent(PVZEntityComponentRuntime component)
         {
-            if (IsRemoved || component == null || _components.Contains(component))
+            if (IsRemoved || component == null || _components.Contains(component) ||
+                !component.CanAttachTo(this))
                 return false;
-            if (!component.AttachTo(this))
-                return false;
+
+            // Native GameEntity.AddEntityComponent order:
+            // append to components, populate the concrete-type cache, set Entity,
+            // then invoke the component's virtual InitComponent hook.
             _components.Add(component);
-            // Component attachment callbacks run before ownership-list insertion.
-            // Re-resolve armor references after the new component is registered.
+            Type componentType = component.GetType();
+            if (!_componentCache.ContainsKey(componentType))
+                _componentCache.Add(componentType, component);
+            component.SetOwner(this);
+            component.InitializeAfterAttach();
+
+            // Re-resolve cross-component bindings after the new component is registered.
             if (component is PVZArmorComponentRuntime)
             {
                 PVZHealthComponentRuntime health =
@@ -82,6 +92,21 @@ namespace PVZFusion.IOSPort.Core
             if (component == null || !_components.Remove(component))
                 return false;
             bool wasArmor = component is PVZArmorComponentRuntime;
+            Type componentType = component.GetType();
+            if (_componentCache.TryGetValue(componentType, out PVZEntityComponentRuntime cached) &&
+                cached == component)
+            {
+                _componentCache.Remove(componentType);
+                for (int i = 0; i < _components.Count; i++)
+                {
+                    PVZEntityComponentRuntime candidate = _components[i];
+                    if (candidate != null && candidate.GetType() == componentType)
+                    {
+                        _componentCache.Add(componentType, candidate);
+                        break;
+                    }
+                }
+            }
             component.DetachFrom(this);
             if (wasArmor)
             {
@@ -94,6 +119,8 @@ namespace PVZFusion.IOSPort.Core
 
         public T GetEntityComponent<T>() where T : PVZEntityComponentRuntime
         {
+            if (_componentCache.TryGetValue(typeof(T), out PVZEntityComponentRuntime cached))
+                return cached as T;
             for (int i = 0; i < _components.Count; i++)
             {
                 T match = _components[i] as T;
@@ -153,6 +180,7 @@ namespace PVZFusion.IOSPort.Core
                     if (health != null) health.RefreshArmor();
                 }
             }
+            _componentCache.Clear();
             return true;
         }
 
