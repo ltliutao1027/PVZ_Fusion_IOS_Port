@@ -54,13 +54,13 @@ def main():
     assert methods[0]["type"] == "ParticleManager"
     assert methods[0]["rva"] == 0x00123456
     assert "CreateParticle" in methods[0]["signature"]
-    assert methods[1]["type"] == "DamageSpriteComponent"
-    assert methods[1]["rva"] == 0x003F0B380
+    assert methods[1]["type"] == "PlantDataAsset"
+    assert methods[1]["rva"] == 0x003EFEB5C
+    assert "CreateRunTimeData" in methods[1]["signature"]
     assert methods[2]["type"] == "PlantDataAsset"
-    assert methods[2]["rva"] == 0x003EFEB5C
-    assert "CreateRunTimeData" in methods[2]["signature"]
-    assert methods[3]["type"] == "PlantDataAsset"
-    assert methods[3]["rva"] == 0x003EFEE50
+    assert methods[2]["rva"] == 0x003EFEE50
+    assert methods[3]["type"] == "DamageSpriteComponent"
+    assert methods[3]["rva"] == 0x003F0B380
     assert methods[4]["type"] == "GameEntity"
     assert methods[4]["rva"] == 0x003F1E000
     segments = [
