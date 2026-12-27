@@ -1,0 +1,114 @@
+{
+  "title": "Camera AnimatorController state machine recovered from Android APK",
+  "source": {
+    "serialized_file": "sharedassets1.assets",
+    "controller_path_id": 6,
+    "controller_name": "Camera",
+    "workflow_run": 6,
+    "workflow_run_id": 52124526029,
+    "workflow_commit": "3036572bc5fe25b62b3d4d4adf86b06295f006f4"
+  },
+  "layer": {
+    "index": 0,
+    "name": "Base Layer",
+    "state_machine_index": 0,
+    "default_state_index": 0
+  },
+  "states": [
+    {
+      "index": 0,
+      "name": "Base Layer.idle",
+      "loop": true,
+      "speed": 1.0,
+      "clip_index": 0,
+      "clip": { "serialized_file": "sharedassets1.assets", "path_id": 2, "name": "idle" },
+      "transition": {
+        "name": "Base Layer.idle -> Base Layer.idleToSelecting",
+        "destination_state_index": 2,
+        "destination_state": "Base Layer.idleToSelecting",
+        "duration": 0.0,
+        "has_exit_time": false,
+        "serialized_exit_time": 0.75,
+        "has_fixed_duration": true,
+        "condition": {
+          "parameter": "selecting",
+          "mode": 1,
+          "mode_name": "If",
+          "threshold": 0.0
+        }
+      }
+    },
+    {
+      "index": 1,
+      "name": "Base Layer.selecting",
+      "loop": true,
+      "speed": 1.0,
+      "clip_index": 1,
+      "clip": { "serialized_file": "sharedassets1.assets", "path_id": 4, "name": "selecting" },
+      "transition": {
+        "name": "Base Layer.selecting -> Base Layer.selectingToIdle",
+        "destination_state_index": 3,
+        "destination_state": "Base Layer.selectingToIdle",
+        "duration": 0.0,
+        "has_exit_time": false,
+        "serialized_exit_time": 0.75,
+        "has_fixed_duration": true,
+        "condition": {
+          "parameter": "idle",
+          "mode": 1,
+          "mode_name": "If",
+          "threshold": 0.0
+        }
+      }
+    },
+    {
+      "index": 2,
+      "name": "Base Layer.idleToSelecting",
+      "loop": false,
+      "speed": 1.0,
+      "clip_index": 2,
+      "clip": { "serialized_file": "sharedassets1.assets", "path_id": 3, "name": "idleToSelecting" },
+      "transition": {
+        "name": "Base Layer.idleToSelecting -> Base Layer.selecting",
+        "destination_state_index": 1,
+        "destination_state": "Base Layer.selecting",
+        "duration": 0.0,
+        "has_exit_time": true,
+        "exit_time": 1.0,
+        "has_fixed_duration": true,
+        "conditions": []
+      }
+    },
+    {
+      "index": 3,
+      "name": "Base Layer.selectingToIdle",
+      "loop": false,
+      "speed": 1.0,
+      "clip_index": 3,
+      "clip": { "serialized_file": "sharedassets1.assets", "path_id": 5, "name": "selectingToIdle" },
+      "transition": {
+        "name": "Base Layer.selectingToIdle -> Base Layer.idle",
+        "destination_state_index": 0,
+        "destination_state": "Base Layer.idle",
+        "duration": 0.0,
+        "has_exit_time": true,
+        "exit_time": 1.0,
+        "has_fixed_duration": true,
+        "conditions": []
+      }
+    }
+  ],
+  "interpretation": {
+    "transition_duration_unit": "seconds when has_fixed_duration is true",
+    "condition_mode_1": "AnimatorConditionMode.If",
+    "serialized_exit_time_note": "For parameter-driven transitions has_exit_time is false, so the serialized 0.75 exit_time is not an active exit-time gate.",
+    "runtime_parameter_writers": "Not yet located in script call sites; parameter names are confirmed from the serialized condition hash/name table.",
+    "camera_binding_note": "Controller is assigned to the level1 Main Camera Animator through the exact external reference table. Clip references are the controller's ordered m_AnimationClips array."
+  },
+  "counts": { "layers": 1, "states": 4, "transitions": 4, "parameter_conditions": 2, "exit_time_transitions": 2 },
+  "limitations": [
+    "This is serialized Android APK evidence, not a Unity Editor or iOS runtime capture.",
+    "The script locations that set the selecting and idle Animator parameters remain to be identified.",
+    "Transition durations are serialized as 0.0; do not add smoothing or inferred delays."
+  ]
+}
