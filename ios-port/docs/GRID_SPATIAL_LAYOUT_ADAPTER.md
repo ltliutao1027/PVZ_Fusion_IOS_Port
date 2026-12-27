@@ -29,7 +29,7 @@ The recovered control flow is:
 3. Read the camera pixelRect and reject screen points outside that rectangle.
 4. Call Camera.ScreenPointToRay to construct a world-space ray.
 5. Intersect the ray with the board plane. Reject a near-parallel ray and intersections at or behind the ray origin (the computed ray parameter must be positive).
-6. Convert the intersection point through GridManager.GetColumnFromPosition and GetRowFromPosition.
+6. Convert the intersection point's world X/Y through GridManager.GetColumnFromX and GetRowFromY (RVA 0x3ef85c4 and 0x3ef8668).
 7. Reject negative coordinates and coordinates greater than or equal to the configured column/row counts; otherwise pack the column and row into the out Vector2Int and return true.
 
 This confirms that the NewPVZ screen-input path is camera- and board-plane-based, not a fixed screen-to-grid formula. The native code also normalizes the ray direction when its magnitude exceeds Unity's small-vector threshold before the plane intersection calculation.
