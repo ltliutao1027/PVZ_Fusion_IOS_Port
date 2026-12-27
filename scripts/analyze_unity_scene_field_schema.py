@@ -20,10 +20,10 @@ def parse_dump_text(source):
     classes = {}
     namespace = ""
     i = 0
-    declaration = re.compile(r'^\\s*(?:(?:public|private|protected|internal|sealed|abstract|static|partial|new)\\s+)*(class|struct)\\s+([^:{]+?)(?:\\s*:\\s*([^/{]+?))?\\s*(?:\\{|// TypeDefIndex:|$)')
-    field_line = re.compile(r'^\\s*(.*?)\\s+([^\\s;=]+)\\s*;\\s*//\\s*(0x[0-9A-Fa-f]+)\\s*$')
+    declaration = re.compile(r'^\s*(?:(?:public|private|protected|internal|sealed|abstract|static|partial|new)\s+)*(class|struct)\s+([^:{]+?)(?:\s*:\s*([^/{]+?))?\s*(?:\{|// TypeDefIndex:|$)')
+    field_line = re.compile(r'^\s*(.*?)\s+([^\s;=]+)\s*;\s*//\s*(0x[0-9A-Fa-f]+)\s*$')
     while i < len(lines):
-        ns = re.match(r'^\\s*//\\s*Namespace:\\s*(.*?)\\s*$', lines[i])
+        ns = re.match(r'^\s*//\s*Namespace:\s*(.*?)\s*$', lines[i])
         if ns:
             namespace = ns.group(1).strip()
             i += 1
@@ -189,7 +189,7 @@ def main():
     bridge = json.loads(SCENE_BRIDGE.read_text(encoding="utf-8"))
     schema = json.loads(FIELD_SCHEMA.read_text(encoding="utf-8"))
     report = build_report(bridge, schema, DUMP.read_text(encoding="utf-8", errors="replace"))
-    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "report": str(OUT), "scene_component_count": report["scene_component_count"],
         "field_schema_match_counts": report["field_schema_match_counts"],
