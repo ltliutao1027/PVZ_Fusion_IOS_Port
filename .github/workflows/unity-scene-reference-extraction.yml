@@ -1,0 +1,58 @@
+name: Unity scene external-reference extraction
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the Android APK"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-unity-scene-reference-extraction
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extract scene SerializedFile external references
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk"
+          test -s PVZ_Fusion_4.2_AZ.apk
+
+      - name: Extract Unity data archive
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk
+          test -s work/unity-input/data.unity3d
+
+      - name: Install UnityPy
+        run: python3 -m pip install --disable-pip-version-check UnityPy
+
+      - name: Export scene objects and exact external-reference tables
+        run: |
+          python3 -m py_compile scripts/export_unity_scene_serialized_objects.py
+          python3 scripts/export_unity_scene_serialized_objects.py
+          test -s unity-scene-serialized-object-report.json
+
+      - name: Upload focused scene reference report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-unity-scene-external-references
+          path: |
+            unity-input-report.json
+            unity-scene-serialized-object-report.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6

@@ -144,13 +144,15 @@ def main():
                 return None
             external = externals[idx]
             external_row = external_reference_for_file_id(ptr["file_id"], external_reference_rows(externals))
-            external_name = str(get(external, "name", get(external, "path", ""))).replace("\\", "/")
-            candidates = (external_name, external_name.rsplit("/", 1)[-1])
-            target_file = next((name for name in candidates
-                                if (name, ptr["path_id"]) in object_index), external_name)
+            if external_row is None:
+                return {"file_id": ptr["file_id"], "path_id": ptr["path_id"],
+                        "status": "invalid_external_file_id"}
+            external_name = str(external_row.get("name") or external_row.get("path") or "").replace("\\", "/")
+            target_file = external_name
         target = object_index.get((target_file, ptr["path_id"]))
         if target is None:
-            return {"serialized_file": target_file, "path_id": ptr["path_id"], "status": "unresolved"}
+            return {"serialized_file": target_file, "path_id": ptr["path_id"], "status": "unresolved",
+                    "resolution_basis": "exact SerializedFile external-reference name only"}
         row = {"serialized_file": target_file, "path_id": ptr["path_id"],
                "type": object_type(target), "status": "resolved"}
         try:
