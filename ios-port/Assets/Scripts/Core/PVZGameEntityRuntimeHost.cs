@@ -101,24 +101,32 @@ namespace PVZFusion.IOSPort.Core
             }
 
             // Re-resolve cross-component bindings after the new component is registered.
-            if (component is PVZArmorComponentRuntime)
+            // A dependent visual refresh must not undo a successfully attached component.
+            try
             {
-                PVZHealthComponentRuntime health =
-                    GetEntityComponent<PVZHealthComponentRuntime>();
-                if (health != null) health.RefreshArmor();
-            }
-            if (component is PVZHealthComponentRuntime)
-            {
-                PVZDamageSpriteComponentRuntime[] damageSprites =
-                    GetComponents<PVZDamageSpriteComponentRuntime>();
-                for (int i = 0; i < damageSprites.Length; i++)
+                if (component is PVZArmorComponentRuntime)
                 {
-                    if (damageSprites[i] != null)
+                    PVZHealthComponentRuntime health =
+                        GetEntityComponent<PVZHealthComponentRuntime>();
+                    if (health != null) health.RefreshArmor();
+                }
+                if (component is PVZHealthComponentRuntime)
+                {
+                    PVZDamageSpriteComponentRuntime[] damageSprites =
+                        GetComponents<PVZDamageSpriteComponentRuntime>();
+                    for (int i = 0; i < damageSprites.Length; i++)
                     {
-                        damageSprites[i].RefreshHealthBinding();
-                        damageSprites[i].RefreshFromEntityHealth();
+                        if (damageSprites[i] != null)
+                        {
+                            damageSprites[i].RefreshHealthBinding();
+                            damageSprites[i].RefreshFromEntityHealth();
+                        }
                     }
                 }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, component);
             }
             return true;
         }
@@ -193,7 +201,16 @@ namespace PVZFusion.IOSPort.Core
                     }
                 }
             }
-            component.DetachFrom(this);
+            try
+            {
+                component.DetachFrom(this);
+            }
+            catch (Exception exception)
+            {
+                // Registry removal has already happened; cleanup-hook failure
+                // must not leave the owner reference or block later removals.
+                Debug.LogException(exception, component);
+            }
             if (wasArmor)
             {
                 PVZHealthComponentRuntime health =
@@ -258,8 +275,16 @@ namespace PVZFusion.IOSPort.Core
             for (int i = detached.Length - 1; i >= 0; i--)
             {
                 PVZEntityComponentRuntime component = detached[i];
-                if (component != null)
+                if (component == null)
+                    continue;
+                try
+                {
                     component.DetachFrom(this);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, component);
+                }
             }
             return true;
         }
