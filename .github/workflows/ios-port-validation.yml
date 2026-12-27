@@ -59,6 +59,9 @@ jobs:
       - name: Validate iOS reconstruction scaffold
         run: python3 scripts/validate_ios_scaffold.py
 
+      - name: Verify legacy scene save-once lifecycle contracts
+        run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
+
       - name: Verify recovered placement branch contracts
         run: python3 scripts/test_placement_branch_contracts.py
 
