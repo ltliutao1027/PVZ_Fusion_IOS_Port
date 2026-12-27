@@ -37,8 +37,8 @@ Recovered method evidence:
 
 - `InitComponent` RVA `0x3F0AB34` resolves an Animator from the owning entity's Unity object, stores it in `anim`, and registers notice type value `3`.
 - `OnAnimMove(Vector2)` RVA `0x3F0ABE4` adds incoming movement delta to `accumulatedRootMotionDelta`.
-- `OnFixedUpdate(float)` RVA `0x3F0ABF8` reads and processes the accumulated delta; the full downstream movement/clear semantics should be preserved from the remaining instructions before implementing a matching adapter.
-- `HandleNotice(NoticeType)` RVA `0x3F0AB90` handles registered notices; do not assume every notice maps to the shoot trigger without recovering its branch conditions.
+- `OnFixedUpdate(float)` RVA `0x3F0ABF8` gates processing using a squared-distance comparison against a native threshold, resolves a movement component, passes the accumulated delta to `MovementComponent.Move(Vector2)` (RVA `0x3F0ACF0`), then clears the accumulated delta after the processing path. The movement method itself checks `CanMove` before applying movement through its Rigidbody2D. This is root-motion-to-entity movement, not merely an animation trigger.
+- `HandleNotice(NoticeType)` RVA `0x3F0AB90` handles registered notices; do not assume every notice maps to the shoot trigger without recovering its branch conditions. `InitComponent` registers notice type value `3` through `RegisterNotice`.
 
 Implementation consequence: a future `PVZAnimComponentRuntime` should be an explicit adapter with Animator binding, notice registration/dispatch integration, and accumulated root-motion state. Merely adding an Animator reference or calling `SetTrigger("shoot")` is not a complete reconstruction. It must be attached before the serialized entity components, as required by `CreateRunTimeData`.
 
