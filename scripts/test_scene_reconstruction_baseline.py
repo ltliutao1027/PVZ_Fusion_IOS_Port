@@ -22,8 +22,8 @@ for scene_name, scene in data["scenes"].items():
     assert scene["unvisited_transform_count"] == 0, scene_name
 
 legacy = next(node for node in data["scenes"]["level0"]["nodes"] if node["name"] == "GameAPP")
-assert {c["script_class"] for c in legacy["components"]} >= {"GameAPP", "CheatKey", "Volume"}
+assert {c.get("script_class") for c in legacy["components"]} >= {"GameAPP", "CheatKey", "Volume"}
 new = next(node for node in data["scenes"]["level1"]["nodes"] if node["name"] == "GameAPP")
-assert {c["script_class"] for c in new["components"]} >= {"GameAPP", "GridManager", "InputManager"}
+assert {c.get("script_class") for c in new["components"]} >= {"GameAPP", "GridManager", "InputManager"}
 assert all(c["script_assembly"] == "NewPVZ" for c in new["components"] if c["type"] == "MonoBehaviour")
 print(json.dumps({"status": "passed", "scenes": len(data["scenes"]), "gameobjects": sum(s["gameobject_count"] for s in data["scenes"].values()), "transforms": sum(s["transform_count"] for s in data["scenes"].values()), "checks": ["unique object IDs", "valid parent transform references", "component IDs unique per scene", "all transforms traversed", "legacy/new GameAPP composition"]}, indent=2))
