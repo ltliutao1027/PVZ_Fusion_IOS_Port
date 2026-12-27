@@ -692,6 +692,57 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+
+        [Test]
+        public void EntityHost_DetachHookFailureStillClearsOwnershipAndReturnsSuccess()
+        {
+            GameObject gameObject = new GameObject("ComponentDetachFailure");
+            try
+            {
+                PVZGameEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZThrowingDetachComponentRuntime component =
+                    gameObject.AddComponent<PVZThrowingDetachComponentRuntime>();
+                Assert.IsTrue(host.AttachComponent(component));
+
+                Assert.IsTrue(host.DetachComponent(component));
+                Assert.IsNull(component.Entity);
+                Assert.AreEqual(0, host.ComponentCount);
+                Assert.IsNull(host.GetEntityComponent<PVZThrowingDetachComponentRuntime>());
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void EntityHost_RemovalContinuesAfterOneComponentCleanupThrows()
+        {
+            GameObject gameObject = new GameObject("ComponentRemovalFailure");
+            try
+            {
+                PVZGameEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZTrackingDetachComponentRuntime tracked =
+                    gameObject.AddComponent<PVZTrackingDetachComponentRuntime>();
+                PVZThrowingDetachComponentRuntime throwing =
+                    gameObject.AddComponent<PVZThrowingDetachComponentRuntime>();
+                Assert.IsTrue(host.AttachComponent(tracked));
+                Assert.IsTrue(host.AttachComponent(throwing));
+
+                Assert.IsTrue(host.NotifyRemoved());
+                Assert.IsNull(tracked.Entity);
+                Assert.IsNull(throwing.Entity);
+                Assert.IsTrue(tracked.DetachHookCalled);
+                Assert.AreEqual(0, host.ComponentCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
         [Test]
         public void EntityHost_ClonesRuntimeComponentTemplateIntoInactiveStaging()
         {
@@ -751,6 +802,25 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+    }
+
+
+    public sealed class PVZThrowingDetachComponentRuntime : PVZEntityComponentRuntime
+    {
+        protected override void OnDetached()
+        {
+            throw new System.InvalidOperationException("Intentional test cleanup failure.");
+        }
+    }
+
+    public sealed class PVZTrackingDetachComponentRuntime : PVZEntityComponentRuntime
+    {
+        public bool DetachHookCalled { get; private set; }
+
+        protected override void OnDetached()
+        {
+            DetachHookCalled = true;
+        }
     }
 
     public sealed class PVZThrowingAttachComponentRuntime : PVZEntityComponentRuntime
