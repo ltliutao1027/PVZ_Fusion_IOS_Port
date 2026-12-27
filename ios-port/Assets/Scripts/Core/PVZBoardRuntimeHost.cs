@@ -26,6 +26,8 @@ namespace PVZFusion.IOSPort.Core
         public event Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost>
             DefeatTransitionRequested;
 
+        [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
+
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
 
         public PVZBoardStatus Status { get; private set; }
@@ -37,6 +39,27 @@ namespace PVZFusion.IOSPort.Core
         {
             if (DefeatEffects == null)
                 DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
+
+            if (defeatServiceAdapter != null)
+                BindDefeatServiceAdapter(defeatServiceAdapter);
+        }
+
+        public void BindDefeatServiceAdapter(PVZBoardDefeatServiceAdapter adapter)
+        {
+            if (adapter == null)
+                throw new ArgumentNullException("adapter");
+
+            if (DefeatEffects == null)
+                DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
+
+            DefeatEffects.ResetBoardInput = adapter.ResetBoardInput;
+            DefeatEffects.DisposeHealthDisplay = adapter.DisposeHealthDisplay;
+            DefeatEffects.PauseMusic = adapter.PauseMusic;
+            DefeatEffects.NotifyLevelDataOfLoss = adapter.NotifyLevelDataOfLoss;
+            DefeatEffects.PopAllMenus = adapter.PopAllMenus;
+            DefeatEffects.PushLoseMenu = adapter.PushLoseMenu;
+            DefeatEffects.BindLoseMenuToBoard = adapter.BindLoseMenuToBoard;
+            DefeatEffects.PlayRollInSound = adapter.PlayRollInSound;
         }
 
         public void SetRuntimeState(PVZBoardStatus status, bool isExiting)
@@ -85,6 +108,7 @@ namespace PVZFusion.IOSPort.Core
         {
             DefeatTransitionRequested = null;
             DefeatEffects = null;
+            defeatServiceAdapter = null;
         }
     }
 }

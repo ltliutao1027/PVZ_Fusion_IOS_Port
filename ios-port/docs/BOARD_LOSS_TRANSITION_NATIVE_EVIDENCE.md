@@ -34,7 +34,7 @@ The following sequence occurs after the Board status write. Calls are listed in 
 | `0x3F33E78` | `LoseMenu.BindBoard(Board)` | Binds the current Board to the loss menu. |
 | `0x3EF5D8C` | `AudioManager.PlaySound(SoundType, float)` | Called with enum value `0x26 == 38` (`SoundType.RollIn`) and volume `0.5`. |
 
-Some intervening field dereferences are null-checked; native execution can take a null-reference exception path rather than completing the transition. The port adapter now exposes `PVZBoardDefeatTransitionEffects`, an ordered set of injectable hooks for these side effects. Its Unity default binds the verified time-pause operation directly to `UnityEngine.Time.timeScale = 0`; input, health display, audio, LevelData, and menu hooks remain unbound pending concrete service adapters. The transition event fires after the ordered hooks complete.
+Some intervening field dereferences are null-checked; native execution can take a null-reference exception path rather than completing the transition. The port adapter now exposes `PVZBoardDefeatTransitionEffects`, an ordered set of injectable hooks for these side effects. Its Unity default binds the verified time-pause operation directly to `UnityEngine.Time.timeScale = 0`; input, health display, audio, LevelData, and menu hooks remain unbound until a concrete scene component derived from `PVZBoardDefeatServiceAdapter` is assigned. `PVZBoardRuntimeHost` now supports that serialized adapter contract and maps its eight service methods into the recovered hook slots; no concrete manager implementation or scene assignment is present yet. The transition event fires after the ordered hooks complete.
 
 ## Movement type-cache findings
 

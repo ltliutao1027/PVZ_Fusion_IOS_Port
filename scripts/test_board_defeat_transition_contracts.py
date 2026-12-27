@@ -6,6 +6,7 @@ TESTS = ROOT / "ios-port" / "Assets" / "Tests" / "Editor"
 
 board = (CORE / "PVZBoardRuntimeHost.cs").read_text(encoding="utf-8")
 effects = (CORE / "PVZBoardDefeatTransitionEffects.cs").read_text(encoding="utf-8")
+adapter = (CORE / "PVZBoardDefeatServiceAdapter.cs").read_text(encoding="utf-8")
 tests = (TESTS / "PVZBoardRuntimeHostTests.cs").read_text(encoding="utf-8")
 
 def require(condition, message):
@@ -22,6 +23,10 @@ ordered = [
 ]
 positions = [effects.index("Invoke(" + name) for name in ordered]
 require(positions == sorted(positions), "Native defeat side effects must retain recovered call order")
+require("BindDefeatServiceAdapter" in board and "defeatServiceAdapter" in board,
+        "Board must expose a serialized scene service adapter binding")
+require("abstract void PushLoseMenu" in adapter and "abstract void BindLoseMenuToBoard" in adapter,
+        "Scene adapter must require concrete LoseMenu operations")
 require("CreateUnityDefaults" in effects and "Time.timeScale = 0f" in effects,
         "Default defeat effects must pause Unity scaled time")
 require("DefaultDefeatEffects_PauseUnityScaledTime" in tests,
