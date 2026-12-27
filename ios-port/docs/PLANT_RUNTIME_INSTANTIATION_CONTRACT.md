@@ -32,6 +32,25 @@ The recovered call graph and CreateResolvedPlant disassembly establish that fusi
 
 The component model is data-driven and polymorphic: `PlantDataAsset.entityComponents` is a `SerializeReference` list of `EntityComponent`, and `GameEntity.components` stores runtime `EntityComponent` instances. The native metadata exposes a dedicated `AddRuntimeComponent(plant, config)` helper. Therefore a port must not replace this with a generic `GetComponent` scan or merely copy health numbers. It must preserve component type identity, serialized configuration, entity ownership, registration/notice subscriptions, and conditional component semantics.
 
+## Native component lifecycle recovered from ARM64 artifact
+
+Focused artifact `pvz-gameplay-plant-runtime-native-disassembly` (run ID `52136909489`, artifact ID `17985909946`) now contains the target method bodies. This is disassembly of the original Android ARM64 binary, not an iOS build.
+
+- `PlantDataAsset.CreateRunTimeData(PlantEntity)` (`0x3EFEB5C`) first creates a runtime `EntityComponent`-derived object and attaches it to the plant through `GameEntity.AddEntityComponent` (`0x3F1EBB0`). It then iterates the serialized `entityComponents` collection and routes each configured component through `AddRuntimeComponent`.
+- The same method separately iterates `conditionalComponents`. It reads each entry's condition and component, invokes the condition through a virtual call (the `IsMet(PlantEntity)` contract), and only routes the component through `AddRuntimeComponent` when the condition returns true. Thus conditional components are evaluated at runtime for the target plant, not blindly copied.
+- `AddRuntimeComponent(PlantEntity, EntityComponent)` (`0x3EFEE50`) performs runtime object creation/clone-related calls for the configured component, then hands the resulting component to `GameEntity.AddEntityComponent`. The helper is the shared path for both unconditional and condition-approved components.
+- `GameEntity.AddEntityComponent(EntityComponent)` (`0x3F1EBB0`) inserts the component into the entity's component collection, associates the component's owner reference (the component's `Entity` field is at offset `0x10`), and invokes the component's virtual initialization hook. This makes attach order observable: initialization occurs as part of attachment, not in a later generic sweep.
+- `EntityComponent.RegisterNotice(NoticeType)` (`0x3F0AB70`) forwards registration to its owning `GameEntity`. `GameEntity.RegisterNotice` (`0x3F1EE40`) and `UnRegisterNotice` (`0x3F1F02C`) maintain per-notice component registrations. `GameEntity.Notice` (`0x3F1ECB8`) dispatches the selected notice to registered components using their virtual notice handler.
+- The base `EntityComponent.InitComponent` and `HandleNotice` implementations are no-ops; concrete component subclasses supply behavior. A port must therefore preserve concrete serialized component types and invoke their own initialization/notice implementations.
+
+### Runtime implementation implications
+
+1. Instantiate/clone each configured component as its concrete serialized type; do not share one configuration instance between multiple plants.
+2. Attach through a single owner-aware path: add to the plant component collection, set `Entity`, then call virtual `InitComponent` exactly once.
+3. Evaluate each `ConditionalPlantComponent.condition.IsMet(plant)` against the newly created plant before attaching its paired component.
+4. Implement notice registration/unregistration and dispatch with stable per-notice subscriber collections; avoid invoking components that have been detached or whose entity is dead.
+5. Keep native order: the default runtime component is attached first, then unconditional configured components, then condition-approved components. Verify concrete clone semantics and exception cleanup before claiming full parity.
+
 ## Asset evidence and limitation
 
 The existing asset dependency report identifies an exact named preview/export object for every one of the 23 fusion results. Examples include `TwinSunflower`, `PeaSunFlower`, `GatlingPea`, `SuperChomper`, and `Tallnut`. The candidates are under `Assets/Resources/gameentity/plant/_previews/`. These are useful name/correlation evidence, but they are not equivalent to the actual `plantPrefabs` GameObject references or `PlantDataAsset` ScriptableObjects. The prefab/data GUID and PPtr cross-reference still must be resolved before a real asset-backed factory can be wired.
@@ -39,10 +58,11 @@ The existing asset dependency report identifies an exact named preview/export ob
 ## Implementation gate / next work
 
 1. Resolve actual GameObject prefab and PlantDataAsset PPtrs for the base plants and fusion results; do not substitute preview JSON.
-2. Recover the bodies of `PlantDataAsset.CreateRunTimeData` and `AddRuntimeComponent` (RVA above), including clone/instantiate semantics and conditional component handling.
-3. Recover `GameEntity` component attach/detach and notice registration semantics; map each serialized component's concrete type and fields.
-4. Implement an asset-backed plant factory with rollback if component initialization or Board registration fails.
-5. Verify the native ordering for old-plant death, new-plant registration, particle/sound, and PlantPlaced notification using focused tests.
+2. Resolve the exact clone/instantiate primitive used by `AddRuntimeComponent`, including ownership of cloned nested references and cleanup on failure.
+3. Map concrete serialized component types and fields, then implement the owner-aware attach, condition evaluation, and notice lifecycle.
+4. Resolve actual GameObject prefab and PlantDataAsset PPtrs for base plants and fusion results; do not substitute preview JSON.
+5. Implement an asset-backed plant factory with rollback if component initialization or Board registration fails.
+6. Verify the ordering for old-plant death, new-plant registration, particle/sound, and PlantPlaced notification using focused tests.
 
 ## Verification boundary
 
