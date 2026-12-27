@@ -42,6 +42,8 @@ REQUIRED = [
     ROOT / "Assets/Tests/Editor/PVZBoardPlantRegistryTests.cs",
     ROOT / "Assets/Tests/Editor/PVZRuntimePlantAdapterTests.cs",
     ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs",
+    ROOT / "Assets/Tests/Editor/LegacySceneLifecycleHostTests.cs",
+    ROOT / "Assets/Tests/Editor/LegacySceneLifecycleBridgeTests.cs",
     ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_SPATIAL_LAYOUT_ADAPTER.md",
@@ -147,6 +149,10 @@ for required_api in ("TryCommitPlacement", "SnapshotRevision", "AnalyzedRow", "A
 for required_api in ("TryCreateAndRegister", "TryMove", "Unregister", "RefreshPlacementState", "TryBuildCellState", "TryAnalyzePlacement", "TryCommitPlacement", "TryValidateCobCannonPair"):
     if required_api not in runtime_adapter:
         raise SystemExit("Runtime plant adapter is missing required API: " + required_api)
+
+legacy_bridge_tests = (ROOT / "Assets/Tests/Editor/LegacySceneLifecycleBridgeTests.cs").read_text(encoding="utf-8")
+if "BindLegacyApp_MovesSingletonAndBindsSaveCallbackOnce" not in legacy_bridge_tests:
+    raise SystemExit("Missing legacy scene singleton migration and save binding EditMode test.")
 
 lifecycle_tests = (ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs").read_text(encoding="utf-8")
 for test_name in (
