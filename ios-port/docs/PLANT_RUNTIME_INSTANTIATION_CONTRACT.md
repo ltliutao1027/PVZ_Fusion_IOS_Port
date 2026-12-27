@@ -102,3 +102,23 @@ The existing asset dependency report identifies exact named preview/export objec
 ## Verification boundary
 
 The current GitHub Actions scaffold workflow validates repository scripts/contracts. It does not launch Unity Editor, compile the Unity project, or run EditMode tests. A green scaffold run must not be reported as a Unity runtime pass.
+
+
+## ResourcesManager plant-prefab loader recovered from run #9
+
+Focused artifact `pvz-gameplay-plant-runtime-native-disassembly` (run ID `52139629369`, artifact ID `17988400972`) adds the missing ResourcesManager method bodies. These are original Android ARM64 instructions, not iOS output.
+
+- `ResourcesManager.LoadPlant()` is at RVA `0x244164C`. It invokes `LoadNormalSkin()` (`0x2442148`) and `LoadSkin()` (`0x244ABEC`), then traverses its plant-prefab collection and coordinates per-plant loading. The method has distinct success/exception cleanup paths; do not treat the whole load as an unconditional dictionary fill.
+- The per-plant overload `LoadPlant(PlantType thePlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview")` is at RVA `0x244A598`. Its four managed arguments are preserved in ARM64 registers at entry: plant type in `w1`, path in `x2`, prefab suffix in `x3`, preview suffix in `x4`.
+- The overload combines the supplied path with the suffix arguments, calls Unity resource-loading code for the resulting GameObject resource keys, and inserts successful objects into the runtime prefab/preview dictionaries and per-type lists. The disassembly accesses manager fields at offsets `0x10`, `0x18`, `0x20`, `0x28`, and `0x30`, matching `plantPrefabs`, `_plantPrefabs`, `plantPreviews`, `_plantPreviews`, and `plantSkinDic` respectively.
+- The default suffixes are explicitly present in the managed signature: `prefab` and `preview`. The exact final resource key formatting and each per-plant `path` value still need to be recovered from the caller's string construction and string-literal/global references; do not assume that the folder prefix alone is the complete key.
+- The string table confirms the directory prefixes `GameEntity/Plant/_Prefabs/` and `GameEntity/Plant/_Previews/`. Together with the loader body, this establishes that these are the actual runtime prefab and preview resource namespaces consumed by ResourcesManager, rather than merely arbitrary strings.
+- This closes the earlier question of whether ResourcesManager owns prefab registration: it does. It does not yet identify the complete 23 fusion-plant path list or resolve each path to its Unity serialized GUID/PPtr.
+
+### Updated asset-loading implementation gate
+
+1. Recover the per-plant `path` argument values passed into the overload, including fusion plants and skin variants.
+2. Confirm exact Resources.Load key formatting, including slash handling and suffix concatenation.
+3. Resolve each resulting key against exported Unity resource objects and their GUID/PPtr references; keep preview and prefab references separate.
+4. Implement the ResourcesManager-compatible loader contract and test missing-resource, duplicate-key, alternate-skin, and partial-load cleanup behavior.
+
