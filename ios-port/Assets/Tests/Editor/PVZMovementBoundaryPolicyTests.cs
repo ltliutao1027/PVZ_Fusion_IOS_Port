@@ -71,6 +71,15 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void MovementTryMove_UsesRawProjectionForLeftBoundaryPolicy()
+        {
+            _body.position = new Vector2(0.2f, -1.2f);
+            Assert.IsTrue(_movement.TryMove(new Vector2(-0.4f, 0f)));
+            Assert.IsTrue(_entity.IsRemoved);
+            Assert.AreEqual(-1, _entity.TheColumn);
+        }
+
+        [Test]
         public void NegativeColumn_RemovesNonZombieEntity()
         {
             _body.position = new Vector2(-0.2f, -1.2f);

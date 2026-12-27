@@ -5,7 +5,7 @@ namespace PVZFusion.IOSPort.Core
     /// <summary>
     /// Port-side adapter for the verified native MovementComponent operations.
     /// Fixed-step velocity integration mirrors the recovered native instructions.
-    /// Native grid-cell synchronization remains a separate integration task.
+    /// Native grid-cell synchronization delegates to the owning entity's raw boundary policy.
     /// </summary>
     public sealed class PVZMovementComponentRuntime : PVZEntityComponentRuntime
     {
@@ -99,7 +99,7 @@ namespace PVZFusion.IOSPort.Core
 
             _rigidbody.position = _rigidbody.position + delta;
             if (Entity != null)
-                Entity.TryUpdateGridPosition(_rigidbody.position);
+                Entity.TryProcessRawGridPosition(_rigidbody.position);
             return true;
         }
     }
