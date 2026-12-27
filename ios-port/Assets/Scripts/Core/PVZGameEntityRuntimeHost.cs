@@ -123,6 +123,56 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Creates an independent runtime component from a port-side serialized
+        /// component template. The entity must still be inactive so Awake cannot
+        /// run before the configuration has been copied and ownership attached.
+        /// This is a staging primitive; it is not a parser for native SerializeReference
+        /// PlantDataAsset data, whose concrete types still require an explicit adapter.
+        /// </summary>
+        public bool TryAddRuntimeComponentFromTemplate(
+            PVZEntityComponentRuntime template,
+            out PVZEntityComponentRuntime runtime)
+        {
+            runtime = null;
+            if (IsRemoved || gameObject.activeInHierarchy || template == null ||
+                template == this || template.GetType().IsAbstract)
+                return false;
+
+            PVZEntityComponentRuntime created = null;
+            try
+            {
+                string serialized = JsonUtility.ToJson(template);
+                if (string.IsNullOrEmpty(serialized))
+                    return false;
+
+                created = gameObject.AddComponent(template.GetType()) as PVZEntityComponentRuntime;
+                if (created == null)
+                    return false;
+
+                JsonUtility.FromJsonOverwrite(serialized, created);
+                if (!AttachComponent(created))
+                {
+                    UnityEngine.Object.DestroyImmediate(created);
+                    return false;
+                }
+
+                runtime = created;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                if (created != null)
+                {
+                    if (created.Entity == this)
+                        DetachComponent(created);
+                    UnityEngine.Object.DestroyImmediate(created);
+                }
+                Debug.LogException(exception, this);
+                return false;
+            }
+        }
+
         public bool DetachComponent(PVZEntityComponentRuntime component)
         {
             if (component == null || !_components.Remove(component))
