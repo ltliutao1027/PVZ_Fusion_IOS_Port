@@ -122,3 +122,36 @@ Focused artifact `pvz-gameplay-plant-runtime-native-disassembly` (run ID `521396
 3. Resolve each resulting key against exported Unity resource objects and their GUID/PPtr references; keep preview and prefab references separate.
 4. Implement the ResourcesManager-compatible loader contract and test missing-resource, duplicate-key, alternate-skin, and partial-load cleanup behavior.
 
+
+
+## Fusion PlantType to source model-path cross-check
+
+Run #9's `stringliteral.json` was cross-checked against the repository's `PVZFusionRecipes.json` result IDs and the `PlantType` enum in the same IL2CPP dump. This produces a useful candidate map for the fusion result set. The strings below are source model/resource hierarchy paths under `Plants/_Mixer`; they are **not yet** proven to be the exact `Resources.Load<GameObject>` keys supplied to `ResourcesManager.LoadPlant`.
+
+| PlantType value | PlantType name | Exact basename path candidate |
+|---:|---|---|
+| 1000 | PeaSunFlower | `Plants/_Mixer/PeaSunFlower/PeaSunFlower` |
+| 1001 | Cherryshooter | `Plants/_Mixer/CherryShooter/Cherryshooter` |
+| 1002 | SunBomb | `Plants/_Mixer/SunBomb/SunBomb` |
+| 1003 | CherryNut | `Plants/_Mixer/CherryNut/CherryNut` |
+| 1004 | PeaNut | Not found by exact basename |
+| 1005 | SuperCherryShooter | `Plants/_Mixer/SuperCherryShooter/SuperCherryShooter` |
+| 1006 | SunNut | `Plants/_Mixer/SunNut/SunNut` |
+| 1007 | PeaMine | `Plants/_Mixer/PeaMine/PeaMine` |
+| 1008 | DoubleCherry | `Plants/_Mixer/DoubleCherry/DoubleCherry` |
+| 1009 | SunMine | `Plants/_Mixer/SunMine/SunMine` |
+| 1010 | PotatoNut | `Plants/_Mixer/PotatoNut/PotatoNut` |
+| 1011 | PeaChomper | `Plants/_Mixer/PeaChomper/PeaChomper` |
+| 1012 | NutChomper | `Plants/_Mixer/NutChomper/NutChomper` |
+| 1013 | SuperChomper | `Plants/_Mixer/SuperChomper/SuperChomper` |
+| 1014 | SunChomper | `Plants/_Mixer/SunChomper/SunChomper` |
+| 1015 | PotatoChomper | `Plants/_Mixer/PotatoChomper/PotatoChomper` |
+| 1016 | CherryChomper | `Plants/_Mixer/CherryChomper/CherryChomper` |
+| 1017 | CherryGatling | `Plants/_Mixer/CherryGatlingPea/CherryGatling` |
+| 1018 | PeaPuff | Not found by exact basename |
+| 1019 | DoublePuff | `Plants/_Mixer/DoublePuff/DoublePuff` |
+| 1020 | IronPea | `Plants/_Mixer/IronPea/IronPea` |
+
+Nineteen of the 21 distinct enum results have an exact basename match in the extracted `Plants/_Mixer` string paths. `PeaNut` and `PeaPuff` remain unmatched and must not be assigned guessed paths. Recipe result 1017 is referenced by multiple recipe rows but remains one PlantType.
+
+The next correlation step must join these model-path candidates to the ResourcesManager caller arguments, then to exported Unity GameObject/Prefab object references and PlantDataAsset references. Keep this map explicitly marked as a candidate cross-check until those joins are resolved.
