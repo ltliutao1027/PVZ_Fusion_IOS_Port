@@ -797,7 +797,7 @@ jobs:
 
       - name: Read PPtr-referenced MonoBehaviour components with AssetsTools.NET Cpp2IL
         if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
-        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-monobehaviour-pptr-inventory.json unity-monobehaviour-pptr-components-report.json work/classdata.tpk
+        run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-monobehaviour-pptr-inventory.json unity-monobehaviour-pptr-components-report.json work/classdata.tpk unity-scene-serialized-object-report.json
 
       - name: Reconstruct PPtr-referenced UI component GameObject and Transform hierarchy
         if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
