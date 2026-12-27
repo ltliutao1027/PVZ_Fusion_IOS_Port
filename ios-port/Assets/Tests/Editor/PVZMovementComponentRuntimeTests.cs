@@ -98,5 +98,48 @@ namespace PVZFusion.IOSPort.Tests
 
             Assert.IsFalse(_movement.AdvanceFixedStep(0.02f));
         }
+
+        [Test]
+        public void HostFixedStep_DispatchesMovementComponentInRegistrationOrder()
+        {
+            GameObject entityObject = new GameObject("movement-host-test");
+            entityObject.SetActive(false);
+            Rigidbody2D body = entityObject.AddComponent<Rigidbody2D>();
+            PVZGameEntityRuntimeHost host = entityObject.AddComponent<PVZGameEntityRuntimeHost>();
+            PVZMovementComponentRuntime movement = entityObject.AddComponent<PVZMovementComponentRuntime>();
+            movement.Body = body;
+            movement.Velocity = new Vector2(1f, 2f);
+            movement.Acceleration = new Vector2(2f, -4f);
+
+            Assert.IsTrue(host.AttachComponent(movement));
+            entityObject.SetActive(true);
+            host.DispatchFixedUpdate(0.25f);
+
+            Assert.AreEqual(new Vector2(1.5f, 1f), movement.Velocity);
+            Assert.AreEqual(new Vector2(1.5f, 1f), body.velocity);
+            Object.DestroyImmediate(entityObject);
+        }
+
+        [Test]
+        public void OnAttached_ConfiguresRecoveredKinematicBodySettings()
+        {
+            GameObject entityObject = new GameObject("movement-init-test");
+            entityObject.SetActive(false);
+            Rigidbody2D body = entityObject.AddComponent<Rigidbody2D>();
+            body.isKinematic = false;
+            body.gravityScale = 3f;
+            body.velocity = new Vector2(4f, 5f);
+            PVZGameEntityRuntimeHost host = entityObject.AddComponent<PVZGameEntityRuntimeHost>();
+            PVZMovementComponentRuntime movement = entityObject.AddComponent<PVZMovementComponentRuntime>();
+            movement.Body = body;
+
+            Assert.IsTrue(host.AttachComponent(movement));
+
+            Assert.IsTrue(body.isKinematic);
+            Assert.AreEqual(0f, body.gravityScale);
+            Assert.IsTrue(body.simulated);
+            Assert.AreEqual(Vector2.zero, body.velocity);
+            Object.DestroyImmediate(entityObject);
+        }
     }
 }

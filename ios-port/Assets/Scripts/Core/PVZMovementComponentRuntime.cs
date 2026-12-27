@@ -39,6 +39,31 @@ namespace PVZFusion.IOSPort.Core
             set { _acceleration = value; }
         }
 
+        protected override void OnAttached()
+        {
+            if (_rigidbody == null)
+                _rigidbody = GetComponent<Rigidbody2D>();
+
+            if (_rigidbody == null)
+                return;
+
+            // Recovered from native MovementComponent.InitComponent:
+            // acquire the entity Rigidbody2D, enable it, make it kinematic,
+            // and disable gravity.
+            _rigidbody.isKinematic = true;
+            _rigidbody.gravityScale = 0f;
+            _rigidbody.simulated = true;
+            _rigidbody.velocity = Vector2.zero;
+        }
+
+        protected override void OnFixedUpdate(float deltaTime)
+        {
+            AdvanceFixedStep(deltaTime);
+            // Native UpdateGridPosition is intentionally not emulated here yet;
+            // its board occupancy and plant/zombie-specific branches need a
+            // dedicated board adapter before they can be ported safely.
+        }
+
         /// <summary>
         /// Mirrors MovementComponent.OnFixedUpdate: integrate acceleration into
         /// the stored velocity, then publish it to Rigidbody2D. When movement is

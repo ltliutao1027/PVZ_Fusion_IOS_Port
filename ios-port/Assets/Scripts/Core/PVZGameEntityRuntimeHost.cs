@@ -38,6 +38,29 @@ namespace PVZFusion.IOSPort.Core
                 AttachComponent(attached[i]);
         }
 
+        protected virtual void FixedUpdate()
+        {
+            DispatchFixedUpdate(Time.fixedDeltaTime);
+        }
+
+        /// <summary>
+        /// Dispatches one fixed-step to attached components in registration order,
+        /// matching the native GameEntity component iteration boundary.
+        /// </summary>
+        public void DispatchFixedUpdate(float deltaTime)
+        {
+            if (IsRemoved || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime < 0f)
+                return;
+
+            PVZEntityComponentRuntime[] snapshot = _components.ToArray();
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                PVZEntityComponentRuntime component = snapshot[i];
+                if (component != null && component.Entity == this)
+                    component.TickFixedUpdate(deltaTime);
+            }
+        }
+
         public bool SetGridPosition(int column, int row)
         {
             if (IsRemoved || column < 0 || row < 0)

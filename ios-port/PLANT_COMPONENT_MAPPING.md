@@ -40,7 +40,7 @@ Recovered method evidence:
 - `OnFixedUpdate(float)` RVA `0x3F0ABF8` compares the squared magnitude of the accumulated delta with a native static threshold (loaded from `0xCF3800`), and only enters the movement path when the comparison passes. It resolves the entity's `MovementComponent`, calls `Move(Vector2)` (RVA `0x3F0ACF0`), then clears the accumulated delta by writing `Rigidbody2D.position` back to the entity's current transform position. This is root-motion-to-entity movement, not merely an animation trigger.
 - `MovementComponent` is a concrete-independent abstract/base runtime component with serialized `Rigidbody2D rb`, `Vector2 velocity`, and `Vector2 acceleration`; `CanMove` is a runtime property. Its `Move(Vector2)` first checks `CanMove` and a non-null Rigidbody2D, then reads `rb.position`, adds the supplied delta, and writes the new position. The called methods are Unity `Rigidbody2D.get_position` (RVA `0x49CE940`) and `set_position` (RVA `0x49CE9D0`).
 - `OnFixedUpdate` threshold comparison is `sqrMagnitude >= threshold`; preserve the native squared-distance threshold rather than interpreting it as a linear distance or guessing a unit.
-- `HandleNotice(NoticeType)` RVA `0x3F0AB90` forwards a notice to the entity notice dispatch path using the stored Animator; the branch ultimately calls the animation-notice handler. The exact enum-to-trigger mapping still needs the notice enum and target method body verified. `InitComponent` registers notice type value `3` through `RegisterNotice`.
+- `HandleNotice(NoticeType)` RVA `0x3F0AB90` checks the stored Animator and calls its string-trigger overload with the static shoot-trigger string. The dump's `NoticeType` enum identifies value `3` as `StartShoot`, so this registration drives the `"shoot"` Animator trigger.
 
 Implementation consequence: a future `PVZAnimComponentRuntime` should be an explicit adapter with Animator binding, notice registration/dispatch integration, and accumulated root-motion state. Merely adding an Animator reference or calling `SetTrigger("shoot")` is not a complete reconstruction. It must be attached before the serialized entity components, as required by `CreateRunTimeData`.
 
@@ -55,7 +55,14 @@ Native declaration at TypeDefIndex 14293:
 
 Recovered `Move(Vector2)` at RVA `0x3F0ACF0` returns without movement when `CanMove` is false or `rb` is null. Otherwise it reads `rb.position`, adds the supplied vector, and writes the result back to `rb.position`. The Rigidbody2D property accessors are `get_position` RVA `0x49CE940` and `set_position` RVA `0x49CE9D0`.
 
-Implementation consequence: do not substitute `transform.position += delta`, velocity integration, or `Rigidbody2D.MovePosition` for this recovered method. A port adapter must preserve the direct Rigidbody2D position update and gate it with `CanMove`. Its normal `OnFixedUpdate` velocity/acceleration integration is a separate behavior and should be recovered before implementing it.
+Recovered `OnFixedUpdate(float dt)` at RVA `0x3F1274C`:
+
+- If `CanMove` is true, calculate `velocity = velocity + acceleration * dt`, store the new velocity, assign it to `Rigidbody2D.velocity`, then call `UpdateGridPosition()`.
+- If `CanMove` is false, the native branch assigns a shared zero Vector2 to the Rigidbody2D velocity and does not integrate the stored velocity.
+- `InitComponent` at RVA `0x3F119C4` resolves a Rigidbody2D from the owning entity, sets it kinematic, sets gravity scale to zero, and enables simulation. It also initializes its velocity state.
+- `Move(Vector2)` remains a separate direct position operation: it gates on `CanMove` and a non-null body, then adds the supplied delta to `Rigidbody2D.position`.
+
+The port now dispatches fixed-step callbacks to attached runtime components in registration order and implements the recovered body setup and velocity integration. **The native `UpdateGridPosition()` branch is still not implemented**: it updates board occupancy and plant/zombie-specific state, so it must not be replaced with a guessed coordinate conversion.
 
 ## Native component inventory
 
