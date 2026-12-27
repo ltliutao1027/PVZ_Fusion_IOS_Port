@@ -108,6 +108,32 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZBoardInputType.None, input.CurrentInputType);
         }
 
+
+        private sealed class RecordingLevelData : PVZLevelDataRuntime
+        {
+            public PVZBoardRuntimeHost ReceivedBoard;
+            public int Calls;
+
+            public override void OnBoardLose(PVZBoardRuntimeHost board)
+            {
+                ReceivedBoard = board;
+                Calls++;
+            }
+        }
+
+        [Test]
+        public void DefaultDefeatEffects_DispatchLevelDataLossCallback()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+            RecordingLevelData levelData = new RecordingLevelData();
+            _board.LevelData = levelData;
+
+            Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+
+            Assert.AreEqual(1, levelData.Calls);
+            Assert.AreSame(_board, levelData.ReceivedBoard);
+        }
+
         [Test]
         public void DefaultDefeatEffects_PauseUnityScaledTime()
         {

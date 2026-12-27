@@ -8,6 +8,7 @@ board = (CORE / "PVZBoardRuntimeHost.cs").read_text(encoding="utf-8")
 effects = (CORE / "PVZBoardDefeatTransitionEffects.cs").read_text(encoding="utf-8")
 adapter = (CORE / "PVZBoardDefeatServiceAdapter.cs").read_text(encoding="utf-8")
 board_input = (CORE / "PVZBoardInputRuntime.cs").read_text(encoding="utf-8")
+level_data = (CORE / "PVZLevelDataRuntime.cs").read_text(encoding="utf-8")
 tests = (TESTS / "PVZBoardRuntimeHostTests.cs").read_text(encoding="utf-8")
 
 def require(condition, message):
@@ -45,6 +46,12 @@ require("DefaultDefeatEffects_ResetBoardInputToNone" in tests,
         "Board input reset integration test is missing")
 require("CreateUnityDefaults" in effects and "Time.timeScale = 0f" in effects,
         "Default defeat effects must pause Unity scaled time")
+require("NotifyLevelDataOfLoss = delegate" in effects and "board.LevelData.OnBoardLose(board)" in effects,
+        "Default defeat effects must dispatch the LevelData loss callback")
+require("virtual void OnBoardLose(PVZBoardRuntimeHost board)" in level_data,
+        "LevelData runtime must preserve virtual callback dispatch")
+require("DefaultDefeatEffects_DispatchLevelDataLossCallback" in tests,
+        "LevelData loss callback integration regression test is missing")
 require("DefaultDefeatEffects_PauseUnityScaledTime" in tests,
         "Unity time-scale integration regression test is missing")
 require("AlreadyDefeatedBoard_DoesNotRepeatDefeatSideEffects" in tests,

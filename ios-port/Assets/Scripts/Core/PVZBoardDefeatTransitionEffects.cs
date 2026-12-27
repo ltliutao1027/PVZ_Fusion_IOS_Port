@@ -22,7 +22,12 @@ namespace PVZFusion.IOSPort.Core
                     if (board.BoardInput != null)
                         board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
                 },
-                PauseScaledTime = delegate { UnityEngine.Time.timeScale = 0f; }
+                PauseScaledTime = delegate { UnityEngine.Time.timeScale = 0f; },
+                NotifyLevelDataOfLoss = delegate(PVZBoardRuntimeHost board, PVZZombieEntityRuntimeHost zombie)
+                {
+                    if (board.LevelData != null)
+                        board.LevelData.OnBoardLose(board);
+                }
             };
         }
         public Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> ResetBoardInput { get; set; }

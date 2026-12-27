@@ -30,6 +30,7 @@ namespace PVZFusion.IOSPort.Core
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
         public PVZBoardInputRuntime BoardInput { get; private set; }
+        public PVZLevelDataRuntime LevelData { get; set; }
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
@@ -113,6 +114,7 @@ namespace PVZFusion.IOSPort.Core
             DefeatTransitionRequested = null;
             DefeatEffects = null;
             BoardInput = null;
+            LevelData = null;
             defeatServiceAdapter = null;
         }
     }
