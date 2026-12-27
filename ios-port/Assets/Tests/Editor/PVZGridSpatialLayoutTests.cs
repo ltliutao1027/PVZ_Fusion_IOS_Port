@@ -51,5 +51,49 @@ namespace PVZFusion.IOSPort.Tests
             Bounds bounds = layout.GetCellBounds(1, 1);
             Assert.AreEqual(new Vector3(2f, 4f, 0f), bounds.size);
         }
+
+        [Test]
+        public void NegativeWidths_AreNormalizedToAbsoluteNativeWidths()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 3, 3, -2f, -4f);
+
+            Assert.AreEqual(2f, layout.ColumnWidth);
+            Assert.AreEqual(4f, layout.RowWidth);
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(2.1f, -4.1f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(1, 1), grid);
+        }
+
+        [Test]
+        public void ZeroWidths_UseRecoveredMinimumCellWidth()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 4, 4, 0f, 0f);
+
+            Assert.AreEqual(0.0001f, layout.ColumnWidth);
+            Assert.AreEqual(0.0001f, layout.RowWidth);
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(0.00015f, -0.00015f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(1, 1), grid);
+        }
+
+        [Test]
+        public void ExactCellBoundary_UsesFloorToNextCell()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 4, 4, 2f, 1f);
+
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(2f, -1f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(1, 1), grid);
+        }
+
+        [Test]
+        public void NonFiniteWidths_AreRejected()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new PVZGridSpatialLayout(Vector3.zero, Vector3.right, Vector3.down, 2, 2, float.NaN, 1f));
+        }
     }
 }

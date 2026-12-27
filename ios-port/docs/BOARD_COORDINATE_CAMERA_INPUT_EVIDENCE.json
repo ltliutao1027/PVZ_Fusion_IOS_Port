@@ -96,7 +96,7 @@
       "AdjustCameraPosition clamps camera center using min/max plus/minus half viewport extents derived from orthographic size and aspect."
     ],
     "zoom": "The axis string is \"Mouse ScrollWheel\". Candidate orthographic size = current orthographic size - 10 * scroll value. Native code compares the candidate with a lower-threshold float read from a camera-related object at field offset 0x18: if candidate is below that threshold it retains the threshold; otherwise it applies min(candidate, 12.5). The managed identity of that threshold field is not yet resolved.",
-    "status": "drag and clamp behavior confirmed; zoom input identity unresolved",
+    "status": "drag, clamp, and scroll-wheel zoom behavior confirmed; lower-threshold field semantic name unresolved",
     "zoom_evidence": {
       "get_axis_call_rva": "0x49c6c14",
       "static_pointer_va": "0x4e88380",

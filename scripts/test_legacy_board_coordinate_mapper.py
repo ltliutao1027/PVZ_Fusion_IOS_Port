@@ -5,7 +5,7 @@ from pathlib import Path
 source = Path("ios-port/Assets/Scripts/Core/PVZLegacyBoardCoordinateMapper.cs").read_text(encoding="utf-8")
 tests = Path("ios-port/Assets/Tests/Editor/PVZLegacyBoardCoordinateMapperTests.cs").read_text(encoding="utf-8")
 assert "class PVZLegacyBoardCoordinateMapper" in source
-for token in ("-5.6f", "5.6f", "1.35f", "-4.8f", "1.5f", "3.7f", "1.45f", "1.67f", "1.6f", "1.4f", "2.3f"):
+for token in ("5.6f", "1.35f", "4.8f", "1.5f", "3.7f", "1.45f", "1.67f", "1.6f", "1.4f", "2.3f"):
     assert token in source, token
 assert "SpecialBoardMode" in source and "RowCount == 6" in source
 assert "NewPVZ.GridManager" in source

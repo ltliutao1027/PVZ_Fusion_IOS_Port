@@ -1,23 +1,25 @@
 # Grid spatial layout adapter
 
-`PVZGridSpatialLayout` is a port-side spatial projection based on the recovered `NewPVZ.GridManager` fields: `gridStart`, `columnDirection`, `rowDirection`, `gridSize`, `columnWidth`, and `rowWidth`.
+PVZGridSpatialLayout is the world-space projection for NewPVZ.GridManager (TypeDefIndex 14218), not the legacy Mouse board mapper.
 
-## What is grounded
+## Native behavior recovered from Android ARM64
 
-- `gridStart` is the first cell's starting corner.
-- The sign of `columnDirection.x` controls column direction; zero defaults to +X.
-- The sign of `rowDirection.y` controls row direction; zero defaults to -Y.
-- Grid dimensions and cell widths are configurable; no fixed board dimensions are assumed.
+- gridStart is the first cell's starting corner.
+- Column direction uses the sign of columnDirection.x; zero defaults to +X.
+- Row direction uses the sign of rowDirection.y; zero defaults to -Y.
+- Both native coordinate helpers use abs(cellWidth), with a minimum width of 0.0001.
+- World-to-cell conversion computes signed distance from gridStart, divides by the effective cell width, and floors the result (ARM64 FCVTMS). Exact boundaries therefore map to the next cell.
+- GetPositionFromGrid returns the cell center: gridStart + direction * (index + 0.5) * effective width.
+- GetBoundsFromGrid is centered on that position and uses the effective cell dimensions.
 
-## Explicit adapter convention (not yet native-verified)
+The current C# adapter now matches these world-space rules, including negative/zero serialized widths and the minimum-width fallback.
 
-The adapter currently uses axis-aligned, floor-from-corner indexing. It returns a cell center at half a cell width/height from the starting corner and a `Bounds` with the configured dimensions. This is a practical port-side convention, **not** a claim that the original `GetColumnFromX`, `GetRowFromY`, `GetPositionFromGrid`, or `GetBoundsFromGrid` methods use identical edge/rounding semantics.
+## Screen-point input path
 
-Before wiring input and rendering to this adapter, the next evidence pass must inspect those five native method bodies and compare:
-- positive and negative axis directions;
-- exact cell-boundary behavior;
-- whether world-to-grid conversion floors, rounds, or clamps;
-- whether position returns a cell center or another anchor;
-- Z/depth handling and camera/screen conversion.
+InputManager.UpdateMouseGrid reads the pointer position, calls GridManager.TryGetGridFromScreenPoint, stores the nullable grid coordinate, and UpdateGridView forwards it to SetHighlightedGrid. This is a hover/highlight path, not proof of a plant-placement click.
 
-The EditMode tests cover only the adapter's declared convention. They do not establish native parity or prove Unity compilation.
+TryGetGridFromScreenPoint first checks the camera pixelRect, creates a Camera.ScreenPointToRay ray, intersects that ray with the board plane, then resolves the world position through GetGridFromPosition. The exact plane construction and full screen-ray intersection edge behavior remain to be documented before wiring iOS touch coordinates directly into this path.
+
+## Scope and validation
+
+Do not use the legacy Mouse constants (-5.6, 1.35, etc.) for NewPVZ.GridManager. NewPVZ uses configurable gridStart, directions, gridSize, and widths. The EditMode tests cover world-space formula parity; CI's Python checks are static only. Unity compilation, EditMode execution, and the remaining screen-ray behavior require a Unity Editor validation pass.

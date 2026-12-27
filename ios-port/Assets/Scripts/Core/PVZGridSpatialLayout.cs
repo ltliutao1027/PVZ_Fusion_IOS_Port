@@ -4,14 +4,13 @@ using UnityEngine;
 namespace PVZFusion.IOSPort.Core
 {
     /// <summary>
-    /// Port-side spatial projection for NewPVZ.GridManager.
-    /// Field meanings and direction defaults are recovered; the exact native
-    /// coordinate rounding/edge convention is not. This adapter therefore
-    /// makes the corner-based, axis-aligned convention explicit and replaceable.
-    /// It is not the original GridManager implementation.
+    /// World-space grid projection matching the recovered NewPVZ.GridManager
+    /// coordinate helpers. Screen-point ray projection remains a separate step.
     /// </summary>
     public sealed class PVZGridSpatialLayout
     {
+        private const float MinimumCellWidth = 0.0001f;
+
         public Vector3 GridStart { get; private set; }
         public Vector3 ColumnDirection { get; private set; }
         public Vector3 RowDirection { get; private set; }
@@ -41,16 +40,21 @@ namespace PVZFusion.IOSPort.Core
         {
             if (columnCount <= 0) throw new ArgumentOutOfRangeException("columnCount");
             if (rowCount <= 0) throw new ArgumentOutOfRangeException("rowCount");
-            if (columnWidth <= 0f) throw new ArgumentOutOfRangeException("columnWidth");
-            if (rowWidth <= 0f) throw new ArgumentOutOfRangeException("rowWidth");
 
             GridStart = gridStart;
             ColumnDirection = columnDirection;
             RowDirection = rowDirection;
             ColumnCount = columnCount;
             RowCount = rowCount;
-            ColumnWidth = columnWidth;
-            RowWidth = rowWidth;
+            ColumnWidth = NormalizeCellWidth(columnWidth, "columnWidth");
+            RowWidth = NormalizeCellWidth(rowWidth, "rowWidth");
+        }
+
+        private static float NormalizeCellWidth(float value, string parameterName)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(parameterName);
+            return Mathf.Max(Mathf.Abs(value), MinimumCellWidth);
         }
 
         public bool ContainsGrid(int column, int row)
@@ -60,8 +64,8 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
-        /// Maps an axis-aligned world point to a cell using floor-from-corner.
-        /// Boundary behavior must be compared with the original native method.
+        /// Mirrors GridManager.GetColumnFromX/GetRowFromY: signed distance
+        /// from gridStart, absolute cell width with 0.0001 minimum, floor index.
         /// </summary>
         public bool TryGetGridFromPosition(Vector3 worldPosition, out Vector2Int grid)
         {
@@ -81,8 +85,8 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
-        /// Returns the center of a cell under this adapter's corner convention.
-        /// Do not treat this as a verified reproduction of GetPositionFromGrid.
+        /// Mirrors GridManager.GetPositionFromGrid: cell center, using
+        /// (index + 0.5) * abs(cellWidth) and the configured axis sign.
         /// </summary>
         public Vector3 GetCellCenter(int column, int row)
         {
