@@ -40,8 +40,21 @@ require("TypeDefIndex 14258" in resource_evidence and "disposed" in resource_evi
         "BoardHealthDisplay native field inventory and disposal flag evidence must be documented")
 require("LaserUmbrellaPrefab" in resource_evidence and "LanternUmbrellaleafPrefab" in resource_evidence,
         "BoardHealthSlider prefab ownership must not be confused with BoardHealthDisplay")
-require("not the method-body disassembly" in resource_evidence,
-        "Dispose implementation must remain explicitly blocked until native body evidence is recovered")
+require("method body is now recovered" in resource_evidence and "Target.Hide()" in resource_evidence and "Target.Detach()" in resource_evidence,
+        "Recovered BoardHealthDisplay disposal method body and target teardown order must be documented")
+health_runtime = (CORE / "PVZBoardHealthDisplayRuntime.cs").read_text(encoding="utf-8")
+require("target.Hide();" in health_runtime and "target.Detach();" in health_runtime,
+        "Health display disposal must hide and detach each target")
+require(health_runtime.index("target.Hide();") < health_runtime.index("target.Detach();") < health_runtime.index("_targets.Clear();"),
+        "Health display targets must be hidden and detached before clearing the registry")
+require("_dirty.Clear();" in health_runtime and "_plantPool.Clear();" in health_runtime and "_zombiePool.Clear();" in health_runtime,
+        "Health display disposal must clear dirty and both view pools")
+require("owner.SetActive(false);" in health_runtime and "DestroyOwnedObject(owner);" in health_runtime,
+        "Health display UI parent must be deactivated before destruction")
+require("BindHealthDisplayRuntime" in board and "healthDisplayRuntime.Dispose()" in board,
+        "Board must bind the concrete HealthDisplay disposal runtime")
+require(board.index("BindDefeatServiceAdapter(defeatServiceAdapter)") < board.index("BindHealthDisplayRuntime(healthDisplayRuntime)"),
+        "Concrete HealthDisplay runtime must override the adapter hook")
 require("NewPVZ.BoardHealthDisplay.Dispose()" in evidence,
         "BoardHealthDisplay declaring type and Dispose RVA must be documented")
 require("NewPVZ.GameLevel.LevelData.OnBoardLose(Board)" in evidence,
