@@ -17,6 +17,11 @@ namespace PVZFusion.IOSPort.Core
         {
             return new PVZBoardDefeatTransitionEffects
             {
+                ResetBoardInput = delegate(PVZBoardRuntimeHost board, PVZZombieEntityRuntimeHost zombie)
+                {
+                    if (board.BoardInput != null)
+                        board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
+                },
                 PauseScaledTime = delegate { UnityEngine.Time.timeScale = 0f; }
             };
         }

@@ -7,6 +7,7 @@ TESTS = ROOT / "ios-port" / "Assets" / "Tests" / "Editor"
 board = (CORE / "PVZBoardRuntimeHost.cs").read_text(encoding="utf-8")
 effects = (CORE / "PVZBoardDefeatTransitionEffects.cs").read_text(encoding="utf-8")
 adapter = (CORE / "PVZBoardDefeatServiceAdapter.cs").read_text(encoding="utf-8")
+board_input = (CORE / "PVZBoardInputRuntime.cs").read_text(encoding="utf-8")
 tests = (TESTS / "PVZBoardRuntimeHostTests.cs").read_text(encoding="utf-8")
 
 def require(condition, message):
@@ -34,6 +35,14 @@ require("NewPVZ.GameLevel.LevelData.OnBoardLose(Board)" in evidence,
         "LevelData loss callback declaration must be documented")
 require("Board.boardInput" in evidence and "UIManager" in evidence and "LoseMenu" in evidence,
         "Recovered Board input and menu ownership must be documented")
+require("BoardInput.ChangeInputType(PVZBoardInputType.None, null)" in effects,
+        "Default defeat transition must reset the Board input to None")
+require("Planting_zombie = 2" in board_input and "FusionShortcut = 6" in board_input,
+        "Recovered Board input enum values must be represented")
+require("ChangeInputType" in board_input and "CurrentInputType" in board_input,
+        "Board input runtime state transition is missing")
+require("DefaultDefeatEffects_ResetBoardInputToNone" in tests,
+        "Board input reset integration test is missing")
 require("CreateUnityDefaults" in effects and "Time.timeScale = 0f" in effects,
         "Default defeat effects must pause Unity scaled time")
 require("DefaultDefeatEffects_PauseUnityScaledTime" in tests,

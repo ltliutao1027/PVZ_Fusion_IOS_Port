@@ -29,6 +29,7 @@ namespace PVZFusion.IOSPort.Core
         [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
+        public PVZBoardInputRuntime BoardInput { get; private set; }
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
@@ -37,6 +38,9 @@ namespace PVZFusion.IOSPort.Core
 
         protected void Awake()
         {
+            if (BoardInput == null)
+                BoardInput = new PVZBoardInputRuntime();
+
             if (DefeatEffects == null)
                 DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
 
@@ -108,6 +112,7 @@ namespace PVZFusion.IOSPort.Core
         {
             DefeatTransitionRequested = null;
             DefeatEffects = null;
+            BoardInput = null;
             defeatServiceAdapter = null;
         }
     }

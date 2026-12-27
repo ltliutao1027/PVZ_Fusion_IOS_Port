@@ -89,6 +89,26 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void DefaultDefeatEffects_ResetBoardInputToNone()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+            Assert.IsTrue(_board.BoardInput.ChangeInputType(PVZBoardInputType.Planting, null));
+            Assert.AreEqual(PVZBoardInputType.Planting, _board.BoardInput.CurrentInputType);
+
+            Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+
+            Assert.AreEqual(PVZBoardInputType.None, _board.BoardInput.CurrentInputType);
+        }
+
+        [Test]
+        public void BoardInput_UnsupportedModesAreRejectedWithoutChangingState()
+        {
+            PVZBoardInputRuntime input = new PVZBoardInputRuntime();
+            Assert.IsFalse(input.ChangeInputType(PVZBoardInputType.Planting, null));
+            Assert.AreEqual(PVZBoardInputType.None, input.CurrentInputType);
+        }
+
+        [Test]
         public void DefaultDefeatEffects_PauseUnityScaledTime()
         {
             _board.SetRuntimeState(PVZBoardStatus.InGame, false);
