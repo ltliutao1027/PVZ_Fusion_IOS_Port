@@ -46,6 +46,12 @@ jobs:
           python3 scripts/export_unity_scene_serialized_objects.py
           test -s unity-scene-serialized-object-report.json
 
+      - name: Export exact Camera Animator state machine and transitions
+        run: |
+          python3 -m py_compile scripts/extract_unity_camera_animator_state_machine.py
+          python3 scripts/extract_unity_camera_animator_state_machine.py
+          test -s unity-camera-animator-state-machine-report.json
+
       - name: Upload focused scene reference report
         uses: actions/upload-artifact@v4
         with:
@@ -53,6 +59,7 @@ jobs:
           path: |
             unity-input-report.json
             unity-scene-serialized-object-report.json
+            unity-camera-animator-state-machine-report.json
           if-no-files-found: error
           retention-days: 14
           compression-level: 6
