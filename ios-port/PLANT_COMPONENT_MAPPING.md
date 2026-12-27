@@ -204,3 +204,12 @@ The port now declares `PVZBoardStatus` with the recovered native values and a `P
 `ZombieEntity.get_IsThreat` (RVA `0x3F20EA4`) is now represented as two verified guards (`GameEntity.dying` and `ZombieEntity.HasLostHead`) followed by an injected `ThreatPredicate` for the still-unresolved native helper at RVA `0x497FCE8`. If no predicate is supplied, the port conservatively reports no threat.
 
 The Board adapter emits `DefeatTransitionRequested` after writing Defeat. This is an explicit seam for the native board/UI/gameplay side effects; it does not claim those side effects have been implemented. EditMode coverage exercises exiting, team, threat, lost-head, InGame transition, already-Defeat, and other BoardStatus branches.
+
+
+## Movement-to-Board boundary integration
+
+`PVZGameEntityRuntimeHost.TryProcessRawGridPosition` now consumes the raw signed grid projection used by MovementComponent rather than rejecting an out-of-range cell before policy evaluation. It publishes the raw column first, applies row updates only when an injected `RowUpdatePredicate` approves (the original runtime type guard is not yet reconstructed), then evaluates boundary policy.
+
+For negative columns, a zombie attached to a Board is offered to `Board.TryLoseFromZombie`; a true result preserves the zombie and returns early. A false result, a non-zombie, or a missing Board proceeds to entity removal. For the right edge, the inclusive native comparison is retained: removal occurs only when column is greater than the configured Board column boundary. A missing-Board fallback is available only when explicitly supplied; the observed native fallback operand is not assigned a guessed meaning.
+
+MovementComponent now invokes this raw-coordinate path both after direct Move and after fixed-step position synchronization. Tests cover row-predicate gating, negative-column removal, zombie loss transition, inclusive right-edge comparison, and explicit null-Board fallback. The exact row type predicate and null-Board fallback source remain open reverse-engineering items.
