@@ -336,5 +336,49 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZGridPlacementStatus.AcceptedByRecoveredSpecialRule, result.Status);
             Assert.AreSame(existing.Placement, result.NormalPlant);
         }
+        [Test]
+        public void RollbackCommittedFusion_RestoresPreviousBoardRecord()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 9, 5, 1f, 1f);
+            PVZFusionRecipeDatabase recipes = new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+            {
+                recipes = new[] { new PVZFusionRecipe { incoming = 1, existing = 0, result = 1000 } }
+            });
+            PVZRuntimePlantAdapter adapter = new PVZRuntimePlantAdapter(board, layout, recipes);
+            PVZRuntimePlantRecord original;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(2.2f, -1.2f, 0f), out original));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 1, 0,
+                false, false, false, false, null, false, out analysis));
+
+            PVZRuntimePlantRecord committed;
+            Assert.IsTrue(adapter.TryCommitPlacement(
+                new Vector3(2.2f, -1.2f, 0f), analysis, out committed));
+            Assert.AreEqual(1000, committed.Handle.PlantType);
+            PVZRuntimePlantRecord lookup;
+            Assert.IsFalse(adapter.TryGetRecord(original.Handle, out lookup));
+
+            Assert.IsTrue(adapter.TryRollbackCommittedPlacement(committed, original));
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            Assert.IsTrue(adapter.TryGetRecord(original.Handle, out lookup));
+            Assert.AreSame(original, lookup);
+            Assert.IsFalse(adapter.TryGetRecord(committed.Handle, out lookup));
+        }
+
+        [Test]
+        public void RollbackCommittedPlacement_RejectsUnknownCommittedRecord()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord unregistered =
+                new PVZRuntimePlantRecord(1000, 2, 1);
+            Assert.IsFalse(adapter.TryRollbackCommittedPlacement(unregistered, null));
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
     }
 }
