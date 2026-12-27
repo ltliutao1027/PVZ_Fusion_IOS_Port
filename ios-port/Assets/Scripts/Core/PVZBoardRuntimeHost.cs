@@ -28,6 +28,7 @@ namespace PVZFusion.IOSPort.Core
 
         [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
         [SerializeField] private PVZBoardAudioRuntime audioRuntime;
+        [SerializeField] private PVZBoardHealthDisplayRuntime healthDisplayRuntime;
         [SerializeField] private PVZBoardMenuRuntime menuRuntime;
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
@@ -50,6 +51,9 @@ namespace PVZFusion.IOSPort.Core
             if (defeatServiceAdapter != null)
                 BindDefeatServiceAdapter(defeatServiceAdapter);
 
+            if (healthDisplayRuntime != null)
+                BindHealthDisplayRuntime(healthDisplayRuntime);
+
             if (audioRuntime != null)
             {
                 DefeatEffects.PauseMusic = delegate { audioRuntime.PauseMusic(); };
@@ -63,6 +67,16 @@ namespace PVZFusion.IOSPort.Core
                 DefeatEffects.BindLoseMenuToBoard = delegate { menuRuntime.BindCurrentLoseMenu(this); };
             }
 
+        }
+
+        public void BindHealthDisplayRuntime(PVZBoardHealthDisplayRuntime runtime)
+        {
+            healthDisplayRuntime = runtime;
+            if (DefeatEffects == null)
+                DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
+            DefeatEffects.DisposeHealthDisplay = runtime == null
+                ? null
+                : delegate { runtime.Dispose(); };
         }
 
         public void BindDefeatServiceAdapter(PVZBoardDefeatServiceAdapter adapter)
@@ -133,6 +147,7 @@ namespace PVZFusion.IOSPort.Core
             LevelData = null;
             defeatServiceAdapter = null;
             audioRuntime = null;
+            healthDisplayRuntime = null;
             menuRuntime = null;
         }
     }

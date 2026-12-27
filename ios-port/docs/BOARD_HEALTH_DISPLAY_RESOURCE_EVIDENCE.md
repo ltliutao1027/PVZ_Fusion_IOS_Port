@@ -40,7 +40,7 @@ The report and its content/object-link inventories do not identify a serialized 
 
 ## Next evidence required
 
-1. Reacquire native ARM64 disassembly covering `0x3F01DDC` and the called methods to recover Dispose semantics.
-2. Inspect complete resource object / prefab dependency data for `PlantHealthView`, TMP font, and any UIManager menu prefab dictionary source.
+1. Recover the concrete target-specific event unsubscription / Hide / Detach implementations and the real PlantHealthView / TMP resource references.
+2. Inspect complete resource object / prefab dependency data for the health UI and any UIManager menu prefab dictionary source.
 3. Locate a real LoseMenu prefab or equivalent source asset and reconstruct its RectTransform, Image, text, button, Animator, and serialized component references before assigning it in Unity.
-4. Only then implement and test the exact disposal and menu resource lifecycle. Until that evidence exists, keep the health-disposal hook injectable and the LoseMenu prefab explicitly configured.
+4. Run Unity EditMode tests and a real Editor compile. The disposal owner now follows the recovered method body, while target rendering and the real LoseMenu prefab remain resource-dependent.

@@ -162,6 +162,71 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+
+        private sealed class RecordingHealthTarget : IPVZBoardHealthDisplayTargetRuntime
+        {
+            public int HideCalls;
+            public int DetachCalls;
+            public void Hide() { HideCalls++; }
+            public void Detach() { DetachCalls++; }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_DisposesTargetsPoolsAndUiParentOnce()
+        {
+            GameObject owner = new GameObject("board-health-display-owner");
+            GameObject parent = new GameObject("board-health-display-ui");
+            RecordingHealthTarget target = new RecordingHealthTarget();
+            object entity = new object();
+            try
+            {
+                PVZBoardHealthDisplayRuntime runtime = owner.AddComponent<PVZBoardHealthDisplayRuntime>();
+                runtime.Configure(parent.transform);
+                Assert.IsTrue(runtime.RegisterTarget(entity, target));
+                Assert.IsTrue(runtime.MarkDirty(target));
+                Assert.IsTrue(runtime.PushPlantView(new object()));
+                Assert.IsTrue(runtime.PushZombieText(new object()));
+
+                runtime.Dispose();
+
+                Assert.IsTrue(runtime.IsDisposed);
+                Assert.AreEqual(1, target.HideCalls);
+                Assert.AreEqual(1, target.DetachCalls);
+                Assert.AreEqual(0, runtime.TargetCount);
+                Assert.AreEqual(0, runtime.DirtyCount);
+                Assert.AreEqual(0, runtime.PlantPoolCount);
+                Assert.AreEqual(0, runtime.ZombiePoolCount);
+                Assert.IsTrue(parent == null);
+                runtime.Dispose();
+                Assert.AreEqual(1, target.HideCalls);
+                Assert.AreEqual(1, target.DetachCalls);
+            }
+            finally
+            {
+                if (owner != null) Object.DestroyImmediate(owner);
+                if (parent != null) Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_RejectsRegistrationAfterDispose()
+        {
+            GameObject owner = new GameObject("board-health-display-disposed");
+            try
+            {
+                PVZBoardHealthDisplayRuntime runtime = owner.AddComponent<PVZBoardHealthDisplayRuntime>();
+                runtime.Dispose();
+                Assert.IsFalse(runtime.RegisterTarget(new object(), new RecordingHealthTarget()));
+                Assert.IsFalse(runtime.MarkDirty(new RecordingHealthTarget()));
+                Assert.IsFalse(runtime.PushPlantView(new object()));
+                Assert.IsFalse(runtime.PushZombieText(new object()));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
         [Test]
         public void BoardMenuRuntime_PushesBindsAndPopsLoseMenu()
         {
