@@ -138,3 +138,20 @@ The ARM64 body of `MovementComponent.UpdateGridPosition` (RVA `0x3F12E6C`) confi
 The current `PVZGridSpatialLayout.TryGetGridFromPosition` rejects out-of-range coordinates and `PVZGameEntityRuntimeHost.TryUpdateGridPosition` therefore leaves the previous cell unchanged. This is a deliberate safety boundary, but it is not native parity. Do not mark movement/grid synchronization complete until raw coordinate writes, plant/zombie-specific branch order, right-edge handling, and zombie-loss behavior have dedicated tests and a board adapter.
 
 The disassembly package has method instructions but not the original binary data section needed to resolve the AnimComponent threshold loaded from static address `0xCF3800`. The threshold remains unknown; no numeric default should be inferred from the address alone.
+
+
+## Boundary disassembly audit: instruction order and field-offset correction
+
+A second instruction-by-instruction pass over `MovementComponent.UpdateGridPosition` (RVA `0x3F12E6C`) refines the earlier summary:
+
+1. The method reads the current Rigidbody2D position and calls `GridManager.GetColumnFromX` (RVA `0x3EF85C4`).
+2. It stores the returned column immediately into the owning GameEntity field at offset `0x28`. This happens before the later edge checks.
+3. The row path is conditional. The native code compares the entity's runtime type against a cached type object before deciding whether to skip or execute the `GetRowFromY` call (RVA `0x3EF8668`); when executed, the returned row is stored at GameEntity offset `0x2C`.
+4. The subsequent logic tests the newly stored column. A negative column enters a distinct path. For the matching zombie runtime type, it resolves the zombie's Board reference and calls `Board.TryLoseFromZombie` (RVA `0x3F02374`). A true return branches to the method's early return; otherwise execution proceeds to the entity-removal path.
+5. The nonnegative path compares the column with a value obtained through a separate call/field path and may also branch to entity removal. The receiver and semantics of that comparison value must be resolved before implementing it as a board column count.
+
+Important correction to the previous prose: the instruction `ldr w0, [x20, #0x5C]` is an offset from the runtime object held in register `x20`; it is not proof of `Board.columnNum` at offset `0x5C`. The IL2CPP declaration dump places `Board.columnNum` at offset `0x154`, while `GridManager` has a different field at offset `0x5C` (`yBottomThreshold`). Register provenance and the alternate call result must be resolved before assigning a semantic name to the loaded value. The earlier statement that the Board column count itself was loaded from Board offset `0x5C` is therefore withdrawn.
+
+`Board.TryLoseFromZombie` (RVA `0x3F02374`) also has meaningful guards and side effects, not a simple boolean game-over toggle. The observed body checks a cached/global state, a Board boolean at offset `0x98`, a non-null zombie, the zombie threat predicate (RVA `0x3F20EA4`), and a zombie integer state at offset `0x38`. It then checks a Board state integer at offset `0x80`; on the matching branch it writes state value `5` and invokes further zombie, board, level/gameplay, and UI-related methods. The exact semantic names and full side-effect contract of those state fields/calls remain to be recovered. Do not encode these numeric states as port enums until their declarations and call targets are verified.
+
+Implementation remains intentionally blocked on the complete Board/zombie adapter contract. In particular, do not use `PVZGridSpatialLayout.ContainsGrid` as a substitute for the native sequence: the native column write can precede boundary handling, and the row update is conditional. Add raw-coordinate projection and a dedicated board policy only after the type-check and comparison-value provenance are resolved.
