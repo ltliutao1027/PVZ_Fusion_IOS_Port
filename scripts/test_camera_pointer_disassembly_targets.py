@@ -11,6 +11,7 @@ required = {
     "GridManager", "InputManager", "BoardInput", "InputItem",
     "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
+    "EntityManager", "Grid", "PlantEntity",
 }
 assert required <= TARGET_TYPES
 sample = """
