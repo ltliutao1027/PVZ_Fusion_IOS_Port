@@ -27,6 +27,13 @@ require("BindDefeatServiceAdapter" in board and "defeatServiceAdapter" in board,
         "Board must expose a serialized scene service adapter binding")
 require("abstract void PushLoseMenu" in adapter and "abstract void BindLoseMenuToBoard" in adapter,
         "Scene adapter must require concrete LoseMenu operations")
+evidence = (ROOT / "ios-port" / "docs" / "BOARD_LOSS_TRANSITION_NATIVE_EVIDENCE.md").read_text(encoding="utf-8")
+require("NewPVZ.BoardHealthDisplay.Dispose()" in evidence,
+        "BoardHealthDisplay declaring type and Dispose RVA must be documented")
+require("NewPVZ.GameLevel.LevelData.OnBoardLose(Board)" in evidence,
+        "LevelData loss callback declaration must be documented")
+require("Board.boardInput" in evidence and "UIManager" in evidence and "LoseMenu" in evidence,
+        "Recovered Board input and menu ownership must be documented")
 require("CreateUnityDefaults" in effects and "Time.timeScale = 0f" in effects,
         "Default defeat effects must pause Unity scaled time")
 require("DefaultDefeatEffects_PauseUnityScaledTime" in tests,
