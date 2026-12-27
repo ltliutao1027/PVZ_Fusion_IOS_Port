@@ -803,6 +803,12 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_scene_il2cpp_bridge.py
           python3 scripts/analyze_unity_scene_il2cpp_bridge.py
 
+      - name: Map recovered scene components to IL2CPP serialized-field schemas
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_scene_field_schema.py
+          python3 scripts/analyze_unity_scene_field_schema.py
+
       - name: Map Unity startup and scene lifecycle evidence
         if: success()
         run: |
@@ -960,6 +966,7 @@ jobs:
             unity-scene-serialized-object-report.json
             unity-build-settings-recovery-report.json
             unity-scene-il2cpp-bridge-report.json
+            unity-scene-field-schema-report.json
             unity-startup-lifecycle-report.json
             unity-startup-chain-report.json
             unity-startup-native-call-report.json
