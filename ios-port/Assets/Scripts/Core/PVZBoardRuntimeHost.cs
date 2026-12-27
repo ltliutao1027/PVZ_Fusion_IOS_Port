@@ -28,6 +28,7 @@ namespace PVZFusion.IOSPort.Core
 
         [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
         [SerializeField] private PVZBoardAudioRuntime audioRuntime;
+        [SerializeField] private PVZBoardMenuRuntime menuRuntime;
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
         public PVZBoardInputRuntime BoardInput { get; private set; }
@@ -50,6 +51,13 @@ namespace PVZFusion.IOSPort.Core
             {
                 DefeatEffects.PauseMusic = delegate { audioRuntime.PauseMusic(); };
                 DefeatEffects.PlayRollInSound = delegate { audioRuntime.PlayRollInSound(); };
+            }
+
+            if (menuRuntime != null)
+            {
+                DefeatEffects.PopAllMenus = delegate { menuRuntime.PopAll(); };
+                DefeatEffects.PushLoseMenu = delegate { menuRuntime.TryPushLoseMenu(); };
+                DefeatEffects.BindLoseMenuToBoard = delegate { menuRuntime.BindCurrentLoseMenu(this); };
             }
 
             if (defeatServiceAdapter != null)
@@ -124,6 +132,7 @@ namespace PVZFusion.IOSPort.Core
             LevelData = null;
             defeatServiceAdapter = null;
             audioRuntime = null;
+            menuRuntime = null;
         }
     }
 }

@@ -163,6 +163,57 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void BoardMenuRuntime_PushesBindsAndPopsLoseMenu()
+        {
+            GameObject canvasObject = new GameObject("board-menu-canvas");
+            GameObject prefab = new GameObject("lose-menu-prefab");
+            GameObject managerObject = new GameObject("board-menu-manager");
+            GameObject boardObject = new GameObject("board-menu-board");
+            try
+            {
+                prefab.AddComponent<PVZLoseMenuRuntime>();
+                PVZBoardMenuRuntime manager = managerObject.AddComponent<PVZBoardMenuRuntime>();
+                PVZBoardRuntimeHost board = boardObject.AddComponent<PVZBoardRuntimeHost>();
+                manager.Configure(canvasObject.transform, prefab);
+
+                Assert.IsTrue(manager.TryPushLoseMenu());
+                Assert.IsTrue(manager.BindCurrentLoseMenu(board));
+                Assert.AreSame(board, manager.CurrentLoseMenu.BoundBoard);
+                Assert.AreEqual(1, manager.MenuCount);
+
+                manager.PopAll();
+                Assert.AreEqual(0, manager.MenuCount);
+                Assert.IsNull(manager.CurrentLoseMenu);
+            }
+            finally
+            {
+                Object.DestroyImmediate(managerObject);
+                Object.DestroyImmediate(boardObject);
+                Object.DestroyImmediate(canvasObject);
+                Object.DestroyImmediate(prefab);
+            }
+        }
+
+        [Test]
+        public void BoardMenuRuntime_RejectsMissingPrefabWithoutCreatingFakeMenu()
+        {
+            GameObject canvasObject = new GameObject("board-menu-canvas-missing");
+            GameObject managerObject = new GameObject("board-menu-manager-missing");
+            try
+            {
+                PVZBoardMenuRuntime manager = managerObject.AddComponent<PVZBoardMenuRuntime>();
+                manager.Configure(canvasObject.transform, null);
+                Assert.IsFalse(manager.TryPushLoseMenu());
+                Assert.AreEqual(0, manager.MenuCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(managerObject);
+                Object.DestroyImmediate(canvasObject);
+            }
+        }
+
+        [Test]
         public void ExitingBoard_RejectsLoss()
         {
             _board.SetRuntimeState(PVZBoardStatus.InGame, true);

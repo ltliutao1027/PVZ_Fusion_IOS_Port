@@ -10,6 +10,8 @@ adapter = (CORE / "PVZBoardDefeatServiceAdapter.cs").read_text(encoding="utf-8")
 board_input = (CORE / "PVZBoardInputRuntime.cs").read_text(encoding="utf-8")
 level_data = (CORE / "PVZLevelDataRuntime.cs").read_text(encoding="utf-8")
 audio = (CORE / "PVZBoardAudioRuntime.cs").read_text(encoding="utf-8")
+menu = (CORE / "PVZBoardMenuRuntime.cs").read_text(encoding="utf-8")
+lose_menu = (CORE / "PVZLoseMenuRuntime.cs").read_text(encoding="utf-8")
 tests = (TESTS / "PVZBoardRuntimeHostTests.cs").read_text(encoding="utf-8")
 
 def require(condition, message):
@@ -55,6 +57,16 @@ require("PVZBoardAudioRuntime" in board and "audioRuntime.PauseMusic()" in board
         "Board must optionally bind the concrete audio runtime")
 require("PlayOneShot(rollInClip, 0.5f)" in audio and "musicSource.Pause()" in audio,
         "Audio runtime must implement pause and native RollIn volume")
+require("menuRuntime.PopAll()" in board and "menuRuntime.TryPushLoseMenu()" in board and "menuRuntime.BindCurrentLoseMenu(this)" in board,
+        "Board must bind concrete menu stack operations in native order")
+require("Stack<PVZBaseMenuRuntime>" in menu and "Instantiate(loseMenuPrefab, canvas, false)" in menu,
+        "Menu runtime must own instantiated menu objects under its Canvas")
+require("public void PopAll()" in menu and "public bool TryPushLoseMenu()" in menu,
+        "Menu runtime must implement PopAll and LoseMenu Push")
+require("public bool BindBoard(PVZBoardRuntimeHost board)" in lose_menu,
+        "LoseMenu runtime must expose Board binding")
+require("BoardMenuRuntime_PushesBindsAndPopsLoseMenu" in tests and "BoardMenuRuntime_RejectsMissingPrefabWithoutCreatingFakeMenu" in tests,
+        "Menu runtime integration and missing-prefab regression tests are required")
 require("BoardAudioRuntime_RejectsMissingAudioReferences" in tests,
         "Audio runtime missing-reference regression test is missing")
 require("DefaultDefeatEffects_DispatchLevelDataLossCallback" in tests,
