@@ -11,7 +11,8 @@ required = {
     "GridManager", "InputManager", "BoardInput", "InputItem",
     "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
-    "EntityManager", "Grid", "PlantEntity",
+    "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
+    "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes",
 }
 assert required <= TARGET_TYPES
 sample = """
@@ -35,6 +36,25 @@ public class Card // TypeDefIndex: 14365
 {
 // RVA: 0x3F35478 Offset: 0x3F35478 VA: 0x3F35478
 public void OnPointerDown(PointerEventData eventData) { }
+}
+public class PlantDataAsset // TypeDefIndex: 14245
+{
+// RVA: 0x3EFEB5C Offset: 0x3EFEB5C VA: 0x3EFEB5C
+public void CreateRunTimeData(PlantEntity plant) { }
+// RVA: 0x3EFEE50 Offset: 0x3EFEE50 VA: 0x3EFEE50
+private void AddRuntimeComponent(PlantEntity plant, EntityComponent config) { }
+}
+public class GameEntity // TypeDefIndex: 14319
+{
+// RVA: 0x3F1EBB0 Offset: 0x3F1EBB0 VA: 0x3F1EBB0
+public void AddEntityComponent(EntityComponent component) { }
+// RVA: 0x3F1ECB8 Offset: 0x3F1ECB8 VA: 0x3F1ECB8
+public void Notice(NoticeType noticeType) { }
+}
+public class EntityComponent
+{
+// RVA: 0x3F19A9C Offset: 0x3F19A9C VA: 0x3F19A9C
+public void InitComponent(GameEntity entity) { }
 }
 }
 namespace NewPVZ.Game.BoardInput {
@@ -100,6 +120,9 @@ expected = {
     ("Input_FusionShortcut", 0x3F3D430), ("Input_FusionShortcut", 0x3F3D45C),
     ("FusionShortcut", 0x3F3CCD8), ("Input_Tool", 0x3F3E9B8),
     ("Input_Glove", 0x3F3DD08), ("PlacementPreview", 0x3F3A568),
+    ("PlantDataAsset", 0x3EFEB5C), ("PlantDataAsset", 0x3EFEE50),
+    ("GameEntity", 0x3F1EBB0), ("GameEntity", 0x3F1ECB8),
+    ("EntityComponent", 0x3F19A9C),
 }
 assert expected <= found, f"missing targets: {expected - found}"
 print("Pointer, planting, tool, and fusion input disassembly targets: PASS")
