@@ -44,6 +44,8 @@ REQUIRED = [
     ROOT / "Assets/Tests/Editor/PVZRuntimePlantLifecycleBridgeTests.cs",
     ROOT / "Assets/Tests/Editor/LegacySceneLifecycleHostTests.cs",
     ROOT / "Assets/Tests/Editor/LegacySceneLifecycleBridgeTests.cs",
+    ROOT / "Assets/Tests/Editor/GameAPP.cs",
+    ROOT / "Assets/Tests/Editor/SaveInfo.cs",
     ROOT / "docs/PLANT_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_PLACEMENT_TEST_MATRIX.md",
     ROOT / "docs/GRID_SPATIAL_LAYOUT_ADAPTER.md",
