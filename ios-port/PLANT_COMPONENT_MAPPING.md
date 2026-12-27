@@ -27,12 +27,11 @@ The port's `TryAddRuntimeComponentFromTemplate` is only a MonoBehaviour template
 
 ## Native component inventory
 
-The dump identifies 26 concrete EntityComponent-derived types. Mapping status below is deliberately conservative.
+The dump identifies **27 concrete EntityComponent-derived types**, including subclasses inherited through the abstract `ArmorComponent` and `MovementComponent` intermediates. The abstract `EntityComponent`, `ArmorComponent`, and `MovementComponent` bases are not counted as concrete runtime types.
 
-| Native component | Port-side mapping status |
+| Native concrete component | Port-side mapping status |
 |---|---|
 | AnimComponent | Missing dedicated runtime adapter; must be attached first. |
-| ArmorComponent | Abstract base; mapped through First/Second armor runtime variants, partial. |
 | ChomperComponent | Missing |
 | DamageComponent | Missing |
 | DamageSpriteComponent | Partial mapping exists |
@@ -43,20 +42,22 @@ The dump identifies 26 concrete EntityComponent-derived types. Mapping status be
 | ExplodeOnChompComponent | Missing |
 | ExplodeOnDamageComponent | Missing |
 | ExplosionComponent | Missing |
+| FirstArmorComponent | Partial mapping via `PVZFirstArmorComponentRuntime` |
 | HealthComponent | Partial mapping exists |
 | HealWhileChewingComponent | Partial mapping exists |
-| MovementComponent | Missing |
+| LoonNutComponent | Missing; derives through MovementComponent |
 | NewspaperRageComponent | Missing |
 | PeaChomperComponent | Missing |
-| PotatoChomperComponent | Missing |
+| PlantOnExplosionComponent | Missing |
 | PoleVaultComponent | Missing |
+| PotatoChomperComponent | Missing |
 | PotatoMineComponent | Missing |
 | ProduceComponent | Missing |
 | ProximityFireRateComponent | Missing |
+| SecondArmorComponent | Partial mapping via `PVZSecondArmorComponentRuntime` |
 | ShootComponent | Missing |
 | SuperChomperComponent | Missing |
 | SuperShootingComponent | Missing |
-| (No additional concrete type inferred) | Inventory count is 26; abstract EntityComponent base is not counted. |
 
 ## Conditional component evidence
 
