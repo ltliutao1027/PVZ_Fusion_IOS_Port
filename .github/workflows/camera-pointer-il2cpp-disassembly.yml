@@ -79,13 +79,13 @@ jobs:
       - name: Install ARM64 disassembly dependencies
         run: python3 -m pip install --disable-pip-version-check capstone pyelftools
 
-      - name: Disassemble camera, pointer, NewPVZ grid projection, and board initialization methods
+      - name: Disassemble camera, pointer, NewPVZ grid projection, and full Board plane lifecycle methods
         run: |
           python3 scripts/extract_il2cpp_native_disassembly.py \
             --binary work/il2cpp-input/libil2cpp.so \
             --dump work/il2cpp-dump/dump.cs \
             --output camera-pointer-native-disassembly.txt \
-            --max-bytes 1024
+            --max-bytes 4096
 
       - name: Upload focused instruction evidence
         uses: actions/upload-artifact@v4
