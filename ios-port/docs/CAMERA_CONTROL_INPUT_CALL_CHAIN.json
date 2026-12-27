@@ -1,0 +1,120 @@
+{
+  "title": "Camera control and pointer input call-chain evidence",
+  "source": {
+    "binary": "Android ARM64 libil2cpp.so",
+    "metadata": "Android global-metadata.dat and merged dump.cs",
+    "analysis_run_id": 52107708449,
+    "analysis_run_number": 325,
+    "analysis_commit": "bdae2616c932f51f9abf7d59fb9e977c0adf6bd2",
+    "scene_binding": {
+      "scene_label": "level1",
+      "game_object": "Main Camera",
+      "component": "CameraControl",
+      "animator_controller": "sharedassets1.assets path_id 6 (Camera)"
+    }
+  },
+  "camera_control": {
+    "namespace": "NewPVZ",
+    "type_def_index": 14269,
+    "fields": [
+      {"name":"Instance","type":"static CameraControl"},
+      {"name":"anim","type":"Animator"},
+      {"name":"parent","type":"Transform"},
+      {"name":"cancellationTokenSource","type":"CancellationTokenSource"},
+      {"name":"shakeDuring","type":"float"},
+      {"name":"shakeForce","type":"float"},
+      {"name":"shakeOrigin","type":"Vector3"}
+    ],
+    "methods": [
+      {"name":"Awake","rva":"0x3F092F0"},
+      {"name":"ResetAnim","signature":"ResetAnim(Board board)","rva":"0x3F09410"},
+      {"name":"Selecting","signature":"UniTask Selecting()","rva":"0x3F0956C","state_machine":"CameraControl.<Selecting>d__6","move_next_rva":"0x3F09C94"},
+      {"name":"Idle","signature":"UniTask Idle()","rva":"0x3F09618","state_machine":"CameraControl.<Idle>d__7","move_next_rva":"0x3F097D8"},
+      {"name":"Update","rva":"0x3F096C4"},
+      {"name":"Shake","signature":"Shake(float during=0.1, float force=0.1)","rva":"0x3F09784"}
+    ],
+    "shake_behavior_evidence": {
+      "fields_used": ["shakeDuring","shakeForce","shakeOrigin","parent"],
+      "default_arguments": {"during":0.1,"force":0.1},
+      "interpretation": "Update decrements shakeDuring, applies a force-scaled offset while active, and restores the stored origin when the duration expires."
+    }
+  },
+  "pointer_camera": {
+    "class_name": "CamaraFollowMouse",
+    "type_def_index": 2451,
+    "fields": [
+      {"name":"moveSpeed","type":"float","scene_value":300},
+      {"name":"Instance","type":"static CamaraFollowMouse"},
+      {"name":"minPosition","type":"Vector2","scene_value":"(-17,-21)"},
+      {"name":"maxPosition","type":"Vector2","scene_value":"(42,9)"},
+      {"name":"lastMousePosition","type":"Vector3"},
+      {"name":"isFollowing","type":"bool"},
+      {"name":"Camera","type":"Camera"}
+    ],
+    "methods": [
+      {"name":"Awake","rva":"0x2463094"},
+      {"name":"Update","rva":"0x2463104"},
+      {"name":"AdjustCameraPosition","rva":"0x2463468"},
+      {"name":"ResetCamera","rva":"0x2463564"}
+    ],
+    "interpretation": "Serialized fields and method names establish a mouse-follow camera controller with a speed and clamped position bounds. Exact pointer sampling, drag threshold, and clamp equations still require instruction-level recovery."
+  },
+  "legacy_pointer_input": {
+    "class_name": "Mouse",
+    "type_def_index": 2455,
+    "methods": [
+      {"name":"Update","rva":"0x244BD1C"},
+      {"name":"MouseClick","rva":"0x244CAC4"},
+      {"name":"LeftEvent","rva":"0x2451A74"},
+      {"name":"LeftClickWithNothing","rva":"0x2451C68"},
+      {"name":"LeftClickWithSomeThing","rva":"0x245349C"},
+      {"name":"TryToPickPlant","rva":"0x24543AC"},
+      {"name":"ClickOnCard","rva":"0x24540E0"},
+      {"name":"GetColumnFromX","rva":"0x244C7F8"},
+      {"name":"GetRowFromY","rva":"0x244C8A4"}
+    ],
+    "recovered_fields": ["theMouseRow","theMouseColumn","theBoxXofMouse","theBoxYofMouse","thePlantTypeOnMouse","theZombieTypeOnMouse","theCardOnMouse","mouseItemType","mouseX","mouseY","board"],
+    "interpretation": "The original input layer is a central Mouse MonoBehaviour that converts pointer position to board row/column, handles clicks, and supports plant/card selection. This is a stronger iOS porting seam than attempting to emulate a physical mouse."
+  },
+  "board_initialization_camera_flow": {
+    "class_name": "InitBoard",
+    "type_def_index": 829,
+    "methods": [
+      {"name":"InitCamPos","rva":"0x2190260"},
+      {"name":"StartInit","rva":"0x219158C"},
+      {"name":"RightMoveCamera","rva":"0x219163C"},
+      {"name":"WaitPlayerSelect","rva":"0x2191860"},
+      {"name":"LeftMoveCamera","rva":"0x2191A84"},
+      {"name":"WaitPlayerClick","rva":"0x2191F88"},
+      {"name":"CanSelectCard","rva":"0x2191E44"}
+    ],
+    "camera_fields": ["camPos_beforeInit","camPos_select","camPos_startGame"],
+    "interpretation": "Camera positioning and pre-game selection are orchestrated by InitBoard, not solely by CameraControl. These methods should be included when recovering the start-of-level flow."
+  },
+  "porting_guidance": {
+    "preserve": [
+      "CameraControl Selecting/Idle async entry points and ResetAnim(Board)",
+      "Camera shake timing and origin restoration",
+      "CamaraFollowMouse movement speed and serialized bounds",
+      "Mouse-to-board row/column conversion and click/selection semantics",
+      "InitBoard camera transitions during initialization and card selection"
+    ],
+    "ios_adaptation": [
+      "Feed touch begin/move/end into the existing pointer abstraction.",
+      "Use touch position as the pointer position for board cell mapping.",
+      "Preserve drag-versus-tap distinctions after recovering the original thresholds.",
+      "Do not introduce new Animator parameter names or transition delays; use the recovered controller contract."
+    ]
+  },
+  "unresolved": [
+    "Exact runtime callsites that invoke CameraControl.Selecting and CameraControl.Idle.",
+    "Exact Animator parameter setter names/values and the board event that changes them.",
+    "Instruction-level equations and thresholds in CamaraFollowMouse.Update/AdjustCameraPosition.",
+    "Whether the iOS port should retain the original mouse class name or route touch through a platform-neutral pointer service."
+  ],
+  "limitations": [
+    "RVA values are Android ARM64 addresses and must not be reused as iOS addresses.",
+    "Class declarations and serialized fields establish structure but do not by themselves prove all runtime call edges.",
+    "The camera movement bounds are serialized scene values; they are not inferred from the Animator report."
+  ]
+}
