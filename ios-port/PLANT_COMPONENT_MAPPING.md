@@ -195,3 +195,12 @@ A field-layout cross-check against the exact `NewPVZ.Board` and base `GameEntity
 Thus the observed return contract is: reject exiting boards, null/non-threatening/non-AI zombies; return true when the board is already in Defeat or when the guarded InGame-to-Defeat path succeeds; otherwise false. The transition path contains further null-guarded calls and side effects (including a board-level entity action, gameplay/UI callbacks, and a coroutine/tween path) and must not be replaced with a bare host `NotifyDeath` or a generic game-over flag.
 
 The port now declares `PVZEntityTeam.Player = 0` and `PVZEntityTeam.AI = 1` on `PVZGameEntityRuntimeHost`, exposing the verified inherited team field for later Board policy integration. This is data parity only; `TryLoseFromZombie` and its side effects remain unimplemented.
+
+
+## Board loss-policy adapter boundary
+
+The port now declares `PVZBoardStatus` with the recovered native values and a `PVZBoardRuntimeHost.TryLoseFromZombie` policy adapter. It applies the verified guards in order: Board is not exiting; zombie exists; zombie is threatening; zombie team is AI; then an InGame board transitions to Defeat. An already-Defeat board returns true, while other statuses return false.
+
+`ZombieEntity.get_IsThreat` (RVA `0x3F20EA4`) is now represented as two verified guards (`GameEntity.dying` and `ZombieEntity.HasLostHead`) followed by an injected `ThreatPredicate` for the still-unresolved native helper at RVA `0x497FCE8`. If no predicate is supplied, the port conservatively reports no threat.
+
+The Board adapter emits `DefeatTransitionRequested` after writing Defeat. This is an explicit seam for the native board/UI/gameplay side effects; it does not claim those side effects have been implemented. EditMode coverage exercises exiting, team, threat, lost-head, InGame transition, already-Defeat, and other BoardStatus branches.

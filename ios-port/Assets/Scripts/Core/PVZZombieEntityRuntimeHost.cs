@@ -25,6 +25,23 @@ namespace PVZFusion.IOSPort.Core
     {
         public event Action<PVZZombieEntityRuntimeHost> ZombieStateChanged;
 
+        /// <summary>
+        /// Supplies the unresolved native threat helper (RVA 0x497FCE8).
+        /// The verified dying/head-loss guards are applied before this delegate.
+        /// A missing delegate is conservative and reports no threat.
+        /// </summary>
+        public Func<PVZZombieEntityRuntimeHost, bool> ThreatPredicate { get; set; }
+
+        public bool IsThreat
+        {
+            get
+            {
+                if (IsDead || HasLostHead || ThreatPredicate == null)
+                    return false;
+                return ThreatPredicate(this);
+            }
+        }
+
         public int ZombieTypeId { get; private set; }
         public Collider2D DamageCollider { get; private set; }
         public bool IsAirborne { get; private set; }
@@ -94,6 +111,7 @@ namespace PVZFusion.IOSPort.Core
         protected override void OnDestroy()
         {
             ZombieStateChanged = null;
+            ThreatPredicate = null;
             base.OnDestroy();
         }
     }

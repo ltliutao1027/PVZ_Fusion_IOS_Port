@@ -1,0 +1,70 @@
+using System;
+using UnityEngine;
+
+namespace PVZFusion.IOSPort.Core
+{
+    /// <summary>
+    /// Values recovered from NewPVZ.BoardStatus.
+    /// </summary>
+    public enum PVZBoardStatus
+    {
+        Cutscene = 0,
+        Selecting = 1,
+        InGame = 2,
+        Pause = 3,
+        Victory = 4,
+        Defeat = 5
+    }
+
+    /// <summary>
+    /// Port-side Board loss-policy adapter. It reproduces the verified guards
+    /// and status write; the native UI/gameplay side effects remain an injected
+    /// transition callback rather than guessed behavior.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class PVZBoardRuntimeHost : MonoBehaviour
+    {
+        public event Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost>
+            DefeatTransitionRequested;
+
+        public PVZBoardStatus Status { get; private set; }
+        public bool IsExiting { get; private set; }
+
+        public void SetRuntimeState(PVZBoardStatus status, bool isExiting)
+        {
+            Status = status;
+            IsExiting = isExiting;
+        }
+
+        /// <summary>
+        /// Mirrors the verified TryLoseFromZombie guards:
+        /// not exiting, non-null threat zombie, AI team, then InGame -> Defeat.
+        /// An already-defeated board returns true; other statuses return false.
+        /// The event represents native follow-up side effects, not their completion.
+        /// </summary>
+        public bool TryLoseFromZombie(PVZZombieEntityRuntimeHost zombie)
+        {
+            if (IsExiting || zombie == null || !zombie.IsThreat ||
+                zombie.Team != PVZEntityTeam.AI)
+                return false;
+
+            if (Status == PVZBoardStatus.Defeat)
+                return true;
+
+            if (Status != PVZBoardStatus.InGame)
+                return false;
+
+            Status = PVZBoardStatus.Defeat;
+            Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> callback =
+                DefeatTransitionRequested;
+            if (callback != null)
+                callback(this, zombie);
+            return Status == PVZBoardStatus.Defeat;
+        }
+
+        protected void OnDestroy()
+        {
+            DefeatTransitionRequested = null;
+        }
+    }
+}
