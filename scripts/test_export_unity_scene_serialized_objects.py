@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import unittest
-from export_unity_scene_serialized_objects import pointer, primitive
+from export_unity_scene_serialized_objects import (
+    external_reference_for_file_id, external_reference_rows, pointer, primitive
+)
 
 
 class SerializedSceneObjectExportTests(unittest.TestCase):
@@ -15,6 +17,19 @@ class SerializedSceneObjectExportTests(unittest.TestCase):
     def test_pointer_from_dict(self):
         self.assertEqual(pointer({"m_FileID": 0, "m_PathID": 9}),
                          {"file_id": 0, "path_id": 9})
+
+    def test_external_reference_rows_preserve_file_id_order(self):
+        rows = external_reference_rows([
+            {"name": "sharedassets0.assets", "guid": "abc", "type": 0},
+            {"name": "sharedassets1.assets", "guid": "def", "type": 0},
+        ])
+        self.assertEqual([row["file_id"] for row in rows], [1, 2])
+        self.assertEqual(external_reference_for_file_id(2, rows)["name"], "sharedassets1.assets")
+
+    def test_external_reference_mapping_rejects_invalid_indices(self):
+        rows = external_reference_rows([{"path": "resources.assets"}])
+        self.assertIsNone(external_reference_for_file_id(0, rows))
+        self.assertIsNone(external_reference_for_file_id(2, rows))
 
     def test_primitive_preserves_pointer_marker(self):
         self.assertEqual(primitive({"ref": {"m_FileID": 1, "m_PathID": 7}}),

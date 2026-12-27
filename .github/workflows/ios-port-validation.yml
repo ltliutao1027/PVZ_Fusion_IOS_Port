@@ -65,6 +65,9 @@ jobs:
       - name: Verify scene transform and component reconstruction evidence
         run: python3 scripts/test_scene_component_reconstruction.py
 
+      - name: Verify serialized scene external reference table mapping
+        run: PYTHONPATH=scripts python3 -m unittest scripts/test_export_unity_scene_serialized_objects.py -v
+
       - name: Verify scene UI and Animator resource dependency inventory
         run: python3 scripts/test_scene_resource_dependency_inventory.py
 

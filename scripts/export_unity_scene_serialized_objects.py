@@ -39,6 +39,32 @@ def get(value, name, default=None):
         return attrs(value).get(name, default)
 
 
+def external_reference_rows(externals):
+    """Preserve the SerializedFile external table with its 1-based PPtr file_id."""
+    rows = []
+    for index, external in enumerate(externals or [], start=1):
+        data = attrs(external)
+        row = {"file_id": index}
+        for field in ("name", "path", "guid", "type"):
+            value = data.get(field, get(external, field))
+            if value is not None:
+                row[field] = primitive(value)
+        rows.append(row)
+    return rows
+
+
+def external_reference_for_file_id(file_id, external_references):
+    """Resolve a non-zero PPtr file_id strictly by its SerializedFile table index."""
+    if not file_id:
+        return None
+    if file_id < 1 or file_id > len(external_references):
+        return None
+    row = external_references[file_id - 1]
+    if row.get("file_id") != file_id:
+        return None
+    return row
+
+
 def object_type(obj):
     value = get(obj, "type")
     return str(get(value, "name", value or "unknown")).rsplit(".", 1)[-1]
@@ -117,6 +143,7 @@ def main():
             if idx < 0 or idx >= len(externals):
                 return None
             external = externals[idx]
+            external_row = external_reference_for_file_id(ptr["file_id"], external_reference_rows(externals))
             external_name = str(get(external, "name", get(external, "path", ""))).replace("\\", "/")
             candidates = (external_name, external_name.rsplit("/", 1)[-1])
             target_file = next((name for name in candidates
@@ -142,6 +169,8 @@ def main():
     for scene_file in SCENE_FILES:
         rows = []
         type_counts = Counter()
+        source_file = file_objects.get(scene_file)
+        external_references = external_reference_rows(get(source_file, "externals", []) or [])
         for obj in all_objects:
             filename = str(get(get(obj, "assets_file"), "name", "<unknown>"))
             if filename != scene_file:
@@ -203,8 +232,25 @@ def main():
             type_counts[kind] += 1
             global_counts[kind] += 1
             global_status[row["read_status"]] += 1
+        file_id_usage = Counter(
+            ref["file_id"]
+            for row in rows
+            for ref in row.get("references", [])
+            if ref["file_id"] != 0
+        )
         scenes[scene_file] = {
             "object_count": len(rows),
+            "external_references": external_references,
+            "external_reference_count": len(external_references),
+            "file_id_usage": [
+                {
+                    "file_id": file_id,
+                    "reference_count": count,
+                    "external_reference": external_reference_for_file_id(file_id, external_references),
+                    "status": "mapped" if external_reference_for_file_id(file_id, external_references) else "out_of_range",
+                }
+                for file_id, count in sorted(file_id_usage.items())
+            ],
             "type_counts": dict(type_counts.most_common()),
             "read_status_counts": dict(Counter(r["read_status"] for r in rows)),
             "objects": rows,
@@ -224,7 +270,8 @@ def main():
             "Only objects stored in level0 and level1 SerializedFiles are exported.",
             "Field values are bounded to depth 5 and 120 collection entries; byte arrays are represented by size and a 64-byte prefix.",
             "PPtr targets are resolved to identity metadata only; target object graphs are not recursively expanded.",
-            "Successful field extraction is not itself a valid Unity YAML scene serialization."
+            "Successful field extraction is not itself a valid Unity YAML scene serialization.",
+            "External references are mapped only by the SerializedFile's 1-based externals table index; matching filenames and path IDs alone are not proof of a valid PPtr target."
         ],
     }
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
