@@ -950,6 +950,7 @@ jobs:
             ios-port-feasibility-audit-report.json
             unity-project-reconstruction-audit-report.json
             unity-scene-reconstruction-report.json
+            unity-build-settings-recovery-report.json
             unity-scene-il2cpp-bridge-report.json
             unity-startup-lifecycle-report.json
             unity-startup-chain-report.json
