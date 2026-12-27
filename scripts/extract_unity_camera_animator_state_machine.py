@@ -145,6 +145,14 @@ def main():
     controller_data = read(controller)
     if controller_data is None:
         raise SystemExit("Camera AnimatorController could not be read")
+    controller_debug = {
+        "python_type": type(controller_data).__name__,
+        "module": type(controller_data).__module__,
+        "attribute_keys": sorted(str(k) for k in attrs(controller_data).keys()),
+        "matching_dir_names": sorted(n for n in dir(controller_data)
+                                     if any(token in n.lower() for token in ("layer", "state", "controller", "parameter"))),
+        "repr": repr(controller_data)[:4000],
+    }
 
     visited_machines = set()
     visited_states = set()
@@ -245,6 +253,7 @@ def main():
         "source_controller": {"serialized_file": CONTROLLER_FILE, "path_id": CONTROLLER_PATH_ID,
                                "name": str(get(controller_data, "m_Name", "") or "")},
         "controller_layers": layers,
+        "controller_debug": controller_debug,
         "counts": {"state_machines": len(visited_machines), "states": len(visited_states),
                    "transitions": len(visited_transitions)},
         "read_errors": dict(errors),
