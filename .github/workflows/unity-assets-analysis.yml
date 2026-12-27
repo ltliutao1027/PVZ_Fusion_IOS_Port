@@ -580,6 +580,13 @@ jobs:
         if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
         run: dotnet run --no-build --project scripts/assetstools-monobehaviour-probe/AssetToolsMonoBehaviourProbe.csproj --configuration Release -- work/unity-input/data.unity3d work/il2cpp-input/global-metadata.dat work/il2cpp-input/libil2cpp.so unity-monobehaviour-pptr-inventory.json unity-monobehaviour-pptr-components-report.json work/classdata.tpk
 
+      - name: Reconstruct PPtr-referenced UI component GameObject and Transform hierarchy
+        if: success() && steps.assetstools_cpp2il_preflight.outcome == 'success'
+        run: |
+          python3 -m py_compile scripts/analyze_unity_ui_component_hierarchy.py
+          python3 scripts/test_analyze_unity_ui_component_hierarchy.py
+          python3 scripts/analyze_unity_ui_component_hierarchy.py
+
       - name: Install native ARM64 disassembly dependencies
         if: success()
         run: |
@@ -888,6 +895,7 @@ jobs:
             unity-monobehaviour-pptr-targets-report.json
             unity-monobehaviour-pptr-inventory.json
             unity-monobehaviour-pptr-components-report.json
+            unity-ui-component-hierarchy-report.json
             unity-fusion-recipes-report.json
             unity-fusion-asset-dependency-report.json
             unity-fusion-animation-dependency-report.json

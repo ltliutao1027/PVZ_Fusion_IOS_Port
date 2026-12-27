@@ -87,3 +87,6 @@ jobs:
 
       - name: Verify referenced MonoBehaviour component inventory
         run: python3 scripts/test_prepare_unity_pptr_monobehaviour_inventory.py
+
+      - name: Verify UI component GameObject and Transform hierarchy reconstruction
+        run: python3 scripts/test_analyze_unity_ui_component_hierarchy.py
