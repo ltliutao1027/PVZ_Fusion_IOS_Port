@@ -30,6 +30,8 @@ positions = [effects.index("Invoke(" + name) for name in ordered]
 require(positions == sorted(positions), "Native defeat side effects must retain recovered call order")
 require("BindDefeatServiceAdapter" in board and "defeatServiceAdapter" in board,
         "Board must expose a serialized scene service adapter binding")
+require(board.index("BindDefeatServiceAdapter(defeatServiceAdapter)") < board.index("if (audioRuntime != null)"),
+        "Scene adapter must bind before concrete audio/menu runtimes so concrete services take precedence")
 require("abstract void PushLoseMenu" in adapter and "abstract void BindLoseMenuToBoard" in adapter,
         "Scene adapter must require concrete LoseMenu operations")
 evidence = (ROOT / "ios-port" / "docs" / "BOARD_LOSS_TRANSITION_NATIVE_EVIDENCE.md").read_text(encoding="utf-8")

@@ -47,6 +47,9 @@ namespace PVZFusion.IOSPort.Core
             if (DefeatEffects == null)
                 DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
 
+            if (defeatServiceAdapter != null)
+                BindDefeatServiceAdapter(defeatServiceAdapter);
+
             if (audioRuntime != null)
             {
                 DefeatEffects.PauseMusic = delegate { audioRuntime.PauseMusic(); };
@@ -60,8 +63,6 @@ namespace PVZFusion.IOSPort.Core
                 DefeatEffects.BindLoseMenuToBoard = delegate { menuRuntime.BindCurrentLoseMenu(this); };
             }
 
-            if (defeatServiceAdapter != null)
-                BindDefeatServiceAdapter(defeatServiceAdapter);
         }
 
         public void BindDefeatServiceAdapter(PVZBoardDefeatServiceAdapter adapter)
