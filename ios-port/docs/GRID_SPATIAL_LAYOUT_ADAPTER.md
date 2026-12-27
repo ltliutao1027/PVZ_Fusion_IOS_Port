@@ -43,3 +43,14 @@ An iOS adapter should accept the actual Unity Camera and screen-space touch posi
 ## Scope and validation
 
 Do not use the legacy Mouse constants (-5.6, 1.35, etc.) for NewPVZ.GridManager. NewPVZ uses configurable gridStart, directions, gridSize, and widths. The EditMode tests cover world-space formula parity; CI's Python checks are static only. Unity compilation, EditMode execution, and device-side touch coordinate validation still require a Unity Editor/iOS validation pass.
+
+### Board plane source trace (2026-12-27)
+
+The focused artifact also contains the Board TypeDefIndex 846 declaration and the full GetPlane native method body. The managed declaration confirms these serialized/runtime fields:
+
+- `Board.plane`: `List<Transform>`, field offset `0x1F8`.
+- `Board.planeRoof`: `List<Transform>`, field offset `0x200`.
+- `Board.background`: `GameObject`, field offset `0x228`.
+- `Board.GetPlane()`: RVA `0x21863F0`.
+
+In the native GetPlane body, the method clears/rebuilds the `plane` and `planeRoof` collections and accesses the `background` object while discovering scene components. This makes the Board plane/roof Transform collections and background hierarchy the next concrete scene-data targets to inspect. It does **not yet prove** that either Transform collection directly supplies the cached `UnityEngine.Plane` coefficients used by GridManager; keep that relationship unconfirmed until the relevant transform-to-plane construction and assignment are traced.
