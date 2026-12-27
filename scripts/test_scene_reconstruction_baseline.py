@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-data = json.loads(Path("docs/SCENE_RECONSTRUCTION_BASELINE.json").read_text(encoding="utf-8"))
+data = json.loads(Path("ios-port/docs/SCENE_RECONSTRUCTION_BASELINE.json").read_text(encoding="utf-8"))
 assert data["schema_version"] == 1
 assert data["source"]["run_id"] == 52107708449
 for scene_name, scene in data["scenes"].items():
