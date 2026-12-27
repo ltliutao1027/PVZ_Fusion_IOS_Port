@@ -33,7 +33,7 @@ namespace PVZFusion.IOSPort.Core
                 PVZBaseMenuRuntime menu = _menus.Pop();
                 if (menu == null) continue;
                 menu.OnMenuPopped();
-                Destroy(menu.gameObject);
+                DestroyMenuObject(menu.gameObject);
             }
             CurrentLoseMenu = null;
         }
@@ -47,7 +47,7 @@ namespace PVZFusion.IOSPort.Core
             PVZLoseMenuRuntime menu = instance.GetComponent<PVZLoseMenuRuntime>();
             if (menu == null)
             {
-                Destroy(instance);
+                DestroyMenuObject(instance);
                 return false;
             }
 
@@ -60,6 +60,15 @@ namespace PVZFusion.IOSPort.Core
         public bool BindCurrentLoseMenu(PVZBoardRuntimeHost board)
         {
             return CurrentLoseMenu != null && CurrentLoseMenu.BindBoard(board);
+        }
+
+        private static void DestroyMenuObject(GameObject target)
+        {
+            if (target == null) return;
+            if (Application.isPlaying)
+                Destroy(target);
+            else
+                DestroyImmediate(target);
         }
 
         private void OnDestroy()
