@@ -166,3 +166,23 @@ A full exact-value search of the run #9 `stringliteral.json` resolves one earlie
 - `PeaNut` (PlantType 1004) still has no exact-name match anywhere in the string-literal values. No path is assigned to it.
 
 This also clarifies that the fusion-result enum set is not guaranteed to map exclusively to the `Plants/_Mixer` namespace. Resource paths must be searched across the complete string table and confirmed against the actual ResourcesManager call arguments before they are treated as load keys.
+
+
+## Further caller analysis: special plant groups and load orchestration
+
+Run #9 ARM64 disassembly gives additional exact facts about the caller structure:
+
+- `ResourcesManager.LoadPlant()` (RVA `0x244164C`) calls `LoadNormalSkin()` and then `LoadSkin()` before it enumerates the existing `_plantPrefabs` dictionary. That enumeration uses each entry's PlantType key to look up the matching prefab/preview entries and populate related runtime collections. It is not itself a per-fusion-PlantType path table.
+- `ResourcesManager.LoadPlantWalker()` (RVA `0x244AB34`) invokes the four-argument overload for PlantType numeric values `4000` and `4001`. The path/prefab suffix/preview suffix are supplied through managed string globals; this method alone does not expose their decoded text.
+- `ResourcesManager.LoadCursePlant()` (RVA `0x244AA50`) invokes the overload for numeric values `3500`, `3501`, and `3502`, also using managed string globals.
+- Consequently, the global-string references need to be resolved before claiming the exact paths for these special groups. The current disassembly excerpt confirms the type IDs and call shape, not the text values of those arguments.
+
+## PeaNut follow-up: unresolved alias candidates, not a confirmed path
+
+A broader exact scan of all `Plants/` string literals still finds no basename `PeaNut` for PlantType 1004. It does show nearby but distinct source hierarchy names including:
+
+- `Plants/_Mixer/NutShooter/NutShooter`
+- `Plants/_Mixer/PuffNut/PuffNut`
+- `Plants/_Mixer/PeaSmallPuff/PeaSmallPuff`
+
+These are only candidate strings for further cross-reference. None is assigned to PlantType 1004 until the recipe/result metadata or a call-site argument proves the mapping. The exact PeaNut resource path remains unresolved.
