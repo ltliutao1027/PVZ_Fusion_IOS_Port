@@ -25,12 +25,27 @@ def attrs(value):
 
 def get(value, key, default=None): return attrs(value).get(key, default)
 
+def object_type_name(obj):
+    """Read UnityPy's ClassIDType enum as well as dict/record-style type wrappers."""
+    if obj is None: return ""
+    value = getattr(obj, "type", None)
+    name = getattr(value, "name", None)
+    if name: return str(name)
+    name = get(value, "name", None)
+    if name: return str(name)
+    return str(value or "").rsplit(".", 1)[-1]
+
 def ptr(value):
     if value is None: return None
     d = attrs(value)
     path_id = d.get("m_PathID", d.get("path_id"))
+    if path_id is None:
+        path_id = getattr(value, "m_PathID", getattr(value, "path_id", None))
     if path_id is None: return None
-    try: return {"file_id": int(d.get("m_FileID", d.get("file_id", 0)) or 0), "path_id": int(path_id)}
+    file_id = d.get("m_FileID", d.get("file_id", None))
+    if file_id is None:
+        file_id = getattr(value, "m_FileID", getattr(value, "file_id", 0))
+    try: return {"file_id": int(file_id or 0), "path_id": int(path_id)}
     except (TypeError, ValueError): return None
 
 def primitive(value, depth=0):
@@ -122,7 +137,7 @@ def build_report(component_report, env_objects):
         for p in component_refs(data):
             key = resolve_key(fn, p, file_objects)
             obj = OBJECTS.get(key) if key else None
-            typ = str(get(get(obj, "type"), "name", "")) if obj else ""
+            typ = object_type_name(obj)
             if typ in ("Transform", "RectTransform"): return key
         return None
     def transform_chain(key, max_depth=40):
@@ -136,7 +151,7 @@ def build_report(component_report, env_objects):
             obj, data = item
             _, go_key = (None, resolve_key(current[0], get(data, "m_GameObject"), file_objects))
             row = {"transform_path_id": current[1],
-                   "transform_type": str(get(get(obj, "type"), "name", "unknown")),
+                   "transform_type": object_type_name(obj) or "unknown",
                    "game_object_path_id": go_key[1] if go_key else None,
                    "game_object_name": object_name(go_key)}
             for name in ("m_LocalPosition", "m_LocalRotation", "m_LocalScale", "m_AnchoredPosition",

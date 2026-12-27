@@ -1,12 +1,16 @@
 import importlib.util
 from pathlib import Path
+from enum import Enum
 
 SPEC = importlib.util.spec_from_file_location("ui_hierarchy", Path(__file__).with_name("analyze_unity_ui_component_hierarchy.py"))
 M = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(M)
 
-class Type:
-    def __init__(self, name): self.name = name
+class Type(Enum):
+    GameObject = 1
+    RectTransform = 2
+    CanvasRenderer = 3
+    Sprite = 4
 class Assets:
     name = "resources.assets"
 class Obj:
@@ -14,10 +18,13 @@ class Obj:
         self.path_id, self.type, self.assets_file, self.data = path_id, Type(kind), Assets(), data
     def read(self): return self.data
 class PPtr:
-    def __init__(self, path_id, file_id=0): self.path_id, self.file_id = path_id, file_id
+    __slots__ = ("m_PathID", "m_FileID")
+    def __init__(self, path_id, file_id=0): self.m_PathID, self.m_FileID = path_id, file_id
 
 def run():
     assert M.ptr({"m_FileID": "0", "m_PathID": "12"}) == {"file_id": 0, "path_id": 12}
+    assert M.ptr(PPtr(12, 0)) == {"file_id": 0, "path_id": 12}
+    assert M.object_type_name(type("UnityObject", (), {"type": Type.RectTransform})()) == "RectTransform"
     assert M.classify_component([{"name": "m_Sprite"}, {"name": "m_FillMethod"}]) == "Image"
     objects = [
         Obj(100, "GameObject", {"m_Name": "HealthIcon", "m_IsActive": True, "m_Layer": 5,
