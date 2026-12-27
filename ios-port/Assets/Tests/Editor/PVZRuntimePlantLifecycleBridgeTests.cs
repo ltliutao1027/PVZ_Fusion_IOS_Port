@@ -703,7 +703,7 @@ namespace PVZFusion.IOSPort.Tests
                 PVZHealthComponentRuntime template =
                     source.AddComponent<PVZHealthComponentRuntime>();
                 JsonUtility.FromJsonOverwrite(
-                    "{\\"_currentHealth\\":63,\\"_unbreakable\\":true}", template);
+                    "{\"_currentHealth\":63,\"_unbreakable\":true}", template);
 
                 PVZGameEntityRuntimeHost host =
                     staged.AddComponent<PVZGameEntityRuntimeHost>();
@@ -720,7 +720,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(cloned.IsUnbreakable);
                 Assert.AreEqual(1, host.ComponentCount);
 
-                JsonUtility.FromJsonOverwrite("{\\"_currentHealth\\":12}", template);
+                JsonUtility.FromJsonOverwrite("{\"_currentHealth\":12}", template);
                 Assert.AreEqual(63f, cloned.CurrentHealth);
             }
             finally
