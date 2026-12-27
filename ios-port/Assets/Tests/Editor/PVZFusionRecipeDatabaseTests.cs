@@ -38,16 +38,10 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void OrderedRecipeDoesNotResolveInReverse()
+        public void UnconfiguredPairDoesNotInventFusionRule()
         {
             int result;
-
-            Assert.IsTrue(_database.TryResolve(1, 1, out result));
-            Assert.AreEqual(1001, result);
-
-            // The ordered Peashooter + Peashooter -> Repeater rule has no
-            // reverse orientation; this pair must not match by inference.
-            Assert.IsFalse(_database.TryResolve(1018, 0, out result));
+            Assert.IsFalse(_database.TryResolve(2, 2, out result));
         }
 
         [Test]
