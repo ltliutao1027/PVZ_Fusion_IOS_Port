@@ -93,18 +93,26 @@ namespace PVZFusion.IOSPort.Tests
         [Test]
         public void NegativeColumnThreatAiZombie_TransitionsBoardToDefeat()
         {
-            _entityObject.SetActive(false);
-            Object.DestroyImmediate(_entity);
-            PVZZombieEntityRuntimeHost zombie = _entityObject.AddComponent<PVZZombieEntityRuntimeHost>();
-            zombie.Board = _board;
-            zombie.GridLayout = _entity.GridLayout;
-            zombie.Team = PVZEntityTeam.AI;
-            zombie.ThreatPredicate = delegate { return true; };
-            _body.position = new Vector2(-0.2f, -1.2f);
-            _entityObject.SetActive(true);
-            Assert.IsTrue(zombie.TryProcessRawGridPosition(_body.position));
-            Assert.AreEqual(PVZBoardStatus.Defeat, _board.Status);
-            Assert.IsFalse(zombie.IsRemoved);
+            GameObject zombieObject = new GameObject("boundary-zombie");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie =
+                    zombieObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                zombie.Board = _board;
+                zombie.GridLayout = _entity.GridLayout;
+                zombie.Team = PVZEntityTeam.AI;
+                zombie.ThreatPredicate = delegate { return true; };
+                zombieObject.AddComponent<Rigidbody2D>().position = new Vector2(-0.2f, -1.2f);
+
+                Assert.IsTrue(zombie.TryProcessRawGridPosition(
+                    zombieObject.GetComponent<Rigidbody2D>().position));
+                Assert.AreEqual(PVZBoardStatus.Defeat, _board.Status);
+                Assert.IsFalse(zombie.IsRemoved);
+            }
+            finally
+            {
+                Object.DestroyImmediate(zombieObject);
+            }
         }
     }
 }
