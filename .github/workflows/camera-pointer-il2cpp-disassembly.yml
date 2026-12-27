@@ -1,4 +1,4 @@
-name: Focused camera and pointer IL2CPP disassembly
+name: Focused gameplay and plant runtime IL2CPP disassembly
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   disassemble:
-    name: Recover camera and pointer method instructions
+    name: Recover gameplay and plant runtime method instructions
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -26,8 +26,9 @@ jobs:
 
       - name: Validate focused extraction contract
         run: |
-          python3 -m py_compile scripts/extract_il2cpp_native_disassembly.py scripts/test_camera_pointer_disassembly_targets.py
+          python3 -m py_compile scripts/extract_il2cpp_native_disassembly.py scripts/test_camera_pointer_disassembly_targets.py scripts/test_extract_il2cpp_native_disassembly.py
           python3 scripts/test_camera_pointer_disassembly_targets.py
+          python3 scripts/test_extract_il2cpp_native_disassembly.py
 
       - name: Download original Android APK
         env:
@@ -79,7 +80,7 @@ jobs:
       - name: Install ARM64 disassembly dependencies
         run: python3 -m pip install --disable-pip-version-check capstone pyelftools
 
-      - name: Disassemble camera, pointer, NewPVZ grid projection, and full Board plane lifecycle methods
+      - name: Disassemble pointer, planting, fusion, plant runtime component, and Board lifecycle methods
         run: |
           python3 scripts/extract_il2cpp_native_disassembly.py \
             --binary work/il2cpp-input/libil2cpp.so \
@@ -90,7 +91,7 @@ jobs:
       - name: Upload focused instruction evidence
         uses: actions/upload-artifact@v4
         with:
-          name: pvz-camera-pointer-native-disassembly
+          name: pvz-gameplay-plant-runtime-native-disassembly
           path: |
             camera-pointer-native-disassembly.txt
             work/il2cpp-dump/dump.cs
