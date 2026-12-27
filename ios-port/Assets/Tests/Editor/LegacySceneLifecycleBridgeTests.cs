@@ -7,21 +7,6 @@ namespace PVZFusion.IOSPort.Tests
 {
     public sealed class LegacySceneLifecycleBridgeTests
     {
-        private sealed class GameAPP : MonoBehaviour
-        {
-            public static GameAPP Instance;
-        }
-
-        private sealed class SaveInfo : MonoBehaviour
-        {
-            public static int SaveCount;
-
-            public void SavePlayerData()
-            {
-                SaveCount++;
-            }
-        }
-
         [Test]
         public void BindLegacyApp_MovesSingletonAndBindsSaveCallbackOnce()
         {
