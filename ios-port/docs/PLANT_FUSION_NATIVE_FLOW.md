@@ -47,6 +47,36 @@ The IL2CPP metadata defines a dedicated ScriptableObject:
 This resolves the earlier uncertainty: symmetry is data-driven per recipe, not
 an automatic property of every fusion pair.
 
+## Resolved plant creation side effects
+
+The #5 native body for `CreateResolvedPlant` also identifies the main lifecycle
+operations and their call targets:
+
+- Looks up the result type in `plantPrefabs` (field `0x10`) and
+  `plantDatas` (field `0x20`), then instantiates the selected prefab.
+- Assigns the board reference, resulting plant type, column, and row to the
+  newly instantiated `PlantEntity`.
+- Resolves its visual/transform, applies sorting order, and places it using
+  `GetPlantPosition(column, row)`.
+- Invokes `PlantDataAsset.CreateRunTimeData(PlantEntity)` at RVA
+  `0x3efeb5c`, so configured entity components are materialized on the new
+  plant.
+- Applies the sleeping state through `PlantEntity.SetSleeping(bool)` at RVA
+  `0x3f1f52c`.
+- Creates a placement particle through `EntityManager.CreateParticle` at RVA
+  `0x3efbec0` and plays a placement sound through
+  `SoundManager.PlaySound` at RVA `0x3ef5d8c`.
+- Calls `Die()` on non-null replaced and moving plant entities, then registers
+  the new entity with `Board.RegisterPlant(PlantEntity)` at RVA
+  `0x3f03618` and sends `NoticeType.PlantPlaced` through
+  `GameEntity.Notice` at RVA `0x3f1ecb8`.
+
+This establishes a much richer contract than simply replacing an integer in a
+grid cell. The iOS port must preserve prefab/data lookup, component creation,
+visual placement, sleeping state, entity cleanup, board registration, and
+placement notification. Exact side-effect ordering and all branch conditions
+still need a dedicated parity pass.
+
 ## Plant movement
 
 - `EntityManager.MovePlant(PlantEntity, int, int)` at RVA `0x3f1bba8`
