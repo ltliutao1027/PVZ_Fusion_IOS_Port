@@ -29,8 +29,15 @@ namespace PVZFusion.IOSPort.Core
         {
             if (Entity != entity)
                 return;
-            OnDetached();
-            Entity = null;
+            try
+            {
+                OnDetached();
+            }
+            finally
+            {
+                // Ownership must be cleared even when a component's cleanup hook fails.
+                Entity = null;
+            }
         }
 
         protected virtual void OnAttached() { }
