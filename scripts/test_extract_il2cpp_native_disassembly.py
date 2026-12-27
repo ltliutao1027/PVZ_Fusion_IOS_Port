@@ -35,12 +35,19 @@ FIXTURE = """namespace Game
 
 def main():
     methods = module.parse_target_methods(FIXTURE)
-    assert len(methods) == 2, methods
+    assert len(methods) == 5, methods
     assert methods[0]["type"] == "ParticleManager"
     assert methods[0]["rva"] == 0x00123456
     assert "CreateParticle" in methods[0]["signature"]
     assert methods[1]["type"] == "DamageSpriteComponent"
     assert methods[1]["rva"] == 0x003F0B380
+    assert methods[2]["type"] == "PlantDataAsset"
+    assert methods[2]["rva"] == 0x003EFEB5C
+    assert "CreateRunTimeData" in methods[2]["signature"]
+    assert methods[3]["type"] == "PlantDataAsset"
+    assert methods[3]["rva"] == 0x003EFEE50
+    assert methods[4]["type"] == "GameEntity"
+    assert methods[4]["rva"] == 0x003F1E000
     segments = [
         {"p_type": "PT_LOAD", "p_vaddr": 0x1000, "p_filesz": 0x2000, "p_offset": 0x400},
         {"p_type": "PT_LOAD", "p_vaddr": 0x5000, "p_filesz": 0x100, "p_offset": 0x3000},
