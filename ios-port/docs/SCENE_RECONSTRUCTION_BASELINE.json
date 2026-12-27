@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source": {
+    "workflow": "Unity asset extraction analysis",
+    "run_id": 52107708449,
+    "commit": "bdae2616c932f51f9abf7d59fb9e977c0adf6bd2",
+    "report": "unity-scene-reconstruction-report.json",
+    "note": "Serialized asset reconstruction; not a Unity Editor runtime capture."
+  },
+  "unity_version": "2022.3.62f1",
+  "scenes": {
+    "level0": {
+      "gameobject_count": 8,
+      "transform_count": 8,
+      "root_transform_count": 6,
+      "traversed_transform_count": 8,
+      "unvisited_transform_count": 0,
+      "component_type_counts": {"MonoBehaviour": 15, "Transform": 6, "AudioSource": 3, "RectTransform": 2, "Canvas": 2, "CanvasGroup": 2, "Camera": 1, "AudioListener": 1, "ParticleSystem": 1, "ParticleSystemRenderer": 1, "SpriteRenderer": 1, "Rigidbody2D": 1},
+      "nodes": [
+        {"gameobject_path_id":2,"transform_path_id":10,"name":"EventSystem","path":"EventSystem","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":10},{"type":"MonoBehaviour","path_id":33,"script_class":"EventSystem","script_namespace":"UnityEngine.EventSystems","script_assembly":"UnityEngine.UI"},{"type":"MonoBehaviour","path_id":35,"script_class":"StandaloneInputModule","script_namespace":"UnityEngine.EventSystems","script_assembly":"UnityEngine.UI"}]},
+        {"gameobject_path_id":4,"transform_path_id":11,"name":"Prelude","path":"Prelude","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":11},{"type":"AudioSource","path_id":18},{"type":"MonoBehaviour","path_id":38,"script_class":"PreludeMusic","script_namespace":"","script_assembly":"Assembly-CSharp"}]},
+        {"gameobject_path_id":5,"transform_path_id":12,"name":"Main Camera","path":"Main Camera","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":5,"components":[{"type":"Transform","path_id":12},{"type":"Camera","path_id":15},{"type":"AudioListener","path_id":17},{"type":"MonoBehaviour","path_id":39,"script_class":"UniversalAdditionalCameraData","script_namespace":"UnityEngine.Rendering.Universal","script_assembly":"Unity.RenderPipelines.Universal.Runtime"},{"type":"AudioSource","path_id":19},{"type":"MonoBehaviour","path_id":40,"script_class":"ScreenShake","script_namespace":"","script_assembly":"Assembly-CSharp"},{"type":"MonoBehaviour","path_id":41,"script_class":"CamaraFollowMouse","script_namespace":"","script_assembly":"Assembly-CSharp"}]},
+        {"gameobject_path_id":1,"transform_path_id":9,"name":"ScreenShine","path":"Main Camera/ScreenShine","parent_transform_path_id":12,"depth":1,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":9},{"type":"ParticleSystem","path_id":24},{"type":"ParticleSystemRenderer","path_id":25},{"type":"MonoBehaviour","path_id":34,"script_class":"ScreenShine","script_namespace":"","script_assembly":"Assembly-CSharp"}]},
+        {"gameobject_path_id":7,"transform_path_id":14,"name":"BlackMask","path":"Main Camera/BlackMask","parent_transform_path_id":12,"depth":1,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":14},{"type":"SpriteRenderer","path_id":26},{"type":"MonoBehaviour","path_id":45,"script_class":"BlackMask","script_namespace":"","script_assembly":"Assembly-CSharp"}]},
+        {"gameobject_path_id":6,"transform_path_id":13,"name":"GameAPP","path":"GameAPP","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":13},{"type":"AudioSource","path_id":20},{"type":"Rigidbody2D","path_id":16},{"type":"MonoBehaviour","path_id":42,"script_class":"GameAPP","script_namespace":"","script_assembly":"Assembly-CSharp"},{"type":"MonoBehaviour","path_id":43,"script_class":"CheatKey","script_namespace":"","script_assembly":"Assembly-CSharp"},{"type":"MonoBehaviour","path_id":44,"script_class":"Volume","script_namespace":"UnityEngine.Rendering","script_assembly":"Unity.RenderPipelines.Core.Runtime"}]},
+        {"gameobject_path_id":3,"transform_path_id":29,"name":"Canvas","path":"Canvas","parent_transform_path_id":null,"depth":0,"active":true,"layer":5,"tag":0,"components":[{"type":"RectTransform","path_id":29},{"type":"Canvas","path_id":27},{"type":"MonoBehaviour","path_id":37,"script_class":"GraphicRaycaster","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"},{"type":"MonoBehaviour","path_id":36,"script_class":"CanvasScaler","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"},{"type":"CanvasGroup","path_id":31}]},
+        {"gameobject_path_id":8,"transform_path_id":30,"name":"CanvasUp","path":"CanvasUp","parent_transform_path_id":null,"depth":0,"active":true,"layer":5,"tag":0,"components":[{"type":"RectTransform","path_id":30},{"type":"Canvas","path_id":28},{"type":"MonoBehaviour","path_id":47,"script_class":"GraphicRaycaster","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"},{"type":"MonoBehaviour","path_id":46,"script_class":"CanvasScaler","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"},{"type":"CanvasGroup","path_id":32}]}
+      ]
+    },
+    "level1": {
+      "gameobject_count": 5,
+      "transform_count": 5,
+      "root_transform_count": 4,
+      "traversed_transform_count": 5,
+      "unvisited_transform_count": 0,
+      "component_type_counts": {"MonoBehaviour": 9, "Transform": 4, "Camera": 1, "AudioListener": 1, "Animator": 1, "RectTransform": 1, "Canvas": 1},
+      "nodes": [
+        {"gameobject_path_id":1,"transform_path_id":6,"name":"Camera","path":"Camera","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":6}]},
+        {"gameobject_path_id":3,"transform_path_id":8,"name":"Main Camera","path":"Camera/Main Camera","parent_transform_path_id":6,"depth":1,"active":true,"layer":0,"tag":5,"components":[{"type":"Transform","path_id":8},{"type":"Camera","path_id":10},{"type":"AudioListener","path_id":11},{"type":"MonoBehaviour","path_id":20,"script_class":"UniversalAdditionalCameraData","script_namespace":"UnityEngine.Rendering.Universal","script_assembly":"Unity.RenderPipelines.Universal.Runtime"},{"type":"Animator","path_id":12},{"type":"MonoBehaviour","path_id":21,"script_class":"CameraControl","script_namespace":"NewPVZ","script_assembly":"NewPVZ"}]},
+        {"gameobject_path_id":2,"transform_path_id":7,"name":"EventSystem","path":"EventSystem","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":7},{"type":"MonoBehaviour","path_id":18,"script_class":"EventSystem","script_namespace":"UnityEngine.EventSystems","script_assembly":"UnityEngine.UI"},{"type":"MonoBehaviour","path_id":19,"script_class":"StandaloneInputModule","script_namespace":"UnityEngine.EventSystems","script_assembly":"UnityEngine.UI"}]},
+        {"gameobject_path_id":4,"transform_path_id":9,"name":"GameAPP","path":"GameAPP","parent_transform_path_id":null,"depth":0,"active":true,"layer":0,"tag":0,"components":[{"type":"Transform","path_id":9},{"type":"MonoBehaviour","path_id":24,"script_class":"GridManager","script_namespace":"NewPVZ","script_assembly":"NewPVZ"},{"type":"MonoBehaviour","path_id":23,"script_class":"InputManager","script_namespace":"NewPVZ","script_assembly":"NewPVZ"},{"type":"MonoBehaviour","path_id":22,"script_class":"GameAPP","script_namespace":"NewPVZ","script_assembly":"NewPVZ"}]},
+        {"gameobject_path_id":5,"transform_path_id":17,"name":"Canvas","path":"Canvas","parent_transform_path_id":null,"depth":0,"active":true,"layer":5,"tag":0,"components":[{"type":"RectTransform","path_id":17},{"type":"Canvas","path_id":16},{"type":"MonoBehaviour","path_id":26,"script_class":"GraphicRaycaster","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"},{"type":"MonoBehaviour","path_id":25,"script_class":"CanvasScaler","script_namespace":"UnityEngine.UI","script_assembly":"UnityEngine.UI"}]}
+      ]
+    }
+  }
+}
