@@ -35,6 +35,13 @@ require(board.index("BindDefeatServiceAdapter(defeatServiceAdapter)") < board.in
 require("abstract void PushLoseMenu" in adapter and "abstract void BindLoseMenuToBoard" in adapter,
         "Scene adapter must require concrete LoseMenu operations")
 evidence = (ROOT / "ios-port" / "docs" / "BOARD_LOSS_TRANSITION_NATIVE_EVIDENCE.md").read_text(encoding="utf-8")
+resource_evidence = (ROOT / "ios-port" / "docs" / "BOARD_HEALTH_DISPLAY_RESOURCE_EVIDENCE.md").read_text(encoding="utf-8")
+require("TypeDefIndex 14258" in resource_evidence and "disposed" in resource_evidence,
+        "BoardHealthDisplay native field inventory and disposal flag evidence must be documented")
+require("LaserUmbrellaPrefab" in resource_evidence and "LanternUmbrellaleafPrefab" in resource_evidence,
+        "BoardHealthSlider prefab ownership must not be confused with BoardHealthDisplay")
+require("not the method-body disassembly" in resource_evidence,
+        "Dispose implementation must remain explicitly blocked until native body evidence is recovered")
 require("NewPVZ.BoardHealthDisplay.Dispose()" in evidence,
         "BoardHealthDisplay declaring type and Dispose RVA must be documented")
 require("NewPVZ.GameLevel.LevelData.OnBoardLose(Board)" in evidence,

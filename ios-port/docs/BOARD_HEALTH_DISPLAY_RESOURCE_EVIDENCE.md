@@ -1,0 +1,46 @@
+# BoardHealthDisplay and serialized health UI resource evidence
+
+Source artifact: GitHub Actions artifact `pvz-unity-assets-analysis` from run `52107708449`, commit `bdae2616c932f51f9abf7d59fb9e977c0adf6bd2`. The artifact includes the matching IL2CPP `dump.cs`, MonoBehaviour PPtr component report, UI component hierarchy report, and field-schema report. This is serialized asset / metadata evidence, not Unity Editor runtime proof.
+
+## Native BoardHealthDisplay declaration
+
+`dump.cs` identifies `NewPVZ.BoardHealthDisplay` as internal sealed TypeDefIndex 14258. It is a plain managed service object, not a MonoBehaviour. Its fields are:
+
+| Field | Offset | Meaning from declared type |
+|---|---:|---|
+| `board` | 0x10 | owning Board |
+| `targets` | 0x18 | GameEntity -> Target registry |
+| `dirty` | 0x20 | dirty Target queue/list |
+| `plantPool` | 0x28 | pooled PlantHealthView objects |
+| `zombiePool` | 0x30 | pooled TextMeshPro objects |
+| `plantPrefab` | 0x38 | PlantHealthView prefab reference |
+| `zombieFont` | 0x40 | TMP_FontAsset reference |
+| `uiParent` | 0x48 | UI Transform parent |
+| `canvasMatrix` | 0x50 | cached Matrix4x4 |
+| `disposed` | 0x90 | disposal state |
+
+The nested `BoardHealthDisplay.Target` (TypeDefIndex 14257) stores the owner, PlantEntity / armor / shield references, registration and displayed health values, GameEntity, HealthComponent, Anchor, PlantHealthView, TextMeshPro, and queued state. Its declared operations include `Hide()` and `Detach()`.
+
+The public method inventory includes constructor RVA `0x3EFFE88`, `Register` `0x3F04A90`, `Unregister` `0x3F03A34`, and `Dispose` `0x3F01DDC`. The recovered native disassembly confirms Board calls `Dispose()` at this RVA during defeat. **The current artifact contains the declaration and RVA, but not the method-body disassembly for Dispose.** Therefore the exact sequence for unregistering targets, clearing pools, destroying/recycling views, and detaching callbacks remains unverified. Do not implement those internals by guessing from field names.
+
+## Important distinction: BoardHealthSlider is not BoardHealthDisplay
+
+The serialized MonoBehaviour inventory contains two `BoardHealthSlider` instances in `resources.assets`:
+
+- path ID `225250`, owner GameObject `LaserUmbrellaPrefab` (GameObject path ID `45856`);
+- path ID `229008`, owner GameObject `LanternUmbrellaleafPrefab` (GameObject path ID `45854`).
+
+The matching IL2CPP class is the older/global `BoardHealthSlider : MonoBehaviour` (TypeDefIndex 860), with fields `id`, `zombieType`, `slider`, `targetValue`, and `backImage`; methods include `Awake`, `OnUpdate`, `BackUpdate`, and `UpdateSlider`. These two serialized instances belong to plant prefab GameObjects and must not be mistaken for the NewPVZ Board-owned `BoardHealthDisplay` service. Their field-schema report uses base-header fallback, so instance field values are not fully recovered.
+
+## UI and LoseMenu asset findings
+
+The same artifact's UI hierarchy report covers 83 UI-related components across scene and shared resources. It resolves 47 Image sprite references. The two BoardHealthSlider MonoBehaviours above are in `resources.assets`; the two unresolved-owner entries are a shared asset component and a TMP font-like resource, not missing scene owners.
+
+The report and its content/object-link inventories do not identify a serialized `LoseMenu` or `BaseMenu` prefab. The two Canvas roots in `level0` and the Canvas root in `level1` are scene objects, but their existence does not establish the native UIManager prefab dictionary or the LoseMenu visual hierarchy. The current `PVZBoardMenuRuntime` therefore correctly requires an explicitly assigned, verified prefab and refuses to fabricate one.
+
+## Next evidence required
+
+1. Reacquire native ARM64 disassembly covering `0x3F01DDC` and the called methods to recover Dispose semantics.
+2. Inspect complete resource object / prefab dependency data for `PlantHealthView`, TMP font, and any UIManager menu prefab dictionary source.
+3. Locate a real LoseMenu prefab or equivalent source asset and reconstruct its RectTransform, Image, text, button, Animator, and serialized component references before assigning it in Unity.
+4. Only then implement and test the exact disposal and menu resource lifecycle. Until that evidence exists, keep the health-disposal hook injectable and the LoseMenu prefab explicitly configured.
