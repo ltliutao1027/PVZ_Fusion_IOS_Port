@@ -669,5 +669,43 @@ namespace PVZFusion.IOSPort.Tests
                 Object.DestroyImmediate(gameObject);
             }
         }
+        [Test]
+        public void EntityHost_AttachFailureRollsBackOwnershipAndComponentCache()
+        {
+            GameObject gameObject = new GameObject("ComponentAttachFailure");
+            try
+            {
+                PVZGameEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZThrowingAttachComponentRuntime component =
+                    gameObject.AddComponent<PVZThrowingAttachComponentRuntime>();
+
+                Assert.IsFalse(host.AttachComponent(component));
+                Assert.AreEqual(0, host.ComponentCount);
+                Assert.IsNull(component.Entity);
+                Assert.IsTrue(component.DetachHookCalled);
+                Assert.IsNull(host.GetEntityComponent<PVZThrowingAttachComponentRuntime>());
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+    }
+
+    public sealed class PVZThrowingAttachComponentRuntime : PVZEntityComponentRuntime
+    {
+        public bool DetachHookCalled { get; private set; }
+
+        protected override void OnAttached()
+        {
+            throw new System.InvalidOperationException("Intentional test initialization failure.");
+        }
+
+        protected override void OnDetached()
+        {
+            DetachHookCalled = true;
+        }
     }
 }
