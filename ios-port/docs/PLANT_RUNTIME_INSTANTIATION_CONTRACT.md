@@ -2,7 +2,7 @@
 
 ## Scope and confidence
 
-This document records the NewPVZ runtime contract recovered from the IL2CPP metadata and the existing Unity asset-analysis artifact. It deliberately separates confirmed metadata from behavior that still requires native-body/disassembly verification. Exported `_previews/*.json` objects are preview/export records, not proof of a loadable Unity GameObject prefab.
+This document records the NewPVZ runtime contract recovered from IL2CPP metadata, focused Android ARM64 disassembly, and the existing Unity asset-analysis artifact. It deliberately separates confirmed metadata from behavior that still requires native-body/disassembly verification. Exported preview JSON objects and GLB candidates are not, by themselves, proof of the original runtime GameObject references or their serialized PPtrs.
 
 ## Confirmed native types
 
@@ -27,20 +27,25 @@ This document records the NewPVZ runtime contract recovered from the IL2CPP meta
 ## Resource initialization evidence
 
 - `EntityManager.InitPlantData()` (`0x3F1ACF0`) calls the IL2CPP generic instantiation of `Resources.LoadAll<T>(string)` and iterates the returned asset array. For each non-null entry it reads the `PlantDataAsset.thePlantType` value and inserts the asset into `EntityManager.plantDatas` (field offset `0x20`) keyed by that enum value.
-- `EntityManager` constructor (`0x3F1A538`) invokes `InitPlantData` and `InitZombieData` after constructing its dictionaries. This establishes that PlantData assets are discovered from a Resources path at runtime, rather than being inferred from preview filenames.
-- The focused IL2CPP string-literal artifact (run #8, artifact ID `17987781059`) now confirms several resource namespaces in the original binary:
+- The same method's failure path emits the diagnostic text directing the user to `Resources/Data/Plants`; the string table contains `Data/Plants`. This strongly identifies the PlantData resource folder, although the exact native global-to-string relocation has not yet been decoded independently.
+- `EntityManager` constructor (`0x3F1A538`) constructs its dictionaries and invokes `InitPlantData` and `InitZombieData`. The disassembly shows those methods populate the data dictionaries. It does not show a corresponding prefab dictionary population in these two methods.
+- The focused IL2CPP string-literal artifact (run #8, artifact ID `17987781059`) confirms these resource namespaces:
   - `Data/Plants`
   - `CustomPlantData.json`
   - `GameEntity/Plant/_Prefabs/`
   - `GameEntity/Plant/_Previews/`
-  - `Plants/...` (819 distinct path-like string literals, including base-plant and `Plants/_Mixer/...` fusion-plant hierarchies)
-- These literals establish the original resource naming conventions and provide concrete search keys for matching exported Unity assets. They do **not**, by themselves, prove which method consumes each path or establish the GUID/PPtr behind a particular `PlantType`.
-- The exact string argument passed by `InitPlantData` is still not conclusively assigned to one of those literals: the method loads from a string field/global reference. The string table is now available, but a direct cross-reference from that global to its literal address (or a matching method body) is still required before hardcoding a path.
-- This does not yet explain how `plantPrefabs` (field offset `0x10`) is populated. Its dictionary is consumed by `CreateResolvedPlant`, but its loading/assignment path still needs to be traced. The `GameEntity/Plant/_Prefabs/` prefix is a strong search lead, not proof of the population method. Do not substitute the similarly named `_Previews` JSON files for those GameObject references.
+  - `Plants/...`, including base-plant and `Plants/_Mixer/...` fusion-plant hierarchies.
+- The existing AssetRipper correlation report supplies exact-name GLB candidates in the prefab directory for a limited subset:
+  - Base plants: `Peashooter`, `Wallnut`, `PotatoMine`, `Chomper`
+  - Fusion plants: `PeaMine`, `CherryChomper`, `SuperChomper`, `Tallnut`
+  - Example candidate path: `Assets/Resources/gameentity/plant/_prefabs/Peashooter.glb`.
+- These GLB paths are asset-export candidates, not proof of the original `GameObject` dictionary entries. The current correlation report is heuristic/name-based and has not resolved the native serialized GUID/PPtr relationship. It also does not provide exact prefab candidates for the other fusion types.
+- The string literal `GameEntity/Plant/_Prefabs/` is therefore a strong resource namespace lead, but its consuming method and dictionary assignment path remain unconfirmed. The `GameEntity/Plant/_Previews/` namespace must not be substituted for runtime prefabs.
+- `plantPrefabs` (field offset `0x10`) is consumed by `CreateResolvedPlant`, but its population/assignment method is still not located. The focused disassembly contains the EntityManager constructor and PlantData/ZombieData initializers; those initializers alone do not explain prefab registration.
 
 ## Confirmed creation responsibilities
 
-The recovered call graph and CreateResolvedPlant disassembly establish that fusion replacement is not an integer-only grid mutation. The resolved-plant path uses the result's prefab and PlantData, initializes the entity's board/type/cell/world placement and sorting, creates runtime data components, applies sleeping state, emits particle/sound effects, retires replaced/moving entities, registers the new plant with Board, and sends PlantPlaced notification. Branch-specific ordering and failure cleanup still need parity verification.
+The recovered call graph and CreateResolvedPlant disassembly establish that fusion replacement is not an integer-only grid mutation. The resolved-plant path looks up the result prefab and PlantData, instantiates the prefab, initializes board/type/cell/world placement and sorting, creates runtime data components, applies sleeping state, emits particle/sound effects, retires replaced/moving entities, registers the new plant with Board, and sends PlantPlaced notification. Branch-specific ordering and failure cleanup still need parity verification.
 
 ## Critical component-construction detail
 
@@ -67,13 +72,13 @@ Focused artifact `pvz-gameplay-plant-runtime-native-disassembly` (run ID `521369
 
 ## Asset evidence and limitation
 
-The existing asset dependency report identifies an exact named preview/export object for every one of the 23 fusion results. Examples include `TwinSunflower`, `PeaSunFlower`, `GatlingPea`, `SuperChomper`, and `Tallnut`. The candidates are under `Assets/Resources/gameentity/plant/_previews/`. These are useful name/correlation evidence, but they are not equivalent to the actual `plantPrefabs` GameObject references or `PlantDataAsset` ScriptableObjects. The prefab/data GUID and PPtr cross-reference still must be resolved before a real asset-backed factory can be wired.
+The existing asset dependency report identifies exact named preview/export objects for all 23 fusion results. These preview objects are useful for naming and correlation but are not equivalent to the actual `plantPrefabs` GameObject references or `PlantDataAsset` ScriptableObjects. The limited GLB candidate list above gives a few more concrete asset paths, but the prefab/data GUID and PPtr cross-reference remains unresolved for the complete plant set.
 
 ## Implementation gate / next work
 
-1. Resolve actual GameObject prefab and PlantDataAsset PPtrs for the base plants and fusion results; do not substitute preview JSON.
-2. Map concrete serialized component types and fields, and test Unity JsonUtility clone parity for nested serializable fields and Unity object references.
-3. Implement the owner-aware attach, type cache, condition evaluation, and notice lifecycle.
+1. Locate the external loader/registration method that fills `EntityManager.plantPrefabs` and `plantPreviews`; inspect callers and the `GameEntity/Plant/_Prefabs/` and `_Previews/` path consumers.
+2. Resolve actual GameObject prefab and PlantDataAsset PPtrs for the base plants and all fusion results; do not treat GLB name matches as final serialized references.
+3. Map concrete serialized component types and fields, and test Unity JsonUtility clone parity for nested serializable fields and Unity object references.
 4. Implement an asset-backed plant factory with rollback if component initialization or Board registration fails.
 5. Verify the ordering for old-plant death, new-plant registration, particle/sound, and PlantPlaced notification using focused tests.
 
