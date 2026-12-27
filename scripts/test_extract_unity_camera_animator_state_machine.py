@@ -24,7 +24,8 @@ class CameraAnimatorStateMachineTests(unittest.TestCase):
 
     def test_sequence_is_bounded_and_safe(self):
         self.assertEqual(seq(None), [])
-        self.assertEqual(len(plain(list(range(510)))), 500)
+        self.assertEqual(len(plain(list(range(510)))), 501)
+        self.assertEqual(plain(list(range(510)))["__truncated_items__"], 10)
 
 if __name__ == "__main__":
     unittest.main()
