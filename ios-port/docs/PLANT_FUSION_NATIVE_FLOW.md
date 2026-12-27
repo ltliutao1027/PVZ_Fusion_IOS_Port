@@ -75,8 +75,8 @@ an automatic property of every fusion pair.
 
 ## Still unresolved
 
-1. Extract the actual serialized `PlantFusionRecipes` asset contents to obtain
-   the complete list of plant pairs and result types.
+1. The serialized `PlantFusionRecipes` asset has now been recovered: 23 recipes,
+   including per-recipe unordered behavior. See `PLANT_FUSION_RECIPES.md`.
 2. Fully map `CreateResolvedPlant` side effects: replaced-plant cleanup,
    moving-plant cleanup, entity initialization, grid occupancy, effects, and
    resource/cost changes.
