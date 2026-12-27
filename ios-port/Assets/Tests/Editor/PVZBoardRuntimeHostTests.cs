@@ -10,10 +10,12 @@ namespace PVZFusion.IOSPort.Tests
         private GameObject _zombieObject;
         private PVZBoardRuntimeHost _board;
         private PVZZombieEntityRuntimeHost _zombie;
+        private float _originalTimeScale;
 
         [SetUp]
         public void SetUp()
         {
+            _originalTimeScale = Time.timeScale;
             _boardObject = new GameObject("board-loss-policy-test");
             _zombieObject = new GameObject("board-loss-zombie-test");
             _board = _boardObject.AddComponent<PVZBoardRuntimeHost>();
@@ -25,6 +27,7 @@ namespace PVZFusion.IOSPort.Tests
         [TearDown]
         public void TearDown()
         {
+            Time.timeScale = _originalTimeScale;
             if (_boardObject != null) Object.DestroyImmediate(_boardObject);
             if (_zombieObject != null) Object.DestroyImmediate(_zombieObject);
         }
@@ -83,6 +86,17 @@ namespace PVZFusion.IOSPort.Tests
 
             Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
             Assert.AreEqual(0, calls);
+        }
+
+        [Test]
+        public void DefaultDefeatEffects_PauseUnityScaledTime()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+            Time.timeScale = 1f;
+
+            Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+
+            Assert.AreEqual(0f, Time.timeScale);
         }
 
         [Test]

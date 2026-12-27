@@ -33,6 +33,12 @@ namespace PVZFusion.IOSPort.Core
         public int ColumnBoundary { get; private set; }
         public bool HasColumnBoundary { get; private set; }
 
+        protected void Awake()
+        {
+            if (DefeatEffects == null)
+                DefeatEffects = PVZBoardDefeatTransitionEffects.CreateUnityDefaults();
+        }
+
         public void SetRuntimeState(PVZBoardStatus status, bool isExiting)
         {
             Status = status;

@@ -9,6 +9,17 @@ namespace PVZFusion.IOSPort.Core
     /// </summary>
     public sealed class PVZBoardDefeatTransitionEffects
     {
+        /// <summary>
+        /// Creates the verified Unity-native time-scale operation. Other services
+        /// remain unbound until their concrete runtime adapters are available.
+        /// </summary>
+        public static PVZBoardDefeatTransitionEffects CreateUnityDefaults()
+        {
+            return new PVZBoardDefeatTransitionEffects
+            {
+                PauseScaledTime = delegate { UnityEngine.Time.timeScale = 0f; }
+            };
+        }
         public Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> ResetBoardInput { get; set; }
         public Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> PauseScaledTime { get; set; }
         public Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> DisposeHealthDisplay { get; set; }
