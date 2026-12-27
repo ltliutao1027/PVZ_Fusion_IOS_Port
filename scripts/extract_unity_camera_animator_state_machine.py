@@ -245,6 +245,127 @@ def main():
                 "child_states": children, "child_state_machines": submachines,
                 "any_state_transitions": any_transitions, "entry_transitions": entry_transitions}
 
+    def unwrap(value):
+        # UnityPy stores serialized constant arrays as OffsetPtr(data=...).
+        current = value
+        for _ in range(4):
+            if current is None:
+                return None
+            data = get(current, "data")
+            if data is None:
+                return current
+            current = data
+        return current
+
+    def items(value):
+        return [unwrap(x) for x in seq(value)]
+
+    def tos_map(value):
+        result = {}
+        for pair in items(value):
+            pair = unwrap(pair)
+            if pair is None:
+                continue
+            vals = seq(pair) if not isinstance(pair, dict) else []
+            if len(vals) >= 2:
+                try:
+                    result[int(vals[0])] = str(vals[1])
+                except (TypeError, ValueError):
+                    pass
+            else:
+                raw = attrs(pair)
+                if len(raw) >= 2:
+                    vals = list(raw.values())
+                    try:
+                        result[int(vals[0])] = str(vals[1])
+                    except (TypeError, ValueError):
+                        pass
+        return result
+
+    constant = unwrap(get(controller_data, "m_Controller"))
+    names = tos_map(get(controller_data, "m_TOS"))
+    runtime_layers = []
+    runtime_counts = Counter()
+    if constant is not None:
+        for layer_index, layer_value in enumerate(items(get(constant, "m_LayerArray"))):
+            layer = unwrap(layer_value)
+            if layer is None:
+                continue
+            sm_index = get(layer, "m_StateMachineIndex", 0)
+            machines = items(get(constant, "m_StateMachineArray"))
+            if not isinstance(sm_index, int) or sm_index < 0 or sm_index >= len(machines):
+                runtime_layers.append({"index": layer_index, "state_machine_index": sm_index,
+                                       "resolution": "invalid-state-machine-index"})
+                continue
+            machine = unwrap(machines[sm_index])
+            state_rows = []
+            state_constants = items(get(machine, "m_StateConstantArray"))
+            for state_index, state_value in enumerate(state_constants):
+                state = unwrap(state_value)
+                if state is None:
+                    continue
+                state_id = get(state, "m_FullPathID", get(state, "m_PathID"))
+                state_name = names.get(int(state_id), f"hash:{state_id}") if state_id is not None else f"state-index:{state_index}"
+                transition_rows = []
+                for transition_value in items(get(state, "m_TransitionConstantArray")):
+                    transition = unwrap(transition_value)
+                    if transition is None:
+                        continue
+                    transition_id = get(transition, "m_FullPathID", get(transition, "m_ID"))
+                    transition_name = names.get(int(transition_id), f"hash:{transition_id}") if transition_id is not None else "unnamed"
+                    conditions = []
+                    for condition_value in items(get(transition, "m_ConditionConstantArray")):
+                        condition = unwrap(condition_value)
+                        if condition is None:
+                            continue
+                        event_id = get(condition, "m_EventID")
+                        conditions.append({
+                            "event_id": event_id,
+                            "event_name": names.get(int(event_id), f"hash:{event_id}") if event_id is not None else None,
+                            "mode": get(condition, "m_ConditionMode"),
+                            "event_threshold": get(condition, "m_EventThreshold"),
+                            "exit_time": get(condition, "m_ExitTime")
+                        })
+                    destination = get(transition, "m_DestinationState")
+                    transition_rows.append({
+                        "name": transition_name, "id": transition_id,
+                        "destination_state_index": destination,
+                        "destination_state_name": (names.get(int(get(state_constants[destination], "m_FullPathID")),
+                            f"hash:{get(state_constants[destination], 'm_FullPathID')}") if isinstance(destination, int) and 0 <= destination < len(state_constants) else None),
+                        "duration": get(transition, "m_TransitionDuration"),
+                        "offset": get(transition, "m_TransitionOffset"),
+                        "exit_time": get(transition, "m_ExitTime"),
+                        "has_exit_time": get(transition, "m_HasExitTime"),
+                        "has_fixed_duration": get(transition, "m_HasFixedDuration"),
+                        "interruption_source": get(transition, "m_InterruptionSource"),
+                        "ordered_interruption": get(transition, "m_OrderedInterruption"),
+                        "can_transition_to_self": get(transition, "m_CanTransitionToSelf"),
+                        "conditions": conditions
+                    })
+                    runtime_counts["transitions"] += 1
+                blend_trees = items(get(state, "m_BlendTreeConstantArray"))
+                clip_indices = []
+                for tree_value in blend_trees:
+                    tree = unwrap(tree_value)
+                    for node_value in items(get(tree, "m_NodeArray")):
+                        node = unwrap(node_value)
+                        clip_indices.append(get(node, "m_ClipID"))
+                state_rows.append({
+                    "index": state_index, "name": state_name, "full_path_id": state_id,
+                    "loop": get(state, "m_Loop"), "speed": get(state, "m_Speed"),
+                    "write_default_values": get(state, "m_WriteDefaultValues"),
+                    "clip_indices": clip_indices, "transitions": transition_rows
+                })
+                runtime_counts["states"] += 1
+            runtime_layers.append({
+                "index": layer_index, "name_hash": get(layer, "m_Binding"),
+                "name": names.get(int(get(layer, "m_Binding", -1)), "unknown"),
+                "state_machine_index": sm_index,
+                "default_state_index": get(machine, "m_DefaultState"),
+                "states": state_rows
+            })
+            runtime_counts["state_machines"] += 1
+
     layers = []
     for i, layer in enumerate(seq(get(controller_data, "m_AnimatorLayers"))):
         layer_name = str(get(layer, "m_Name", "") or "")
@@ -257,8 +378,10 @@ def main():
                                "name": str(get(controller_data, "m_Name", "") or "")},
         "controller_layers": layers,
         "controller_debug": controller_debug,
-        "controller_constant_graph": plain(controller_constant),
-        "controller_tos": plain(get(controller_data, "m_TOS")),
+        "controller_constant_graph": plain(controller_constant, depth=24),
+        "controller_tos": plain(get(controller_data, "m_TOS"), depth=24),
+        "runtime_state_machine_graph": runtime_layers,
+        "runtime_graph_counts": dict(runtime_counts),
         "counts": {"state_machines": len(visited_machines), "states": len(visited_states),
                    "transitions": len(visited_transitions)},
         "read_errors": dict(errors),
