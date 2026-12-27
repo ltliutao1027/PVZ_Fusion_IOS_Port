@@ -177,6 +177,18 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Detaches this Unity component from a record without unregistering it.
+        /// Used only when a higher-level transaction is rolling back ownership.
+        /// </summary>
+        public void DetachWithoutUnregister()
+        {
+            UnbindEntityLifecycle();
+            _record = null;
+            _adapter = null;
+            _initialized = false;
+        }
+
+        /// <summary>
         /// Can be called from the reconstructed PlantEntity Removed event
         /// adapter. Safe to call more than once.
         /// </summary>
