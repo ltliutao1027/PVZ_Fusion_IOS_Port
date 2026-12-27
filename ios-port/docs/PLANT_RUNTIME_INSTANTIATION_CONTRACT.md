@@ -155,3 +155,14 @@ Run #9's `stringliteral.json` was cross-checked against the repository's `PVZFus
 Nineteen of the 21 distinct enum results have an exact basename match in the extracted `Plants/_Mixer` string paths. `PeaNut` and `PeaPuff` remain unmatched and must not be assigned guessed paths. Recipe result 1017 is referenced by multiple recipe rows but remains one PlantType.
 
 The next correlation step must join these model-path candidates to the ResourcesManager caller arguments, then to exported Unity GameObject/Prefab object references and PlantDataAsset references. Keep this map explicitly marked as a candidate cross-check until those joins are resolved.
+
+
+## Run #9 string-table correction: PeaPuff hierarchy
+
+A full exact-value search of the run #9 `stringliteral.json` resolves one earlier unmatched result name:
+
+- `PeaPuff` (PlantType 1018) is present as `Plants/_TowerPlant/PeaPuff/PeaPuff` at string-literal address `0x50110E0`, not under `Plants/_Mixer`.
+- Therefore the earlier statement that PeaPuff had no exact basename anywhere in the string table is superseded. Its hierarchy is a tower-plant path and must be handled separately from the mixer directory.
+- `PeaNut` (PlantType 1004) still has no exact-name match anywhere in the string-literal values. No path is assigned to it.
+
+This also clarifies that the fusion-result enum set is not guaranteed to map exclusively to the `Plants/_Mixer` namespace. Resource paths must be searched across the complete string table and confirmed against the actual ResourcesManager call arguments before they are treated as load keys.
