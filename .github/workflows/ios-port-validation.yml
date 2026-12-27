@@ -8,6 +8,7 @@ on:
       - "ios-port/**"
       - "scripts/**"
       - ".github/workflows/ios-port-validation.yml"
+      - ".github/workflows/unity-assets-analysis.yml"
   pull_request:
     branches:
       - main
