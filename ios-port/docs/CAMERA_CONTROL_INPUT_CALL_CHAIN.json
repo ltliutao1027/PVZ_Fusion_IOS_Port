@@ -17,79 +17,244 @@
     "namespace": "NewPVZ",
     "type_def_index": 14269,
     "fields": [
-      {"name":"Instance","type":"static CameraControl"},
-      {"name":"anim","type":"Animator"},
-      {"name":"parent","type":"Transform"},
-      {"name":"cancellationTokenSource","type":"CancellationTokenSource"},
-      {"name":"shakeDuring","type":"float"},
-      {"name":"shakeForce","type":"float"},
-      {"name":"shakeOrigin","type":"Vector3"}
+      {
+        "name": "Instance",
+        "type": "static CameraControl"
+      },
+      {
+        "name": "anim",
+        "type": "Animator"
+      },
+      {
+        "name": "parent",
+        "type": "Transform"
+      },
+      {
+        "name": "cancellationTokenSource",
+        "type": "CancellationTokenSource"
+      },
+      {
+        "name": "shakeDuring",
+        "type": "float"
+      },
+      {
+        "name": "shakeForce",
+        "type": "float"
+      },
+      {
+        "name": "shakeOrigin",
+        "type": "Vector3"
+      }
     ],
     "methods": [
-      {"name":"Awake","rva":"0x3F092F0"},
-      {"name":"ResetAnim","signature":"ResetAnim(Board board)","rva":"0x3F09410"},
-      {"name":"Selecting","signature":"UniTask Selecting()","rva":"0x3F0956C","state_machine":"CameraControl.<Selecting>d__6","move_next_rva":"0x3F09C94"},
-      {"name":"Idle","signature":"UniTask Idle()","rva":"0x3F09618","state_machine":"CameraControl.<Idle>d__7","move_next_rva":"0x3F097D8"},
-      {"name":"Update","rva":"0x3F096C4"},
-      {"name":"Shake","signature":"Shake(float during=0.1, float force=0.1)","rva":"0x3F09784"}
+      {
+        "name": "Awake",
+        "rva": "0x3F092F0"
+      },
+      {
+        "name": "ResetAnim",
+        "signature": "ResetAnim(Board board)",
+        "rva": "0x3F09410"
+      },
+      {
+        "name": "Selecting",
+        "signature": "UniTask Selecting()",
+        "rva": "0x3F0956C",
+        "state_machine": "CameraControl.<Selecting>d__6",
+        "move_next_rva": "0x3F09C94"
+      },
+      {
+        "name": "Idle",
+        "signature": "UniTask Idle()",
+        "rva": "0x3F09618",
+        "state_machine": "CameraControl.<Idle>d__7",
+        "move_next_rva": "0x3F097D8"
+      },
+      {
+        "name": "Update",
+        "rva": "0x3F096C4"
+      },
+      {
+        "name": "Shake",
+        "signature": "Shake(float during=0.1, float force=0.1)",
+        "rva": "0x3F09784"
+      }
     ],
     "shake_behavior_evidence": {
-      "fields_used": ["shakeDuring","shakeForce","shakeOrigin","parent"],
-      "default_arguments": {"during":0.1,"force":0.1},
+      "fields_used": [
+        "shakeDuring",
+        "shakeForce",
+        "shakeOrigin",
+        "parent"
+      ],
+      "default_arguments": {
+        "during": 0.1,
+        "force": 0.1
+      },
       "interpretation": "Update decrements shakeDuring, applies a force-scaled offset while active, and restores the stored origin when the duration expires."
+    },
+    "direct_callers": {
+      "owner": "LevelManager.<LevelStart>d__23.MoveNext()",
+      "move_next_rva": "0x3F45BB4",
+      "selecting_callsite": "0x3F461B4",
+      "idle_callsite": "0x3F469C8",
+      "managed_method": "LevelManager.LevelStart(Board)",
+      "managed_method_rva": "0x3F43F00",
+      "captured_camera_field": "CameraControl <cam>5__2",
+      "order": "Selecting is called first; Idle is called later in the same async level-start state machine."
     }
   },
   "pointer_camera": {
     "class_name": "CamaraFollowMouse",
     "type_def_index": 2451,
     "fields": [
-      {"name":"moveSpeed","type":"float","scene_value":300},
-      {"name":"Instance","type":"static CamaraFollowMouse"},
-      {"name":"minPosition","type":"Vector2","scene_value":"(-17,-21)"},
-      {"name":"maxPosition","type":"Vector2","scene_value":"(42,9)"},
-      {"name":"lastMousePosition","type":"Vector3"},
-      {"name":"isFollowing","type":"bool"},
-      {"name":"Camera","type":"Camera"}
+      {
+        "name": "moveSpeed",
+        "type": "float",
+        "scene_value": 300
+      },
+      {
+        "name": "Instance",
+        "type": "static CamaraFollowMouse"
+      },
+      {
+        "name": "minPosition",
+        "type": "Vector2",
+        "scene_value": "(-17,-21)"
+      },
+      {
+        "name": "maxPosition",
+        "type": "Vector2",
+        "scene_value": "(42,9)"
+      },
+      {
+        "name": "lastMousePosition",
+        "type": "Vector3"
+      },
+      {
+        "name": "isFollowing",
+        "type": "bool"
+      },
+      {
+        "name": "Camera",
+        "type": "Camera"
+      }
     ],
     "methods": [
-      {"name":"Awake","rva":"0x2463094"},
-      {"name":"Update","rva":"0x2463104"},
-      {"name":"AdjustCameraPosition","rva":"0x2463468"},
-      {"name":"ResetCamera","rva":"0x2463564"}
+      {
+        "name": "Awake",
+        "rva": "0x2463094"
+      },
+      {
+        "name": "Update",
+        "rva": "0x2463104"
+      },
+      {
+        "name": "AdjustCameraPosition",
+        "rva": "0x2463468"
+      },
+      {
+        "name": "ResetCamera",
+        "rva": "0x2463564"
+      }
     ],
-    "interpretation": "Serialized fields and method names establish a mouse-follow camera controller with a speed and clamped position bounds. Exact pointer sampling, drag threshold, and clamp equations still require instruction-level recovery."
+    "interpretation": "The legacy Mouse MonoBehaviour centralizes pointer-to-board coordinate conversion, click handling, and plant/card selection. Its recovered constants are specific to the legacy Main scene and must not be assumed to define NewPVZ.GridManager geometry."
   },
   "legacy_pointer_input": {
     "class_name": "Mouse",
     "type_def_index": 2455,
     "methods": [
-      {"name":"Update","rva":"0x244BD1C"},
-      {"name":"MouseClick","rva":"0x244CAC4"},
-      {"name":"LeftEvent","rva":"0x2451A74"},
-      {"name":"LeftClickWithNothing","rva":"0x2451C68"},
-      {"name":"LeftClickWithSomeThing","rva":"0x245349C"},
-      {"name":"TryToPickPlant","rva":"0x24543AC"},
-      {"name":"ClickOnCard","rva":"0x24540E0"},
-      {"name":"GetColumnFromX","rva":"0x244C7F8"},
-      {"name":"GetRowFromY","rva":"0x244C8A4"}
+      {
+        "name": "Update",
+        "rva": "0x244BD1C"
+      },
+      {
+        "name": "MouseClick",
+        "rva": "0x244CAC4"
+      },
+      {
+        "name": "LeftEvent",
+        "rva": "0x2451A74"
+      },
+      {
+        "name": "LeftClickWithNothing",
+        "rva": "0x2451C68"
+      },
+      {
+        "name": "LeftClickWithSomeThing",
+        "rva": "0x245349C"
+      },
+      {
+        "name": "TryToPickPlant",
+        "rva": "0x24543AC"
+      },
+      {
+        "name": "ClickOnCard",
+        "rva": "0x24540E0"
+      },
+      {
+        "name": "GetColumnFromX",
+        "rva": "0x244C7F8"
+      },
+      {
+        "name": "GetRowFromY",
+        "rva": "0x244C8A4"
+      }
     ],
-    "recovered_fields": ["theMouseRow","theMouseColumn","theBoxXofMouse","theBoxYofMouse","thePlantTypeOnMouse","theZombieTypeOnMouse","theCardOnMouse","mouseItemType","mouseX","mouseY","board"],
+    "recovered_fields": [
+      "theMouseRow",
+      "theMouseColumn",
+      "theBoxXofMouse",
+      "theBoxYofMouse",
+      "thePlantTypeOnMouse",
+      "theZombieTypeOnMouse",
+      "theCardOnMouse",
+      "mouseItemType",
+      "mouseX",
+      "mouseY",
+      "board"
+    ],
     "interpretation": "The original input layer is a central Mouse MonoBehaviour that converts pointer position to board row/column, handles clicks, and supports plant/card selection. This is a stronger iOS porting seam than attempting to emulate a physical mouse."
   },
   "board_initialization_camera_flow": {
     "class_name": "InitBoard",
     "type_def_index": 829,
     "methods": [
-      {"name":"InitCamPos","rva":"0x2190260"},
-      {"name":"StartInit","rva":"0x219158C"},
-      {"name":"RightMoveCamera","rva":"0x219163C"},
-      {"name":"WaitPlayerSelect","rva":"0x2191860"},
-      {"name":"LeftMoveCamera","rva":"0x2191A84"},
-      {"name":"WaitPlayerClick","rva":"0x2191F88"},
-      {"name":"CanSelectCard","rva":"0x2191E44"}
+      {
+        "name": "InitCamPos",
+        "rva": "0x2190260"
+      },
+      {
+        "name": "StartInit",
+        "rva": "0x219158C"
+      },
+      {
+        "name": "RightMoveCamera",
+        "rva": "0x219163C"
+      },
+      {
+        "name": "WaitPlayerSelect",
+        "rva": "0x2191860"
+      },
+      {
+        "name": "LeftMoveCamera",
+        "rva": "0x2191A84"
+      },
+      {
+        "name": "WaitPlayerClick",
+        "rva": "0x2191F88"
+      },
+      {
+        "name": "CanSelectCard",
+        "rva": "0x2191E44"
+      }
     ],
-    "camera_fields": ["camPos_beforeInit","camPos_select","camPos_startGame"],
-    "interpretation": "Camera positioning and pre-game selection are orchestrated by InitBoard, not solely by CameraControl. These methods should be included when recovering the start-of-level flow."
+    "camera_fields": [
+      "camPos_beforeInit",
+      "camPos_select",
+      "camPos_startGame"
+    ],
+    "interpretation": "Camera positioning and pre-game selection in the legacy Main scene are orchestrated by InitBoard, not solely by CameraControl."
   },
   "porting_guidance": {
     "preserve": [
@@ -107,14 +272,14 @@
     ]
   },
   "unresolved": [
-    "Exact runtime callsites that invoke CameraControl.Selecting and CameraControl.Idle.",
     "Exact Animator parameter setter names/values and the board event that changes them.",
-    "Instruction-level equations and thresholds in CamaraFollowMouse.Update/AdjustCameraPosition.",
-    "Whether the iOS port should retain the original mouse class name or route touch through a platform-neutral pointer service."
+    "Whether the iOS port should retain the original mouse class name or route touch through a platform-neutral pointer service.",
+    "The semantic name of the camera-related lower-threshold float read at object offset 0x18 in the legacy scroll-wheel zoom path."
   ],
   "limitations": [
     "RVA values are Android ARM64 addresses and must not be reused as iOS addresses.",
     "Class declarations and serialized fields establish structure but do not by themselves prove all runtime call edges.",
-    "The camera movement bounds are serialized scene values; they are not inferred from the Animator report."
+    "The camera movement bounds are serialized scene values; they are not inferred from the Animator report.",
+    "Legacy Mouse/CamaraFollowMouse coordinate behavior and NewPVZ CameraControl/LevelManager animation behavior are distinct runtime paths; do not merge their grid/camera assumptions."
   ]
 }

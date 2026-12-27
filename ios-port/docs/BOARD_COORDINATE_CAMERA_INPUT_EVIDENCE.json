@@ -95,14 +95,14 @@
       "Scene values: moveSpeed=300; minPosition=(-17,-21); maxPosition=(42,9).",
       "AdjustCameraPosition clamps camera center using min/max plus/minus half viewport extents derived from orthographic size and aspect."
     ],
-    "zoom": "Input.GetAxis(\"Mouse ScrollWheel\") is the axis used by the original camera Update. The static pointer at ELF VA 0x4e88380 relocates to string literal VA 0x500e188, which script.json identifies as \"Mouse ScrollWheel\". The returned scroll value drives orthographic-size adjustment; native constants include -10.0 scale and 12.5 upper bound.",
+    "zoom": "The axis string is \"Mouse ScrollWheel\". Candidate orthographic size = current orthographic size - 10 * scroll value. Native code compares the candidate with a lower-threshold float read from a camera-related object at field offset 0x18: if candidate is below that threshold it retains the threshold; otherwise it applies min(candidate, 12.5). The managed identity of that threshold field is not yet resolved.",
     "status": "drag and clamp behavior confirmed; zoom input identity unresolved",
     "zoom_evidence": {
       "get_axis_call_rva": "0x49c6c14",
       "static_pointer_va": "0x4e88380",
       "relocated_string_va": "0x500e188",
       "script_string": "Mouse ScrollWheel",
-      "formula": "scroll * -10.0 + current_orthographic_size; upper capped at 12.5; lower bound is camera.orthographicSizeMin (loaded from camera data)."
+      "formula": "candidate = currentOrthographicSize - 10.0 * Input.GetAxis(\"Mouse ScrollWheel\"); if candidate < cameraRelatedObject.field_0x18 then use field_0x18, else use min(candidate,12.5). The semantic name of field_0x18 remains unresolved."
     }
   },
   "camera_control": {
@@ -132,10 +132,14 @@
   "ios_porting_constraints": [
     "Use UITouch begin/move/end as the pointer lifecycle equivalent, but retain world-space anchor updates and moveSpeed*deltaTime behavior.",
     "Keep tap/placement separate from camera drag arbitration; do not turn every touch into a click.",
-    "Use the recovered numeric grid constants and runtime board row/column counts; do not substitute generic fixed cell dimensions.",
-    "Implement the special board-mode row branch, including x threshold 1.5, using the recovered formula.",
+    "Apply the recovered numeric row/column constants only to the legacy Mouse path. Keep NewPVZ.GridManager spatial mapping separate until its own native methods are recovered.",
+    "Implement the legacy special board-mode row branch using the recovered formula; do not transplant it to NewPVZ.GridManager without evidence.",
     "Map iOS two-finger or wheel-like zoom to the recovered Mouse ScrollWheel behavior only as an intentional platform adaptation; retain the original scroll sensitivity and orthographic-size cap.",
     "Drive the Selecting/Idle camera animation around the LevelManager.LevelStart lifecycle, preserving the async ordering.",
     "Translate formulas, not Android RVA addresses, into the iOS codebase."
-  ]
+  ],
+  "scope": {
+    "legacy_mouse_and_camera": "Mouse and CamaraFollowMouse belong to the legacy input/camera path associated with Assets/Scenes/Main.unity. Their recovered row/column constants must not be assumed to describe NewPVZ.GridManager's separate grid model.",
+    "new_pvz_camera": "CameraControl and LevelManager.LevelStart belong to the NewPVZ scene/runtime path. The camera animation call chain is separate from the legacy Mouse coordinate conversion."
+  }
 }
