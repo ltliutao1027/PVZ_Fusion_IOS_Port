@@ -62,7 +62,43 @@ namespace PVZFusion.IOSPort.Core
             if (!_componentCache.ContainsKey(componentType))
                 _componentCache.Add(componentType, component);
             component.SetOwner(this);
-            component.InitializeAfterAttach();
+            try
+            {
+                component.InitializeAfterAttach();
+            }
+            catch (Exception exception)
+            {
+                // Native-style registration is a multi-step operation. If the
+                // reconstructed InitComponent hook fails, undo registry ownership
+                // before allowing prefab creation to continue or fail.
+                _components.Remove(component);
+                PVZEntityComponentRuntime cached;
+                if (_componentCache.TryGetValue(componentType, out cached) &&
+                    cached == component)
+                {
+                    _componentCache.Remove(componentType);
+                    for (int i = 0; i < _components.Count; i++)
+                    {
+                        PVZEntityComponentRuntime candidate = _components[i];
+                        if (candidate != null && candidate.GetType() == componentType)
+                        {
+                            _componentCache.Add(componentType, candidate);
+                            break;
+                        }
+                    }
+                }
+
+                try
+                {
+                    component.DetachFrom(this);
+                }
+                catch (Exception cleanupException)
+                {
+                    Debug.LogException(cleanupException, component);
+                }
+                Debug.LogException(exception, component);
+                return false;
+            }
 
             // Re-resolve cross-component bindings after the new component is registered.
             if (component is PVZArmorComponentRuntime)
