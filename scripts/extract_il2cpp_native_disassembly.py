@@ -8,6 +8,9 @@ TARGET_TYPES = {
     "ParticleManager", "ParticlePoolManager", "Particle",
     "DamageSpriteComponent", "DamageSpriteStage", "Board",
     "Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager", "InputManager",
+    "BoardInput", "InputItem", "Input_Planting", "Input_Planting_zombie",
+    "Input_FusionShortcut", "FusionShortcut", "Input_Tool", "Input_Glove",
+    "PlacementPreview", "Card",
 }
 TYPE_RE = re.compile(
     r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"

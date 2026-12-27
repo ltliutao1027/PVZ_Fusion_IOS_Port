@@ -85,7 +85,7 @@ jobs:
             --binary work/il2cpp-input/libil2cpp.so \
             --dump work/il2cpp-dump/dump.cs \
             --output camera-pointer-native-disassembly.txt \
-            --max-bytes 4096
+            --max-bytes 8192
 
       - name: Upload focused instruction evidence
         uses: actions/upload-artifact@v4

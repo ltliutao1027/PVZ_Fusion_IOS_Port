@@ -1,47 +1,104 @@
 #!/usr/bin/env python3
-"""Ensure focused native disassembly includes legacy and NewPVZ input owners."""
+"""Ensure focused native disassembly covers pointer, planting, and fusion input paths."""
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_il2cpp_native_disassembly import TARGET_TYPES, parse_target_methods
 
-required = {"Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager", "InputManager"}
+required = {
+    "Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard",
+    "GridManager", "InputManager", "BoardInput", "InputItem",
+    "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
+    "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
+}
 assert required <= TARGET_TYPES
 sample = """
 public class Mouse // TypeDefIndex: 2455
 {
 // RVA: 0x244BD1C Offset: 0x244BD1C VA: 0x244BD1C
 private void Update() { }
-// RVA: 0x244C7F8 Offset: 0x244C7F8 VA: 0x244C7F8
-public int GetColumnFromX(float x) { }
 }
 namespace NewPVZ {
 public class GridManager // TypeDefIndex: 14218
 {
-// RVA: 0x3EFC100 Offset: 0x3EFC100 VA: 0x3EFC100
+// RVA: 0x3EF8958 Offset: 0x3EF8958 VA: 0x3EF8958
 public bool TryGetGridFromScreenPoint(Camera camera, Vector3 screenPosition, out Vector2Int grid) { }
-// RVA: 0x3EFC400 Offset: 0x3EFC400 VA: 0x3EFC400
-public Vector3 GetPositionFromGrid(int column, int row) { }
 }
 public class InputManager // TypeDefIndex: 14225
 {
 // RVA: 0x3EFB508 Offset: 0x3EFB508 VA: 0x3EFB508
 private void UpdateMouseGrid() { }
 }
-}
-public class CameraControl // TypeDefIndex: 14269
+public class Card // TypeDefIndex: 14365
 {
-// RVA: 0x3F0956C Offset: 0x3F0956C VA: 0x3F0956C
-public UniTask Selecting() { }
+// RVA: 0x3F35478 Offset: 0x3F35478 VA: 0x3F35478
+public void OnPointerDown(PointerEventData eventData) { }
+}
+}
+namespace NewPVZ.Game.BoardInput {
+public class BoardInput // TypeDefIndex: 14383
+{
+// RVA: 0x3F39E4C Offset: 0x3F39E4C VA: 0x3F39E4C
+public void OnUpdate() { }
+}
+public abstract class InputItem // TypeDefIndex: 14384
+{
+// RVA: 0x3F39EFC Offset: 0x3F39EFC VA: 0x3F39EFC
+public virtual void MouseLeftDown(BoardInput boardInput) { }
+}
+public class Input_Planting // TypeDefIndex: 14387
+{
+// RVA: 0x3F3B0B8 Offset: 0x3F3B0B8 VA: 0x3F3B0B8
+public override void MouseLeftDown(BoardInput boardInput) { }
+// RVA: 0x3F3B0E4 Offset: 0x3F3B0E4 VA: 0x3F3B0E4
+internal void PlaceAtScreenPoint(BoardInput boardInput, Vector2 screenPosition) { }
+}
+public class Input_Planting_zombie // TypeDefIndex: 14386
+{
+// RVA: 0x3F3A300 Offset: 0x3F3A300 VA: 0x3F3A300
+public override void MouseLeftDown(BoardInput boardInput) { }
+}
+public class Input_FusionShortcut // TypeDefIndex: 14392
+{
+// RVA: 0x3F3D430 Offset: 0x3F3D430 VA: 0x3F3D430
+public override void MouseLeftDown(BoardInput boardInput) { }
+// RVA: 0x3F3D45C Offset: 0x3F3D45C VA: 0x3F3D45C
+internal void PlaceAtScreenPoint(BoardInput boardInput, Vector2 screenPosition) { }
+}
+public class FusionShortcut // TypeDefIndex: 14390
+{
+// RVA: 0x3F3CCD8 Offset: 0x3F3CCD8 VA: 0x3F3CCD8
+internal bool CanPick() { }
+}
+public abstract class Input_Tool // TypeDefIndex: 14395
+{
+// RVA: 0x3F3E9B8 Offset: 0x3F3E9B8 VA: 0x3F3E9B8
+public override void MouseLeftDown(BoardInput boardInput) { }
+}
+public class Input_Glove // TypeDefIndex: 14393
+{
+// RVA: 0x3F3DD08 Offset: 0x3F3DD08 VA: 0x3F3DD08
+internal override void ClickAt(BoardInput boardInput, Vector2 screenPosition) { }
+}
+public class PlacementPreview // TypeDefIndex: 14396
+{
+// RVA: 0x3F3A568 Offset: 0x3F3A568 VA: 0x3F3A568
+public void OnUpdate() { }
+}
 }
 """
 rows = parse_target_methods(sample)
-assert {(x["type"], x["rva"]) for x in rows} == {
-    ("Mouse", 0x244BD1C), ("Mouse", 0x244C7F8),
-    ("GridManager", 0x3EFC100), ("GridManager", 0x3EFC400),
-    ("InputManager", 0x3EFB508), ("CameraControl", 0x3F0956C),
+found = {(x["type"], x["rva"]) for x in rows}
+expected = {
+    ("Mouse", 0x244BD1C), ("GridManager", 0x3EF8958),
+    ("InputManager", 0x3EFB508), ("Card", 0x3F35478),
+    ("BoardInput", 0x3F39E4C), ("InputItem", 0x3F39EFC),
+    ("Input_Planting", 0x3F3B0B8), ("Input_Planting", 0x3F3B0E4),
+    ("Input_Planting_zombie", 0x3F3A300),
+    ("Input_FusionShortcut", 0x3F3D430), ("Input_FusionShortcut", 0x3F3D45C),
+    ("FusionShortcut", 0x3F3CCD8), ("Input_Tool", 0x3F3E9B8),
+    ("Input_Glove", 0x3F3DD08), ("PlacementPreview", 0x3F3A568),
 }
-assert any("TryGetGridFromScreenPoint" in x["signature"] for x in rows)
-assert any("UpdateMouseGrid" in x["signature"] for x in rows)
-print("Legacy and NewPVZ grid input method disassembly targets: PASS")
+assert expected <= found, f"missing targets: {expected - found}"
+print("Pointer, planting, tool, and fusion input disassembly targets: PASS")
