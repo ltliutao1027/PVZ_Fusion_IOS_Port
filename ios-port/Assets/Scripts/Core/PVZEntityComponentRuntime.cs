@@ -10,13 +10,19 @@ namespace PVZFusion.IOSPort.Core
     {
         public PVZGameEntityRuntimeHost Entity { get; private set; }
 
-        internal bool AttachTo(PVZGameEntityRuntimeHost entity)
+        internal bool CanAttachTo(PVZGameEntityRuntimeHost entity)
         {
-            if (entity == null || Entity != null)
-                return false;
+            return entity != null && Entity == null;
+        }
+
+        internal void SetOwner(PVZGameEntityRuntimeHost entity)
+        {
             Entity = entity;
+        }
+
+        internal void InitializeAfterAttach()
+        {
             OnAttached();
-            return true;
         }
 
         internal void DetachFrom(PVZGameEntityRuntimeHost entity)
