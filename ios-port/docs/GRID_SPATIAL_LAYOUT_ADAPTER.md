@@ -18,7 +18,7 @@ The current C# adapter now matches these world-space rules, including negative/z
 
 InputManager.UpdateMouseGrid reads the pointer position, calls GridManager.TryGetGridFromScreenPoint, stores the nullable grid coordinate, and UpdateGridView forwards it to SetHighlightedGrid. This is a hover/highlight path, not proof of a plant-placement click.
 
-TryGetGridFromScreenPoint first checks the camera pixelRect, creates a Camera.ScreenPointToRay ray, intersects that ray with the board plane, then resolves the world position through GetGridFromPosition. The exact plane construction and full screen-ray intersection edge behavior remain to be documented before wiring iOS touch coordinates directly into this path.
+TryGetGridFromScreenPoint first checks the camera pixelRect, creates a Camera.ScreenPointToRay ray, intersects that ray with the board plane, then resolves the world position through GetGridFromPosition. The exact plane construction and full screen-ray intersection edge behavior remain unresolved. The focused Android ARM64 disassembly target set has now been extended to include NewPVZ.GridManager methods, especially TryGetGridFromScreenPoint, so the next extraction can recover the camera pixelRect check, ray construction, plane intersection, and world-position conversion before wiring iOS touch coordinates directly into this path.
 
 ## Scope and validation
 

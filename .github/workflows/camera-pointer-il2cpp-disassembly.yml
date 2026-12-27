@@ -79,7 +79,7 @@ jobs:
       - name: Install ARM64 disassembly dependencies
         run: python3 -m pip install --disable-pip-version-check capstone pyelftools
 
-      - name: Disassemble camera, pointer, and board initialization methods
+      - name: Disassemble camera, pointer, NewPVZ grid projection, and board initialization methods
         run: |
           python3 scripts/extract_il2cpp_native_disassembly.py \
             --binary work/il2cpp-input/libil2cpp.so \
