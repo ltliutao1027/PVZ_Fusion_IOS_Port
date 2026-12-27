@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "source": {
+    "workflow_run_id": 52107708449,
+    "commit": "bdae2616c932f51f9abf7d59fb9e977c0adf6bd2",
+    "reports": [
+      "unity-scene-reconstruction-report.json",
+      "unity-scene-serialized-object-report.json",
+      "unity-scene-field-schema-report.json"
+    ],
+    "note": "Serialized asset and IL2CPP metadata reconstruction; not a Unity Editor runtime capture."
+  },
+  "summary": {
+    "scenes": 2,
+    "gameobjects": 13,
+    "transforms": 13,
+    "serialized_scene_objects": 73,
+    "serialized_object_read": {
+      "read": 56,
+      "read_check_disabled": 17
+    },
+    "pptr_references": 203,
+    "scene_monobehaviours": 24,
+    "il2cpp_type_matches": 24,
+    "field_schema_matches": 24,
+    "custom_field_objects": 17,
+    "ui_components": 83,
+    "ui_owner_resolved": 81,
+    "ui_image_sprites_resolved": 47,
+    "ui_owner_null_or_missing": 2
+  },
+  "transforms": [
+    {
+      "scene": "level0",
+      "gameobject": "EventSystem",
+      "gameobject_path_id": 2,
+      "transform_path_id": 10,
+      "parent": null,
+      "position": [
+        -18.59888,
+        -12.14418,
+        23.94501
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "Prelude",
+      "gameobject_path_id": 4,
+      "transform_path_id": 11,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "Main Camera",
+      "gameobject_path_id": 5,
+      "transform_path_id": 12,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        -200
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "ScreenShine",
+      "gameobject_path_id": 1,
+      "transform_path_id": 9,
+      "parent": 12,
+      "position": [
+        0,
+        0,
+        199.99481
+      ],
+      "scale": [
+        1.15,
+        1.15,
+        1.15
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "BlackMask",
+      "gameobject_path_id": 7,
+      "transform_path_id": 14,
+      "parent": 12,
+      "position": [
+        0,
+        0,
+        200
+      ],
+      "scale": [
+        100,
+        100,
+        1
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "GameAPP",
+      "gameobject_path_id": 6,
+      "transform_path_id": 13,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "Canvas",
+      "gameobject_path_id": 3,
+      "transform_path_id": 29,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0,
+        0,
+        0
+      ],
+      "rect_size": [
+        0,
+        0
+      ]
+    },
+    {
+      "scene": "level0",
+      "gameobject": "CanvasUp",
+      "gameobject_path_id": 8,
+      "transform_path_id": 30,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0,
+        0,
+        0
+      ],
+      "rect_size": [
+        0,
+        0
+      ]
+    },
+    {
+      "scene": "level1",
+      "gameobject": "Camera",
+      "gameobject_path_id": 1,
+      "transform_path_id": 6,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level1",
+      "gameobject": "Main Camera",
+      "gameobject_path_id": 3,
+      "transform_path_id": 8,
+      "parent": 6,
+      "position": [
+        5,
+        -2.5,
+        -10
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level1",
+      "gameobject": "EventSystem",
+      "gameobject_path_id": 2,
+      "transform_path_id": 7,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level1",
+      "gameobject": "GameAPP",
+      "gameobject_path_id": 4,
+      "transform_path_id": 9,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "scene": "level1",
+      "gameobject": "Canvas",
+      "gameobject_path_id": 5,
+      "transform_path_id": 17,
+      "parent": null,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0,
+        0,
+        0
+      ],
+      "rect_size": [
+        0,
+        0
+      ]
+    }
+  ],
+  "scene_scripts": [
+    {
+      "scene": "level0",
+      "classes": [
+        "EventSystem",
+        "StandaloneInputModule",
+        "PreludeMusic",
+        "UniversalAdditionalCameraData",
+        "ScreenShake",
+        "CamaraFollowMouse",
+        "ScreenShine",
+        "BlackMask",
+        "GameAPP",
+        "CheatKey",
+        "Volume",
+        "CanvasScaler",
+        "GraphicRaycaster"
+      ]
+    },
+    {
+      "scene": "level1",
+      "classes": [
+        "UniversalAdditionalCameraData",
+        "CameraControl",
+        "EventSystem",
+        "StandaloneInputModule",
+        "GridManager",
+        "InputManager",
+        "GameAPP",
+        "CanvasScaler",
+        "GraphicRaycaster"
+      ]
+    }
+  ],
+  "limitations": [
+    "Schema candidate fields are IL2CPP declarations, not proof of serialized instance values.",
+    "17 MonoBehaviour instance objects had custom fields available; other built-in component payloads may be read_check_disabled.",
+    "Two UI component owners are null or missing; all 47 Image sprite references resolved.",
+    "No Prefab instantiation or Unity Editor runtime test is represented."
+  ]
+}
