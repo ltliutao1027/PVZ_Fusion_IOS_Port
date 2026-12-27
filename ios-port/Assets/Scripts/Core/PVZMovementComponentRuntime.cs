@@ -63,7 +63,7 @@ namespace PVZFusion.IOSPort.Core
 
             // Native OnFixedUpdate assigns velocity, then immediately projects
             // the body's current position into GridManager row/column coordinates.
-            Entity.TryUpdateGridPosition(_rigidbody.position);
+            Entity.TryProcessRawGridPosition(_rigidbody.position);
         }
 
         /// <summary>

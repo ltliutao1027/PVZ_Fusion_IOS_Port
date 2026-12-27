@@ -29,11 +29,21 @@ namespace PVZFusion.IOSPort.Core
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
+        public int ColumnBoundary { get; private set; }
+        public bool HasColumnBoundary { get; private set; }
 
         public void SetRuntimeState(PVZBoardStatus status, bool isExiting)
         {
             Status = status;
             IsExiting = isExiting;
+        }
+
+        public bool SetColumnBoundary(int boundary)
+        {
+            if (boundary < 0) return false;
+            ColumnBoundary = boundary;
+            HasColumnBoundary = true;
+            return true;
         }
 
         /// <summary>

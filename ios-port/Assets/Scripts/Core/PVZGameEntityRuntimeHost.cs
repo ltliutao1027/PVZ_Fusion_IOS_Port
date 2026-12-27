@@ -76,6 +76,46 @@ namespace PVZFusion.IOSPort.Core
         /// Must be supplied by the owning board; no global board singleton is guessed.
         /// </summary>
         public PVZGridSpatialLayout GridLayout { get; set; }
+        public PVZBoardRuntimeHost Board { get; set; }
+        public System.Func<PVZGameEntityRuntimeHost, bool> RowUpdatePredicate { get; set; }
+        public bool HasNullBoardRightBoundaryFallback { get; private set; }
+        public int NullBoardRightBoundaryFallback { get; private set; }
+
+        public void SetNullBoardRightBoundaryFallback(int boundary)
+        {
+            NullBoardRightBoundaryFallback = boundary;
+            HasNullBoardRightBoundaryFallback = true;
+        }
+
+        public bool TryProcessRawGridPosition(Vector2 worldPosition)
+        {
+            if (IsRemoved || GridLayout == null) return false;
+            Vector2Int grid;
+            if (!GridLayout.TryGetRawGridFromPosition(worldPosition, out grid)) return false;
+            TheColumn = grid.x;
+            if (RowUpdatePredicate != null && RowUpdatePredicate(this)) TheRow = grid.y;
+            PublishEntityStateChanged();
+
+            if (grid.x < 0)
+            {
+                PVZZombieEntityRuntimeHost zombie = this as PVZZombieEntityRuntimeHost;
+                if (Board != null && zombie != null && Board.TryLoseFromZombie(zombie)) return true;
+                NotifyRemoved();
+                return true;
+            }
+
+            int rightBoundary;
+            if (Board != null)
+            {
+                if (!Board.HasColumnBoundary) return true;
+                rightBoundary = Board.ColumnBoundary;
+            }
+            else if (HasNullBoardRightBoundaryFallback) rightBoundary = NullBoardRightBoundaryFallback;
+            else return true;
+
+            if (grid.x > rightBoundary) NotifyRemoved();
+            return true;
+        }
 
         /// <summary>
         /// Converts the entity's current Rigidbody2D world position through the
@@ -377,6 +417,8 @@ namespace PVZFusion.IOSPort.Core
 
         protected virtual void OnDestroy()
         {
+            RowUpdatePredicate = null;
+            Board = null;
             NotifyRemoved();
         }
     }
