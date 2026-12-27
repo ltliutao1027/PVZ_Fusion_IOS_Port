@@ -17,15 +17,16 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
-    /// Port-side Board loss-policy adapter. It reproduces the verified guards
-    /// and status write; the native UI/gameplay side effects remain an injected
-    /// transition callback rather than guessed behavior.
+    /// Port-side Board loss-policy adapter. It reproduces verified guards,
+    /// status write, and ordered injectable native defeat side effects.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PVZBoardRuntimeHost : MonoBehaviour
     {
         public event Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost>
             DefeatTransitionRequested;
+
+        public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
@@ -65,6 +66,8 @@ namespace PVZFusion.IOSPort.Core
                 return false;
 
             Status = PVZBoardStatus.Defeat;
+            if (DefeatEffects != null)
+                DefeatEffects.Execute(this, zombie);
             Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost> callback =
                 DefeatTransitionRequested;
             if (callback != null)
@@ -75,6 +78,7 @@ namespace PVZFusion.IOSPort.Core
         protected void OnDestroy()
         {
             DefeatTransitionRequested = null;
+            DefeatEffects = null;
         }
     }
 }

@@ -43,6 +43,49 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void InGame_ExecutesDefeatSideEffectsInRecoveredNativeOrder()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+            System.Collections.Generic.List<string> calls =
+                new System.Collections.Generic.List<string>();
+            _board.DefeatEffects = new PVZBoardDefeatTransitionEffects
+            {
+                ResetBoardInput = delegate { calls.Add("input"); },
+                PauseScaledTime = delegate { calls.Add("time"); },
+                DisposeHealthDisplay = delegate { calls.Add("health"); },
+                PauseMusic = delegate { calls.Add("music"); },
+                NotifyLevelDataOfLoss = delegate { calls.Add("level"); },
+                PopAllMenus = delegate { calls.Add("pop"); },
+                PushLoseMenu = delegate { calls.Add("push"); },
+                BindLoseMenuToBoard = delegate { calls.Add("bind"); },
+                PlayRollInSound = delegate { calls.Add("sound"); }
+            };
+
+            Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "input", "time", "health", "music", "level",
+                "pop", "push", "bind", "sound"
+            }, calls);
+            Assert.AreEqual(PVZBoardStatus.Defeat, _board.Status);
+        }
+
+        [Test]
+        public void AlreadyDefeatedBoard_DoesNotRepeatDefeatSideEffects()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.Defeat, false);
+            int calls = 0;
+            _board.DefeatEffects = new PVZBoardDefeatTransitionEffects
+            {
+                ResetBoardInput = delegate { calls++; }
+            };
+
+            Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+            Assert.AreEqual(0, calls);
+        }
+
+        [Test]
         public void ExitingBoard_RejectsLoss()
         {
             _board.SetRuntimeState(PVZBoardStatus.InGame, true);

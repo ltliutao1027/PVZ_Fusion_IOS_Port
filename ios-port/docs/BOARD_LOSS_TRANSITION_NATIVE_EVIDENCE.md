@@ -34,7 +34,7 @@ The following sequence occurs after the Board status write. Calls are listed in 
 | `0x3F33E78` | `LoseMenu.BindBoard(Board)` | Binds the current Board to the loss menu. |
 | `0x3EF5D8C` | `AudioManager.PlaySound(SoundType, float)` | Called with enum value `0x26 == 38` (`SoundType.RollIn`) and volume `0.5`. |
 
-Some intervening field dereferences are null-checked; native execution can take a null-reference exception path rather than completing the transition. The port adapter currently models the verified guard/status decision and exposes `DefeatTransitionRequested`; it does not yet perform these native UI/audio/input/time side effects.
+Some intervening field dereferences are null-checked; native execution can take a null-reference exception path rather than completing the transition. The port adapter now exposes `PVZBoardDefeatTransitionEffects`, an ordered set of injectable hooks for these side effects. Missing hooks are no-ops; concrete Unity UI/audio/input/time services remain to be connected. The transition event fires after the ordered hooks complete.
 
 ## Movement type-cache findings
 

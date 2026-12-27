@@ -104,6 +104,9 @@ jobs:
       - name: Verify Movement and Board boundary policy contracts
         run: python3 scripts/test_movement_board_boundary_contracts.py
 
+      - name: Verify Board defeat transition ordering contracts
+        run: python3 scripts/test_board_defeat_transition_contracts.py
+
       - name: Verify DamageSprite threshold transition contracts
         run: python3 scripts/test_damage_sprite_contracts.py
 
