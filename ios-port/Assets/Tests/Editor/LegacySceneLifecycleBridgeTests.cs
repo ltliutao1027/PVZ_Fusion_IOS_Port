@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -61,9 +60,7 @@ namespace PVZFusion.IOSPort.Tests
                 Object.DestroyImmediate(legacyObject);
                 if (destination.IsValid() && destination.isLoaded)
                 {
-                    AsyncOperation unload = SceneManager.UnloadSceneAsync(destination);
-                    if (unload != null)
-                        while (!unload.isDone) { }
+                    SceneManager.UnloadSceneAsync(destination);
                 }
             }
         }
