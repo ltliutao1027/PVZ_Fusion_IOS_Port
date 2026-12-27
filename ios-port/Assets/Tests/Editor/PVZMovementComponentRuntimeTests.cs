@@ -121,6 +121,51 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TryMove_UpdatesHostGridCellFromCurrentBodyPosition()
+        {
+            GameObject entityObject = new GameObject("movement-grid-move-test");
+            entityObject.SetActive(false);
+            Rigidbody2D body = entityObject.AddComponent<Rigidbody2D>();
+            PVZGameEntityRuntimeHost host = entityObject.AddComponent<PVZGameEntityRuntimeHost>();
+            host.GridLayout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 5, 5, 1f, 1f);
+            PVZMovementComponentRuntime movement = entityObject.AddComponent<PVZMovementComponentRuntime>();
+            movement.Body = body;
+            Assert.IsTrue(host.AttachComponent(movement));
+            entityObject.SetActive(true);
+
+            Assert.IsTrue(movement.TryMove(new Vector2(1.2f, -2.2f)));
+
+            Assert.AreEqual(1, host.TheColumn);
+            Assert.AreEqual(2, host.TheRow);
+            Object.DestroyImmediate(entityObject);
+        }
+
+        [Test]
+        public void HostFixedStep_UpdatesGridCellAfterPublishingVelocity()
+        {
+            GameObject entityObject = new GameObject("movement-grid-fixed-test");
+            entityObject.SetActive(false);
+            Rigidbody2D body = entityObject.AddComponent<Rigidbody2D>();
+            body.position = new Vector2(2.2f, -3.2f);
+            PVZGameEntityRuntimeHost host = entityObject.AddComponent<PVZGameEntityRuntimeHost>();
+            host.GridLayout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 5, 5, 1f, 1f);
+            PVZMovementComponentRuntime movement = entityObject.AddComponent<PVZMovementComponentRuntime>();
+            movement.Body = body;
+            movement.Velocity = new Vector2(1f, 0f);
+            Assert.IsTrue(host.AttachComponent(movement));
+            entityObject.SetActive(true);
+
+            host.DispatchFixedUpdate(0.02f);
+
+            Assert.AreEqual(2, host.TheColumn);
+            Assert.AreEqual(3, host.TheRow);
+            Assert.AreEqual(new Vector2(1f, 0f), body.velocity);
+            Object.DestroyImmediate(entityObject);
+        }
+
+        [Test]
         public void OnAttached_ConfiguresRecoveredKinematicBodySettings()
         {
             GameObject entityObject = new GameObject("movement-init-test");

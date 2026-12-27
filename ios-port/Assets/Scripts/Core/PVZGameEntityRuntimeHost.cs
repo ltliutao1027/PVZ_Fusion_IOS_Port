@@ -61,6 +61,30 @@ namespace PVZFusion.IOSPort.Core
             }
         }
 
+        /// <summary>
+        /// Board projection used by MovementComponent.UpdateGridPosition.
+        /// Must be supplied by the owning board; no global board singleton is guessed.
+        /// </summary>
+        public PVZGridSpatialLayout GridLayout { get; set; }
+
+        /// <summary>
+        /// Converts the entity's current Rigidbody2D world position through the
+        /// recovered GridManager coordinate projection and publishes its cell.
+        /// Out-of-board positions are deliberately left to a board-specific
+        /// plant/zombie policy rather than clamped into a valid cell.
+        /// </summary>
+        public bool TryUpdateGridPosition(Vector2 worldPosition)
+        {
+            if (IsRemoved || GridLayout == null)
+                return false;
+
+            Vector2Int grid;
+            if (!GridLayout.TryGetGridFromPosition(worldPosition, out grid))
+                return false;
+
+            return SetGridPosition(grid.x, grid.y);
+        }
+
         public bool SetGridPosition(int column, int row)
         {
             if (IsRemoved || column < 0 || row < 0)

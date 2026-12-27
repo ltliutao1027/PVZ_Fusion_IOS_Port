@@ -58,10 +58,12 @@ namespace PVZFusion.IOSPort.Core
 
         protected override void OnFixedUpdate(float deltaTime)
         {
-            AdvanceFixedStep(deltaTime);
-            // Native UpdateGridPosition is intentionally not emulated here yet;
-            // its board occupancy and plant/zombie-specific branches need a
-            // dedicated board adapter before they can be ported safely.
+            if (!AdvanceFixedStep(deltaTime) || !_canMove || Entity == null)
+                return;
+
+            // Native OnFixedUpdate assigns velocity, then immediately projects
+            // the body's current position into GridManager row/column coordinates.
+            Entity.TryUpdateGridPosition(_rigidbody.position);
         }
 
         /// <summary>
@@ -96,6 +98,8 @@ namespace PVZFusion.IOSPort.Core
                 return false;
 
             _rigidbody.position = _rigidbody.position + delta;
+            if (Entity != null)
+                Entity.TryUpdateGridPosition(_rigidbody.position);
             return true;
         }
     }

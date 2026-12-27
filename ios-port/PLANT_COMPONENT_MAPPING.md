@@ -62,7 +62,7 @@ Recovered `OnFixedUpdate(float dt)` at RVA `0x3F1274C`:
 - `InitComponent` at RVA `0x3F119C4` resolves a Rigidbody2D from the owning entity, sets it kinematic, sets gravity scale to zero, and enables simulation. It also initializes its velocity state.
 - `Move(Vector2)` remains a separate direct position operation: it gates on `CanMove` and a non-null body, then adds the supplied delta to `Rigidbody2D.position`.
 
-The port now dispatches fixed-step callbacks to attached runtime components in registration order and implements the recovered body setup and velocity integration. **The native `UpdateGridPosition()` branch is still not implemented**: it updates board occupancy and plant/zombie-specific state, so it must not be replaced with a guessed coordinate conversion.
+The port now dispatches fixed-step callbacks to attached runtime components in registration order and implements the recovered body setup and velocity integration. Native `UpdateGridPosition()` at RVA `0x3F12E6C` resolves the Rigidbody2D position, calls `GridManager.GetColumnFromX` (RVA `0x3EF85C4`) and `GetRowFromY` (RVA `0x3EF8668`), and writes the resulting coordinates into the owning `GameEntity.theColumn` / `theRow` fields (offsets `0x28` / `0x2C`). It also has a board-boundary branch involving `Board.ColumNum`, plant/zombie type checks, and `Board.TryLoseFromZombie` (RVA `0x3F02374`). The port now projects in-bounds positions through the already recovered `PVZGridSpatialLayout` when a board supplies it, both after `Move(Vector2)` and after the moving fixed-step branch. Out-of-board handling, including the zombie-loss path and board occupancy side effects, remains deliberately unimplemented until the full board adapter exists.
 
 ## Native component inventory
 
