@@ -77,7 +77,7 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public PVZGridSpatialLayout GridLayout { get; set; }
         public PVZBoardRuntimeHost Board { get; set; }
-        public System.Func<PVZGameEntityRuntimeHost, bool> RowUpdatePredicate { get; set; }
+        public System.Func<PVZGameEntityRuntimeHost, bool> RowUpdateSuppressedPredicate { get; set; }
         public bool HasNullBoardRightBoundaryFallback { get; private set; }
         public int NullBoardRightBoundaryFallback { get; private set; }
 
@@ -93,7 +93,7 @@ namespace PVZFusion.IOSPort.Core
             Vector2Int grid;
             if (!GridLayout.TryGetRawGridFromPosition(worldPosition, out grid)) return false;
             TheColumn = grid.x;
-            if (RowUpdatePredicate != null && RowUpdatePredicate(this)) TheRow = grid.y;
+            if (RowUpdateSuppressedPredicate == null || !RowUpdateSuppressedPredicate(this)) TheRow = grid.y;
             PublishEntityStateChanged();
 
             if (grid.x < 0)
@@ -417,7 +417,7 @@ namespace PVZFusion.IOSPort.Core
 
         protected virtual void OnDestroy()
         {
-            RowUpdatePredicate = null;
+            RowUpdateSuppressedPredicate = null;
             Board = null;
             NotifyRemoved();
         }
