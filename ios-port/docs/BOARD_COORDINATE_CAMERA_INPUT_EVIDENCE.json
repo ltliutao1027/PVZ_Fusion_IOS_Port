@@ -5,18 +5,24 @@
     "run_id": 52126468478,
     "artifact_id": 17982502757,
     "binary": "PVZ_Fusion_4.2_AZ.apk ARM64 libil2cpp.so",
-    "warning": "All addresses are Android ARM64 RVAs, not iOS addresses. Global float values remain symbolic until mapped to original data."
+    "warning": "All code addresses are Android ARM64 RVAs, not iOS addresses. Numeric globals below were decoded from the matching APK libil2cpp.so ELF image; Unity scene values remain separate serialized evidence."
   },
   "column_mapping": {
     "method": "Mouse.GetColumnFromX(float x)",
     "rva": "0x244c7f8",
     "logic": [
-      "If x < global_float[0xcf4000+0x18], return column 0.",
-      "Otherwise compute trunc((x + global_float[0xcf3000+0xe2c) / global_float[0xcf3000+0x864).",
+      "If x < -5.6, return column 0.",
+      "Otherwise compute trunc((x + 5.6) / 1.35), where truncation is ARM64 FCVTZS (toward zero).",
       "Clamp only the upper bound to Board.columns - 1; Board column count is read at offset 0x154 and decremented by one."
     ],
-    "center_x": "column * global_float[0xcf3000+0x864] + global_float[0xcf3000+0xe64]",
-    "status": "formula recovered; serialized/global float values not yet resolved"
+    "center_x": "column * 1.35 - 4.8",
+    "status": "formula and numeric constants recovered from matching Android ARM64 ELF",
+    "constants": {
+      "0xcf4000+0x18": -5.6,
+      "0xcf3000+0xe2c": 5.6,
+      "0xcf3000+0x864": 1.35,
+      "0xcf3000+0xe64": -4.8
+    }
   },
   "row_mapping": {
     "method": "Mouse.GetRowFromY(float x, float y)",
@@ -26,36 +32,45 @@
     "branches": [
       {
         "when": "board mode flag is true and x <= 1.5",
-        "result": "Use the special x/y mapping: t = x * global_float[0xcf3000+0xa74] + y - 0.5; if t > global_float[0xcf3000+0xc74], return row 0; otherwise convert (global_float[0xcf3000+0xc74] - t) / global_float[0xcf3000+0xa00] to int. The exceptional infinity path is unusual and must be preserved only after exact constant/value validation."
+        "result": "t = -0.22 * x + y - 0.5; if t > 1.6 return row 0; otherwise row = trunc((1.6 - t) / 1.4). Preserve the native conversion behavior for non-finite values; ordinary finite gameplay coordinates use the stated formula."
       },
       {
-        "when": "board mode flag is true and x > 1.5 and y > global_float[0xcf3000+0x818]",
+        "when": "board mode flag is true and x > 1.5 and y > 3.7",
         "result": "return row 0"
       },
       {
-        "when": "board mode flag is true and x > 1.5 and y <= global_float[0xcf3000+0x818]",
-        "result": "clamp(trunc((4.0 - y) / global_float[0xcf3000+0xe68]), 0, row_count - 1)"
+        "when": "board mode flag is true and x > 1.5 and y <= 3.7",
+        "result": "clamp(trunc((4.0 - y) / 1.45), 0, row_count - 1)"
       },
       {
-        "when": "board mode flag is false and row_count == 6 and y > global_float[0xcf3000+0x818]",
+        "when": "board mode flag is false and row_count == 6 and y > 3.7",
         "result": "return row 0"
       },
       {
-        "when": "board mode flag is false and row_count == 6 and y <= global_float[0xcf3000+0x818]",
-        "result": "clamp(trunc((global_float[0xcf3000+0x818] - y) / global_float[0xcf3000+0xe68]), 0, 5)"
+        "when": "board mode flag is false and row_count == 6 and y <= 3.7",
+        "result": "clamp(trunc((3.7 - y) / 1.45), 0, 5)"
       },
       {
-        "when": "board mode flag is false and row_count != 6 and y > global_float[0xcf3000+0x818]",
+        "when": "board mode flag is false and row_count != 6 and y > 3.7",
         "result": "return row 0"
       },
       {
-        "when": "board mode flag is false and row_count != 6 and y <= global_float[0xcf3000+0x818]",
-        "result": "clamp(trunc((global_float[0xcf3000+0x818] - y) / global_float[0xcf3000+0xb10]), 0, row_count - 1)"
+        "when": "board mode flag is false and row_count != 6 and y <= 3.7",
+        "result": "clamp(trunc((3.7 - y) / 1.67), 0, row_count - 1)"
       }
     ],
-    "additional_special_case": "For board mode true with x <= 1.5, native code computes t = x * global_float[0xcf3000+0xa74] + y - 0.5. If t > global_float[0xcf3000+0xc74], return row 0; otherwise convert (global_float[0xcf3000+0xc74] - t) / global_float[0xcf3000+0xa00] to int. The unusual infinity conversion edge must be checked before implementation. Exact numeric values remain unresolved.",
-    "center_y": "For board mode true: global_float[0xcf3000+0xe18] - row * global_float[0xcf3000+0xe68]. For board mode false: same origin minus row * (global_float[0xcf3000+0xe68] when row_count==6, otherwise global_float[0xcf3000+0xb10]).",
-    "status": "major branches recovered; special x<=1.5 branch and numeric constants still require confirmation"
+    "additional_special_case": "Special board-mode branch for x <= 1.5: t = -0.22*x + y - 0.5; if t > 1.6 return 0; otherwise truncate (1.6-t)/1.4. ARM64 FCVTZS behavior for non-finite inputs differs from ordinary clamping and should not be normalized without evidence.",
+    "center_y": "2.3 - row * 1.45 when board mode flag is true; when false, 2.3 - row * (1.45 if row_count==6 else 1.67).",
+    "status": "branch conditions and numeric constants recovered; formulas are now sufficient for finite world-space gameplay coordinates",
+    "constants": {
+      "0xcf3000+0x818": 3.7,
+      "0xcf3000+0xe68": 1.45,
+      "0xcf3000+0xa74": -0.22,
+      "0xcf3000+0xc74": 1.6,
+      "0xcf3000+0xa00": 1.4,
+      "0xcf3000+0xb10": 1.67,
+      "0xcf3000+0xe18": 2.3
+    }
   },
   "pointer_update": {
     "method": "Mouse.Update()",
@@ -80,8 +95,15 @@
       "Scene values: moveSpeed=300; minPosition=(-17,-21); maxPosition=(42,9).",
       "AdjustCameraPosition clamps camera center using min/max plus/minus half viewport extents derived from orthographic size and aspect."
     ],
-    "zoom": "Update also reads an Input axis and changes orthographic size. The axis string/value mapping has not been resolved; do not guess its name or replace it with pinch zoom without a deliberate porting decision.",
-    "status": "drag and clamp behavior confirmed; zoom input identity unresolved"
+    "zoom": "Input.GetAxis(\"Mouse ScrollWheel\") is the axis used by the original camera Update. The static pointer at ELF VA 0x4e88380 relocates to string literal VA 0x500e188, which script.json identifies as \"Mouse ScrollWheel\". The returned scroll value drives orthographic-size adjustment; native constants include -10.0 scale and 12.5 upper bound.",
+    "status": "drag and clamp behavior confirmed; zoom input identity unresolved",
+    "zoom_evidence": {
+      "get_axis_call_rva": "0x49c6c14",
+      "static_pointer_va": "0x4e88380",
+      "relocated_string_va": "0x500e188",
+      "script_string": "Mouse ScrollWheel",
+      "formula": "scroll * -10.0 + current_orthographic_size; upper capped at 12.5; lower bound is camera.orthographicSizeMin (loaded from camera data)."
+    }
   },
   "camera_control": {
     "methods": {
@@ -93,16 +115,27 @@
     "behavior": [
       "Selecting() and Idle() are async UniTask wrappers that construct their corresponding state machines and invoke MoveNext.",
       "Previously extracted Animator controller has idle/selecting plus two transition states; idle->idleToSelecting is triggered by parameter selecting, selecting->selectingToIdle by idle, and transitions complete at exit time 1.",
-      "Focused disassembly found no direct BL calls to Selecting() or Idle() inside the four focused owners (Mouse, CamaraFollowMouse, CameraControl, InitBoard).",
-      "External call sites may use async state machines, virtual/interface dispatch, delegates, or other methods not included in the focused artifact."
+      "Both direct call sites are inside LevelManager.<LevelStart>d__23.MoveNext (RVA 0x3f45bb4): Selecting at 0x3f461b4 and Idle at 0x3f469c8.",
+      "LevelManager.LevelStart(Board) is declared at RVA 0x3f43f00; its async state machine stores CameraControl in field <cam>5__2. The state machine calls Selecting first and Idle later."
     ],
-    "status": "method behavior and state machine confirmed; external caller chain unresolved"
+    "status": "direct caller chain recovered to LevelManager.LevelStart async state machine",
+    "callers": {
+      "owner": "LevelManager.<LevelStart>d__23.MoveNext()",
+      "move_next_rva": "0x3f45bb4",
+      "selecting_callsite": "0x3f461b4",
+      "idle_callsite": "0x3f469c8",
+      "managed_method": "LevelManager.LevelStart(Board)",
+      "managed_method_rva": "0x3f43f00",
+      "field": "CameraControl <cam>5__2"
+    }
   },
   "ios_porting_constraints": [
     "Use UITouch begin/move/end as the pointer lifecycle equivalent, but retain world-space anchor updates and moveSpeed*deltaTime behavior.",
     "Keep tap/placement separate from camera drag arbitration; do not turn every touch into a click.",
-    "Do not hardcode row/column dimensions or board mode; derive from reconstructed board configuration.",
-    "Do not implement the unresolved special row branch or zoom axis by guesswork.",
+    "Use the recovered numeric grid constants and runtime board row/column counts; do not substitute generic fixed cell dimensions.",
+    "Implement the special board-mode row branch, including x threshold 1.5, using the recovered formula.",
+    "Map iOS two-finger or wheel-like zoom to the recovered Mouse ScrollWheel behavior only as an intentional platform adaptation; retain the original scroll sensitivity and orthographic-size cap.",
+    "Drive the Selecting/Idle camera animation around the LevelManager.LevelStart lifecycle, preserving the async ordering.",
     "Translate formulas, not Android RVA addresses, into the iOS codebase."
   ]
 }
