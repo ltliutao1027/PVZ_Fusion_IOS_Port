@@ -783,6 +783,13 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_scene_reconstruction.py
           python3 scripts/analyze_unity_scene_reconstruction.py
 
+      - name: Recover ordered scene paths from unreadable Unity BuildSettings
+        if: success()
+        run: |
+          python3 -m py_compile scripts/parse_unity_build_settings.py scripts/test_parse_unity_build_settings.py
+          PYTHONPATH=scripts python3 -m unittest scripts/test_parse_unity_build_settings.py -v
+          python3 scripts/parse_unity_build_settings.py
+
       - name: Bridge scene MonoBehaviours to IL2CPP types and method RVAs
         if: success()
         run: |
