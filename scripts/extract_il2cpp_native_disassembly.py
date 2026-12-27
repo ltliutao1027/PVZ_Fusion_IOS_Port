@@ -11,6 +11,8 @@ TARGET_TYPES = {
     "BoardInput", "InputItem", "Input_Planting", "Input_Planting_zombie",
     "Input_FusionShortcut", "FusionShortcut", "Input_Tool", "Input_Glove",
     "PlacementPreview", "Card", "EntityManager", "Grid", "PlantEntity",
+    "PlantDataAsset", "GameEntity", "EntityComponent",
+    "ConditionalPlantComponent", "PlantFusionRecipes",
 }
 TYPE_RE = re.compile(
     r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
