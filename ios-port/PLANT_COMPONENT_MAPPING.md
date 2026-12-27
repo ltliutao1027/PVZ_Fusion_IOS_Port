@@ -166,3 +166,18 @@ The branch at `UpdateGridPosition` RVA `0x3F12FDC` calls `Board.get_ColumNum()` 
 - The Board dump separately declares a public `columnNum` field at offset `0x154`; the getter's actual dispatch path means the port should call a board/config adapter rather than hard-code either offset.
 
 This resolves the getter name but not the preceding predicate's meaning or the alternate branch's receiver type. Right-edge handling remains unimplemented until those are established.
+
+
+## Follow-up: resolved boundary predicate and raw coordinate projection
+
+The ARM64 call at `UpdateGridPosition` RVA `0x3F12FDC` targets UnityEngine.Object.op_Inequality (RVA `0x49833F0`), not an unknown Board predicate. It tests whether the entity's Board reference at `GameEntity + 0x20` is non-null:
+
+- If Board is non-null, the method calls `Board.get_ColumNum()` (RVA `0x3EFFB58`).
+- If Board is null, it uses the fallback integer at `GridManager + 0x5C`. The GridManager dump identifies offset `0x5C` as `yBottomThreshold`; despite the odd name/type path, this is the exact fallback operand observed in the native branch and should not be renamed to a column count without further proof.
+- The resulting integer is compared with the entity's current column. Native `b.le` returns early when `column <= operand`; the removal branch is taken only when `column > operand`. Preserve this exact inclusive comparison.
+
+The earlier uncertainty about the right-edge branch's predicate is resolved: it is a Unity object null check on the owning entity's Board reference. The null-Board fallback's semantic meaning remains uncertain.
+
+The negative-column path's runtime type check uses the cached ZombieEntity type. When the entity is a ZombieEntity, native code invokes `Board.TryLoseFromZombie`; a true result returns early, while false continues to entity removal. This method's guards include Board boolean offset `0x98`, zombie `IsThreat` (RVA `0x3F20EA4`), and zombie state at offset `0x38`. The Board state at offset `0x80` is set to `5` only on a later guarded branch. Those fields are not yet represented as named port state.
+
+The port now exposes `PVZGridSpatialLayout.TryGetRawGridFromPosition`, which computes signed floor-based coordinates without applying board bounds, while retaining `TryGetGridFromPosition` as the in-bounds convenience API. Tests cover a negative column and a right-edge column. This is a projection primitive only: MovementComponent still does not publish raw out-of-board coordinates or execute Board removal/loss policy until a Board adapter is implemented.

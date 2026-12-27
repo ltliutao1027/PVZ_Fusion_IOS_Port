@@ -67,21 +67,38 @@ namespace PVZFusion.IOSPort.Core
         /// Mirrors GridManager.GetColumnFromX/GetRowFromY: signed distance
         /// from gridStart, absolute cell width with 0.0001 minimum, floor index.
         /// </summary>
-        public bool TryGetGridFromPosition(Vector3 worldPosition, out Vector2Int grid)
+        public bool TryGetRawGridFromPosition(Vector3 worldPosition, out Vector2Int grid)
         {
             grid = new Vector2Int(-1, -1);
+            if (float.IsNaN(worldPosition.x) || float.IsInfinity(worldPosition.x) ||
+                float.IsNaN(worldPosition.y) || float.IsInfinity(worldPosition.y))
+                return false;
+
             float columnDistance = (worldPosition.x - GridStart.x) * ColumnSign;
             float rowDistance = (worldPosition.y - GridStart.y) * RowSign;
-            if (columnDistance < 0f || rowDistance < 0f)
+            if (float.IsNaN(columnDistance) || float.IsInfinity(columnDistance) ||
+                float.IsNaN(rowDistance) || float.IsInfinity(rowDistance))
                 return false;
 
-            int column = Mathf.FloorToInt(columnDistance / ColumnWidth);
-            int row = Mathf.FloorToInt(rowDistance / RowWidth);
-            if (!ContainsGrid(column, row))
-                return false;
-
-            grid = new Vector2Int(column, row);
+            grid = new Vector2Int(
+                Mathf.FloorToInt(columnDistance / ColumnWidth),
+                Mathf.FloorToInt(rowDistance / RowWidth));
             return true;
+        }
+
+        /// <summary>
+        /// Projects into the configured board and rejects raw coordinates
+        /// outside its dimensions. Use TryGetRawGridFromPosition when a caller
+        /// must apply native entity-specific boundary policy before rejection.
+        /// </summary>
+        public bool TryGetGridFromPosition(Vector3 worldPosition, out Vector2Int grid)
+        {
+            if (!TryGetRawGridFromPosition(worldPosition, out grid))
+                return false;
+            if (ContainsGrid(grid.x, grid.y))
+                return true;
+            grid = new Vector2Int(-1, -1);
+            return false;
         }
 
         /// <summary>

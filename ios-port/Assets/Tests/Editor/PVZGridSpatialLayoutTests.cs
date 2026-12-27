@@ -42,6 +42,33 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void RawProjection_PreservesNegativeAndRightEdgeColumns()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 5, 3, 1f, 1f);
+
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetRawGridFromPosition(new Vector3(-0.2f, -1.2f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(-1, 1), grid);
+
+            Assert.IsTrue(layout.TryGetRawGridFromPosition(new Vector3(5.2f, -1.2f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(5, 1), grid);
+
+            Assert.IsFalse(layout.ContainsGrid(grid.x, grid.y));
+        }
+
+        [Test]
+        public void RawProjection_RejectsNonFiniteWorldCoordinates()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 5, 3, 1f, 1f);
+
+            Vector2Int grid;
+            Assert.IsFalse(layout.TryGetRawGridFromPosition(
+                new Vector3(float.PositiveInfinity, 0f, 0f), out grid));
+        }
+
+        [Test]
         public void CellCenterAndBounds_UseConfiguredDimensions()
         {
             PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
