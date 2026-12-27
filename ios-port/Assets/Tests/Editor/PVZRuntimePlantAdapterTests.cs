@@ -380,5 +380,19 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(0, adapter.RegisteredPlantCount);
         }
 
+        [Test]
+        public void RollbackCommittedPlacement_RejectsPreviousRecordFromAnotherCell()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            PVZRuntimePlantRecord previous;
+            PVZRuntimePlantRecord committed;
+            Assert.IsTrue(adapter.TryCreateAndRegister(0, new Vector3(1.2f, -1.2f, 0f), out previous));
+            Assert.IsTrue(adapter.TryCreateAndRegister(1, new Vector3(2.2f, -1.2f, 0f), out committed));
+
+            Assert.IsFalse(adapter.TryRollbackCommittedPlacement(committed, previous));
+            Assert.AreEqual(2, adapter.RegisteredPlantCount);
+        }
+
     }
 }
