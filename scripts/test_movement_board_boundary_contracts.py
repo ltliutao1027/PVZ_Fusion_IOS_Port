@@ -33,7 +33,7 @@ require("Status == PVZBoardStatus.Defeat" in board and "Status = PVZBoardStatus.
 
 for case in (
     "RawProjection_UpdatesColumnAndPredicateControlledRow",
-    "RawProjection_UpdatesRowWhenAllowed",
+    "RawProjection_UpdatesRowWhenPredicateAllows",
     "RawProjection_UpdatesRowByDefaultWhenNoTypeGuardIsInjected",
     "NegativeColumn_RemovesNonZombieEntity",
     "NegativeColumnThreatZombie_WhenNotThreatening_IsRemoved",
