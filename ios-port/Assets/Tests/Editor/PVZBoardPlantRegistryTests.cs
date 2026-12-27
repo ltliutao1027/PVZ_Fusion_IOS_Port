@@ -58,6 +58,60 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void UnregisterLastPlant_ClearsGridOwner()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZBoardPlantHandle plant = new PVZBoardPlantHandle(0, 3, 2);
+            board.RegisterPlant(plant);
+
+            PVZBoardPlantRegistry owner;
+            Assert.IsTrue(board.TryGetGridOwner(3, 2, out owner));
+            Assert.AreSame(board, owner);
+
+            Assert.IsTrue(board.UnregisterPlant(plant));
+
+            Assert.IsTrue(board.TryGetGridOwner(3, 2, out owner));
+            Assert.IsNull(owner);
+        }
+
+        [Test]
+        public void UnregisterOneOfMultiplePlants_KeepsGridOwnerUntilLastRemoval()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZBoardPlantHandle first = new PVZBoardPlantHandle(0, 3, 2);
+            PVZBoardPlantHandle second = new PVZBoardPlantHandle(0, 3, 2);
+            board.RegisterPlant(first);
+            board.RegisterPlant(second);
+
+            Assert.IsTrue(board.UnregisterPlant(first));
+
+            PVZBoardPlantRegistry owner;
+            Assert.IsTrue(board.TryGetGridOwner(3, 2, out owner));
+            Assert.AreSame(board, owner);
+
+            Assert.IsTrue(board.UnregisterPlant(second));
+            Assert.IsTrue(board.TryGetGridOwner(3, 2, out owner));
+            Assert.IsNull(owner);
+        }
+
+        [Test]
+        public void Clear_ResetsAllGridOwners()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            board.RegisterPlant(new PVZBoardPlantHandle(0, 3, 2));
+            board.RegisterPlant(new PVZBoardPlantHandle(47, 5, 1));
+
+            board.Clear();
+
+            PVZBoardPlantRegistry owner;
+            Assert.IsTrue(board.TryGetGridOwner(3, 2, out owner));
+            Assert.IsNull(owner);
+            Assert.IsTrue(board.TryGetGridOwner(5, 1, out owner));
+            Assert.IsNull(owner);
+            Assert.AreEqual(0, board.Plants.Count);
+        }
+
+        [Test]
         public void RegisterOnAnotherBoard_UnregistersPreviousBoardFirst()
         {
             PVZBoardPlantRegistry firstBoard = new PVZBoardPlantRegistry(5, 9);

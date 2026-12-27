@@ -108,6 +108,10 @@ namespace PVZFusion.IOSPort.Core
                     continue;
                 if (_gridPlants[plant.Row, column].Remove(plant))
                     removed = true;
+
+                // A grid remains bound while at least one plant still occupies it.
+                // Removing one of several overlapping plants must not clear the owner.
+                _gridBound[plant.Row, column] = _gridPlants[plant.Row, column].Count > 0;
             }
 
             if (ReferenceEquals(plant.Owner, this))
