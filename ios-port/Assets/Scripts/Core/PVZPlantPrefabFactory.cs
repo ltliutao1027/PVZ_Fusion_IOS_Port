@@ -153,8 +153,6 @@ namespace PVZFusion.IOSPort.Core
             if (entityHost == null)
                 entityHost = created.AddComponent<PVZPlantEntityRuntimeHost>();
 
-            entityHost.SetGridPosition(
-                entityHost.TheColumn, entityHost.TheRow);
 
             PVZRuntimePlantLifecycleBridge bridge =
                 created.GetComponent<PVZRuntimePlantLifecycleBridge>();
