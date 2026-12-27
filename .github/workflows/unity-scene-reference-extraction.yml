@@ -49,6 +49,7 @@ jobs:
       - name: Export exact Camera Animator state machine and transitions
         run: |
           python3 -m py_compile scripts/extract_unity_camera_animator_state_machine.py
+          PYTHONPATH=scripts python3 -m unittest scripts/test_extract_unity_camera_animator_state_machine.py -v
           python3 scripts/extract_unity_camera_animator_state_machine.py
           test -s unity-camera-animator-state-machine-report.json
 

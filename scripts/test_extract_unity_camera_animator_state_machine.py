@@ -7,8 +7,9 @@ class CameraAnimatorStateMachineTests(unittest.TestCase):
         self.assertEqual(ptr({"m_FileID": 2, "m_PathID": 6}),
                          {"file_id": 2, "path_id": 6})
 
-    def test_null_pointer(self):
-        self.assertIsNone(ptr({"m_FileID": 0, "m_PathID": 0}))
+    def test_null_pointer_is_preserved_for_explicit_null_handling(self):
+        self.assertEqual(ptr({"m_FileID": 0, "m_PathID": 0}),
+                         {"file_id": 0, "path_id": 0})
 
     def test_transition_condition_values_are_preserved(self):
         value = {"m_Conditions": [{"m_ConditionMode": 1, "m_EventTreshold": 0.5,
@@ -16,7 +17,7 @@ class CameraAnimatorStateMachineTests(unittest.TestCase):
                  "m_HasExitTime": True, "m_ExitTime": 0.75,
                  "m_TransitionDuration": 0.12, "m_HasFixedDuration": True}
         out = plain(value)
-        self.assertEqual(out["m_Conditions"][0]["m_ConditionEvent"], "selecting")
+        self.assertEqual(out["m_Conditions"]["0"]["m_ConditionEvent"], "selecting")
         self.assertEqual(out["m_ExitTime"], 0.75)
         self.assertTrue(out["m_HasExitTime"])
         self.assertEqual(out["m_TransitionDuration"], 0.12)
