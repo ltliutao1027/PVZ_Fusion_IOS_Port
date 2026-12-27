@@ -373,10 +373,26 @@ jobs:
 
       - name: Download pinned Unity class database package
         run: |
-          curl -fL --retry 3 \
-            "https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk" \
-            -o work/classdata.tpk
-          test -s work/classdata.tpk
+          mkdir -p work
+          CLASSDATA_URL="https://raw.githubusercontent.com/LavaGang/MelonLoader/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk"
+          CLASSDATA_FALLBACK_URL="https://github.com/LavaGang/MelonLoader/raw/733ce5068834b098be601a3b842ad8f366b87486/MelonLoader/Resources/classdata.tpk"
+          downloaded=0
+          # Raw GitHub occasionally returns transient 5xx responses. Retry with
+          # a longer backoff, then try the equivalent github.com raw endpoint.
+          for url in "$CLASSDATA_URL" "$CLASSDATA_FALLBACK_URL"; do
+            for attempt in 1 2 3 4 5 6; do
+              rm -f work/classdata.tpk
+              if curl -fL --connect-timeout 20 --max-time 180 --retry 2 --retry-all-errors \
+                --retry-delay 3 "$url" -o work/classdata.tpk && \
+                test -s work/classdata.tpk; then
+                downloaded=1
+                break 2
+              fi
+              echo "classdata.tpk download attempt $attempt/6 failed."
+              sleep $((attempt * 5))
+            done
+          done
+          test "$downloaded" -eq 1
           echo "Pinned classdata.tpk size: $(stat -c%s work/classdata.tpk) bytes"
 
       - name: Read selected MonoBehaviours with AssetsTools.NET Cpp2IL
