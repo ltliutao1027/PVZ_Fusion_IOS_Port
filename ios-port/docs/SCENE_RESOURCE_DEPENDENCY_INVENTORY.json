@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "source": {
+    "workflow": "Unity asset extraction analysis",
+    "run_id": 52107708449,
+    "commit": "bdae2616c932f51f9abf7d59fb9e977c0adf6bd2",
+    "reports": [
+      "unity-ui-component-hierarchy-report.json",
+      "unity-animation-controller-links-report.json",
+      "unity-animation-sprite-binding-report.json",
+      "unity-sprite-atlas-map-report.json"
+    ],
+    "note": "Serialized asset reference inventory, not Unity Editor runtime proof."
+  },
+  "ui_inventory": {
+    "total_components": 83,
+    "by_serialized_file": {
+      "level0": 15,
+      "level1": 9,
+      "resources_assets": 58,
+      "sharedassets0_assets": 1
+    },
+    "by_kind": {
+      "MonoBehaviour": 26,
+      "Image": 47,
+      "TMP_Text": 7,
+      "ScrollRect": 1,
+      "BoardHealthSlider": 2
+    },
+    "scene_components": {
+      "level0": 15,
+      "level1": 9
+    },
+    "scene_monoscript_components": 24,
+    "image_sprite_references_resolved": 47,
+    "owner_resolution": {
+      "resolved": 81,
+      "null_or_missing": 2
+    },
+    "unresolved_owner_records": [
+      {
+        "serialized_file": "sharedassets0.assets",
+        "path_id": "9",
+        "component_kind": "MonoBehaviour",
+        "classification": "shared asset component; not one of the serialized scene GameObjects"
+      },
+      {
+        "serialized_file": "resources.assets",
+        "path_id": "212352",
+        "component_kind": "MonoBehaviour",
+        "classification": "TMP font asset-like resource; not one of the serialized scene GameObjects"
+      }
+    ],
+    "note": "The two null/missing owner records are in sharedassets0.assets and resources.assets, not level0 or level1. They are not two missing owners among the 24 scene MonoBehaviour components."
+  },
+  "scene_animator_dependency": {
+    "scene": "level1",
+    "animator": {
+      "serialized_file": "level1",
+      "path_id": 12,
+      "game_object": "Main Camera",
+      "controller_pointer": {
+        "file_id": 2,
+        "path_id": 6
+      }
+    },
+    "controller_candidate": {
+      "serialized_file": "sharedassets1.assets",
+      "path_id": 6,
+      "type": "AnimatorController",
+      "name": "Camera",
+      "resolution_basis": "Exact path ID candidate with four same-file clip links; generic resolver marked external fileID=2 ambiguous, so this remains a strong candidate, not a definitive resolved link."
+    },
+    "clips": [
+      {
+        "serialized_file": "sharedassets1.assets",
+        "path_id": 2,
+        "name": "idle"
+      },
+      {
+        "serialized_file": "sharedassets1.assets",
+        "path_id": 4,
+        "name": "selecting"
+      },
+      {
+        "serialized_file": "sharedassets1.assets",
+        "path_id": 3,
+        "name": "idleToSelecting"
+      },
+      {
+        "serialized_file": "sharedassets1.assets",
+        "path_id": 5,
+        "name": "selectingToIdle"
+      }
+    ],
+    "state_path_samples": [
+      "Base Layer.idle",
+      "Base Layer.selecting",
+      "Base Layer.idleToSelecting",
+      "Base Layer.selectingToIdle",
+      "idle -> idleToSelecting",
+      "selecting -> selectingToIdle"
+    ],
+    "animator_game_object_hierarchy": [
+      "Camera",
+      "Main Camera"
+    ],
+    "next_validation": "Resolve external fileID=2 using the level1 serialized-file externals table and inspect the four clip binding paths before recreating the camera Animator."
+  },
+  "project_wide_animation_inventory": {
+    "animator_controllers": 884,
+    "animator_override_controllers": 8,
+    "animation_clips": 2778,
+    "animators": 1587,
+    "animators_with_resolved_controller": 1586,
+    "controller_clip_references": 3002,
+    "resolved_controller_clip_links": 2985,
+    "animation_binding_rows": 77712
+  },
+  "atlas_inventory": {
+    "atlas_count": 73,
+    "atlas_sprite_png_match_counts": {
+      "exactly_one_png_candidate": 830,
+      "multiple_png_candidates": 374,
+      "no_png_candidate": 650
+    },
+    "notes": [
+      "SpriteAtlas RenderData matched using full Sprite m_RenderDataKey (GUID plus Value).",
+      "Same-stem PNG/JSON names are candidates, not proof of runtime references."
+    ]
+  },
+  "limitations": [
+    "UI inventory spans scene files and shared resources; do not interpret all 83 rows as scene components.",
+    "Two null-owner entries are non-scene assets and remain unassociated with scene GameObjects.",
+    "Animator controller external fileID mapping for level1 Animator is ambiguous; Camera controller remains a candidate.",
+    "Animation binding inventory is project-wide; do not assign unrelated plant bindings to the Camera controller.",
+    "No Prefab instance reconstruction or Unity Editor runtime test is represented."
+  ]
+}
