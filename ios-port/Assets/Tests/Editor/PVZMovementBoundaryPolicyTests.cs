@@ -42,7 +42,7 @@ namespace PVZFusion.IOSPort.Tests
         public void RawProjection_UpdatesColumnAndPredicateControlledRow()
         {
             _entity.SetGridPosition(1, 2);
-            _entity.RowUpdatePredicate = delegate { return false; };
+            _entity.RowUpdateSuppressedPredicate = delegate { return true; };
             _body.position = new Vector2(3.2f, -4.2f);
             Assert.IsTrue(_entity.TryProcessRawGridPosition(_body.position));
             Assert.AreEqual(3, _entity.TheColumn);
@@ -52,7 +52,7 @@ namespace PVZFusion.IOSPort.Tests
         [Test]
         public void RawProjection_UpdatesRowWhenPredicateAllows()
         {
-            _entity.RowUpdatePredicate = delegate { return true; };
+            _entity.RowUpdateSuppressedPredicate = delegate { return false; };
             _body.position = new Vector2(2.2f, -3.2f);
             Assert.IsTrue(_entity.TryProcessRawGridPosition(_body.position));
             Assert.AreEqual(2, _entity.TheColumn);
@@ -88,6 +88,68 @@ namespace PVZFusion.IOSPort.Tests
             _entity.SetNullBoardRightBoundaryFallback(4);
             Assert.IsTrue(_entity.TryProcessRawGridPosition(_body.position));
             Assert.IsTrue(_entity.IsRemoved);
+        }
+
+
+        [Test]
+        public void RawProjection_UpdatesRowByDefaultWhenNoTypeGuardIsInjected()
+        {
+            _body.position = new Vector2(2.2f, -3.2f);
+            Assert.IsTrue(_entity.TryProcessRawGridPosition(_body.position));
+            Assert.AreEqual(3, _entity.TheRow);
+        }
+
+        [Test]
+        public void NegativeColumnThreatZombie_WhenNotThreatening_IsRemoved()
+        {
+            GameObject zombieObject = new GameObject("non-threat-zombie");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie = zombieObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                zombie.Board = _board;
+                zombie.Team = PVZEntityTeam.AI;
+                zombie.ThreatPredicate = delegate { return false; };
+                Assert.IsTrue(zombie.TryProcessRawGridPosition(new Vector2(-0.2f, -1.2f)));
+                Assert.IsTrue(zombie.IsRemoved);
+                Assert.AreEqual(PVZBoardStatus.InGame, _board.Status);
+            }
+            finally { Object.DestroyImmediate(zombieObject); }
+        }
+
+        [Test]
+        public void NegativeColumnThreatZombie_WhenBoardExiting_IsRemovedWithoutDefeat()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.InGame, true);
+            GameObject zombieObject = new GameObject("exiting-board-zombie");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie = zombieObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                zombie.Board = _board;
+                zombie.Team = PVZEntityTeam.AI;
+                zombie.ThreatPredicate = delegate { return true; };
+                Assert.IsTrue(zombie.TryProcessRawGridPosition(new Vector2(-0.2f, -1.2f)));
+                Assert.IsTrue(zombie.IsRemoved);
+                Assert.AreEqual(PVZBoardStatus.InGame, _board.Status);
+            }
+            finally { Object.DestroyImmediate(zombieObject); }
+        }
+
+        [Test]
+        public void NegativeColumnThreatZombie_WhenBoardAlreadyDefeated_IsPreserved()
+        {
+            _board.SetRuntimeState(PVZBoardStatus.Defeat, false);
+            GameObject zombieObject = new GameObject("already-defeated-zombie");
+            try
+            {
+                PVZZombieEntityRuntimeHost zombie = zombieObject.AddComponent<PVZZombieEntityRuntimeHost>();
+                zombie.Board = _board;
+                zombie.Team = PVZEntityTeam.AI;
+                zombie.ThreatPredicate = delegate { return true; };
+                Assert.IsTrue(zombie.TryProcessRawGridPosition(new Vector2(-0.2f, -1.2f)));
+                Assert.IsFalse(zombie.IsRemoved);
+                Assert.AreEqual(PVZBoardStatus.Defeat, _board.Status);
+            }
+            finally { Object.DestroyImmediate(zombieObject); }
         }
 
         [Test]
