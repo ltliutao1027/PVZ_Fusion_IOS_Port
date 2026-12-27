@@ -80,5 +80,41 @@ namespace PVZFusion.IOSPort.Tests
             Assert.IsNull(preview);
             StringAssert.Contains("1004", error);
         }
+        [Test]
+        public void Catalog_ClonesEntriesOnRegistrationAndLookup()
+        {
+            PVZPlantPrefabResourceEntry source = new PVZPlantPrefabResourceEntry
+            {
+                plantType = 1000,
+                path = "Verified/Plants/PeaSunFlower/",
+                prefabSuffix = "prefab",
+                previewSuffix = "preview"
+            };
+            PVZPlantPrefabResourceCatalog catalog =
+                new PVZPlantPrefabResourceCatalog(new[] { source });
+
+            source.path = "Unverified/Mutated/";
+            PVZPlantPrefabResourceEntry first;
+            Assert.IsTrue(catalog.TryGet(1000, out first));
+            Assert.AreEqual("Verified/Plants/PeaSunFlower/", first.path);
+
+            first.path = "Also/Mutated/";
+            PVZPlantPrefabResourceEntry second;
+            Assert.IsTrue(catalog.TryGet(1000, out second));
+            Assert.AreEqual("Verified/Plants/PeaSunFlower/", second.path);
+            Assert.AreNotSame(first, second);
+        }
+
+        [Test]
+        public void Catalog_ReturnsNullForMissingPlantType()
+        {
+            PVZPlantPrefabResourceCatalog catalog =
+                new PVZPlantPrefabResourceCatalog(
+                    new PVZPlantPrefabResourceEntry[0]);
+            PVZPlantPrefabResourceEntry entry;
+            Assert.IsFalse(catalog.TryGet(1004, out entry));
+            Assert.IsNull(entry);
+        }
+
     }
 }
