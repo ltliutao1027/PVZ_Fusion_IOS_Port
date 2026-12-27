@@ -24,8 +24,13 @@ public bool TryGetGridFromScreenPoint(Camera camera, Vector3 screenPosition, out
 // RVA: 0x3EFC400 Offset: 0x3EFC400 VA: 0x3EFC400
 public Vector3 GetPositionFromGrid(int column, int row) { }
 }
+public class InputManager // TypeDefIndex: 14225
+{
+// RVA: 0x3EFB508 Offset: 0x3EFB508 VA: 0x3EFB508
+private void UpdateMouseGrid() { }
 }
-public class InputManager // TypeDefIndex: 14225\n{\n// RVA: 0x3EFB508 Offset: 0x3EFB508 VA: 0x3EFB508\nprivate void UpdateMouseGrid() { }\n}\npublic class CameraControl // TypeDefIndex: 14269
+}
+public class CameraControl // TypeDefIndex: 14269
 {
 // RVA: 0x3F0956C Offset: 0x3F0956C VA: 0x3F0956C
 public UniTask Selecting() { }
@@ -35,7 +40,8 @@ rows = parse_target_methods(sample)
 assert {(x["type"], x["rva"]) for x in rows} == {
     ("Mouse", 0x244BD1C), ("Mouse", 0x244C7F8),
     ("GridManager", 0x3EFC100), ("GridManager", 0x3EFC400),
-    ("CameraControl", 0x3F0956C),
+    ("InputManager", 0x3EFB508), ("CameraControl", 0x3F0956C),
 }
 assert any("TryGetGridFromScreenPoint" in x["signature"] for x in rows)
+assert any("UpdateMouseGrid" in x["signature"] for x in rows)
 print("Legacy and NewPVZ grid input method disassembly targets: PASS")
