@@ -18,8 +18,28 @@ The current C# adapter now matches these world-space rules, including negative/z
 
 InputManager.UpdateMouseGrid reads the pointer position, calls GridManager.TryGetGridFromScreenPoint, stores the nullable grid coordinate, and UpdateGridView forwards it to SetHighlightedGrid. This is a hover/highlight path, not proof of a plant-placement click.
 
-TryGetGridFromScreenPoint first checks the camera pixelRect, creates a Camera.ScreenPointToRay ray, intersects that ray with the board plane, then resolves the world position through GetGridFromPosition. The exact plane construction and full screen-ray intersection edge behavior remain unresolved. The focused Android ARM64 disassembly target set has now been extended to include NewPVZ.GridManager methods, especially TryGetGridFromScreenPoint, so the next extraction can recover the camera pixelRect check, ray construction, plane intersection, and world-position conversion before wiring iOS touch coordinates directly into this path.
+### Recovered TryGetGridFromScreenPoint flow
+
+Focused Android ARM64 native disassembly was completed in workflow run #2 (artifact `pvz-camera-pointer-native-disassembly`). GridManager.TryGetGridFromScreenPoint is at RVA `0x3ef8958`.
+
+The recovered control flow is:
+
+1. Initialize the out grid to its default value.
+2. Reject a null camera.
+3. Read the camera pixelRect and reject screen points outside that rectangle.
+4. Call Camera.ScreenPointToRay to construct a world-space ray.
+5. Intersect the ray with the board plane. Reject a near-parallel ray and intersections at or behind the ray origin (the computed ray parameter must be positive).
+6. Convert the intersection point through GridManager.GetColumnFromPosition and GetRowFromPosition.
+7. Reject negative coordinates and coordinates greater than or equal to the configured column/row counts; otherwise pack the column and row into the out Vector2Int and return true.
+
+This confirms that the NewPVZ screen-input path is camera- and board-plane-based, not a fixed screen-to-grid formula. The native code also normalizes the ray direction when its magnitude exceeds Unity's small-vector threshold before the plane intersection calculation.
+
+The disassembly shows the plane normal/distance being read through object references, but the semantic source and exact construction lifecycle of that plane are not yet proven. The exact tolerance constants and all pixelRect edge inclusivity details should also remain implementation details to verify rather than guessed values. Do not substitute a hard-coded plane or invent a board depth until those fields are traced.
+
+### Integration boundary
+
+An iOS adapter should accept the actual Unity Camera and screen-space touch position, preserve the camera pixelRect rejection, use the same camera ray and board-plane intersection, then delegate to the existing world-to-grid mapper. Keep pointer hover/highlight separate from plant-placement confirmation until the click/placement call chain is independently recovered.
 
 ## Scope and validation
 
-Do not use the legacy Mouse constants (-5.6, 1.35, etc.) for NewPVZ.GridManager. NewPVZ uses configurable gridStart, directions, gridSize, and widths. The EditMode tests cover world-space formula parity; CI's Python checks are static only. Unity compilation, EditMode execution, and the remaining screen-ray behavior require a Unity Editor validation pass.
+Do not use the legacy Mouse constants (-5.6, 1.35, etc.) for NewPVZ.GridManager. NewPVZ uses configurable gridStart, directions, gridSize, and widths. The EditMode tests cover world-space formula parity; CI's Python checks are static only. Unity compilation, EditMode execution, and device-side touch coordinate validation still require a Unity Editor/iOS validation pass.
