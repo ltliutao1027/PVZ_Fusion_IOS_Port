@@ -153,6 +153,9 @@ def main():
                                      if any(token in n.lower() for token in ("layer", "state", "controller", "parameter"))),
         "repr": repr(controller_data)[:4000],
     }
+    # This APK stores the runtime state graph in ControllerConstant rather than
+    # the editor-facing m_AnimatorLayers / AnimatorStateMachine object graph.
+    controller_constant = get(controller_data, "m_Controller")
 
     visited_machines = set()
     visited_states = set()
@@ -254,6 +257,8 @@ def main():
                                "name": str(get(controller_data, "m_Name", "") or "")},
         "controller_layers": layers,
         "controller_debug": controller_debug,
+        "controller_constant_graph": plain(controller_constant),
+        "controller_tos": plain(get(controller_data, "m_TOS")),
         "counts": {"state_machines": len(visited_machines), "states": len(visited_states),
                    "transitions": len(visited_transitions)},
         "read_errors": dict(errors),
