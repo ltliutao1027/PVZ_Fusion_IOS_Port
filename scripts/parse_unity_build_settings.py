@@ -69,7 +69,7 @@ def recover(report):
 def main():
     report = json.loads(SOURCE.read_text(encoding="utf-8"))
     result = recover(report)
-    OUTPUT.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    OUTPUT.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(OUTPUT), "scene_count": result["scene_count"], "scenes": result["scenes"], "parsed_prefix_bytes": result["parsed_prefix_bytes"]}, ensure_ascii=False, indent=2))
 
 
