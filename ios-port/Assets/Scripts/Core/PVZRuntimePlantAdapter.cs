@@ -310,6 +310,39 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Rolls back the most recent committed replacement when Unity object
+        /// creation or lifecycle binding fails. The committed result must still
+        /// be registered; a replaced record, when supplied, is restored.
+        /// </summary>
+        public bool TryRollbackCommittedPlacement(
+            PVZRuntimePlantRecord committedRecord,
+            PVZRuntimePlantRecord replacedRecord)
+        {
+            if (!IsRegistered(committedRecord))
+                return false;
+            if (replacedRecord != null && IsRegistered(replacedRecord))
+                return false;
+
+            if (!_board.UnregisterPlant(committedRecord.Handle))
+                return false;
+            _records.Remove(committedRecord.Handle);
+
+            if (replacedRecord != null)
+            {
+                if (!_board.RegisterPlant(replacedRecord.Handle))
+                {
+                    _board.RegisterPlant(committedRecord.Handle);
+                    _records.Add(committedRecord.Handle, committedRecord);
+                    return false;
+                }
+                _records.Add(replacedRecord.Handle, replacedRecord);
+            }
+
+            _revision++;
+            return true;
+        }
+
+        /// <summary>
         /// Performs the second-cell CanPlaceInCell(47) check and final support
         /// equivalence test for a CobCannon. The adjacent cell is the next
         /// column in the same row, matching the recovered two-column span.
