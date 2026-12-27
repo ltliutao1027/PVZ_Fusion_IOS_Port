@@ -53,6 +53,8 @@ require("owner.SetActive(false);" in health_runtime and "DestroyOwnedObject(owne
         "Health display UI parent must be deactivated before destruction")
 require("BindHealthDisplayRuntime" in board and "healthDisplayRuntime.Dispose()" in board,
         "Board must bind the concrete HealthDisplay disposal runtime")
+require("BoardDefeatTransition_DisposesBoundHealthDisplayRuntime" in tests,
+        "Board defeat must exercise the bound HealthDisplay disposal runtime")
 require(board.index("BindDefeatServiceAdapter(defeatServiceAdapter)") < board.index("BindHealthDisplayRuntime(healthDisplayRuntime)"),
         "Concrete HealthDisplay runtime must override the adapter hook")
 require("NewPVZ.BoardHealthDisplay.Dispose()" in evidence,

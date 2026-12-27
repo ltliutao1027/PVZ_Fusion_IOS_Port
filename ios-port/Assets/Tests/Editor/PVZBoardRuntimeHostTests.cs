@@ -208,6 +208,31 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+
+        [Test]
+        public void BoardDefeatTransition_DisposesBoundHealthDisplayRuntime()
+        {
+            GameObject runtimeObject = new GameObject("board-health-display-runtime-binding");
+            GameObject parent = new GameObject("board-health-display-runtime-parent");
+            try
+            {
+                PVZBoardHealthDisplayRuntime runtime = runtimeObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                runtime.Configure(parent.transform);
+                _board.BindHealthDisplayRuntime(runtime);
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                Assert.IsTrue(_board.TryLoseFromZombie(_zombie));
+
+                Assert.IsTrue(runtime.IsDisposed);
+                Assert.IsTrue(parent == null);
+            }
+            finally
+            {
+                if (runtimeObject != null) Object.DestroyImmediate(runtimeObject);
+                if (parent != null) Object.DestroyImmediate(parent);
+            }
+        }
+
         [Test]
         public void BoardHealthDisplayRuntime_RejectsRegistrationAfterDispose()
         {
