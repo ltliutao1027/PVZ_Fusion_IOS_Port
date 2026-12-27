@@ -123,3 +123,18 @@ The `IsMet` body at RVA `0x3EFEAD0` obtains the level-progress context and calls
 4. Keep all configuration conversion explicit and reject unsupported native component types rather than silently skipping them.
 5. Add tests for independent instance creation, ordering, unsupported-type failure, condition evaluation, and rollback.
 6. Integrate the assembler into inactive Prefab staging only after real serialized config data and concrete adapters exist.
+
+
+## Board-boundary branch: additional native evidence
+
+The ARM64 body of `MovementComponent.UpdateGridPosition` (RVA `0x3F12E6C`) confirms that the in-bounds-only port projection is not yet behaviorally equivalent:
+
+- Native code writes `GetColumnFromX` directly to `GameEntity.theColumn` (offset `0x28`) before later boundary logic; it does not first call a board-sized `ContainsGrid` predicate.
+- It conditionally computes/writes `theRow` (offset `0x2C`) through `GetRowFromY`. The branch includes a runtime type check against the plant entity type, so row-update ordering matters.
+- The subsequent branch reads the current column and Board column-count field (loaded from Board offset `0x5C`). Negative-column and right-edge paths are distinct.
+- On the negative-column path, native code checks for `ZombieEntity`, calls `Board.TryLoseFromZombie(ZombieEntity)` (RVA `0x3F02374`), and branches on its boolean result. The right-edge path compares against the board column count and follows a separate cleanup/removal path.
+- `TryLoseFromZombie` is not a simple immediate game-over setter: it checks board/game state and zombie state, changes a zombie state value, and invokes additional board/level/gameplay methods. It needs a board/gameplay adapter, not a generic `IsDead` or `GameOver` flag.
+
+The current `PVZGridSpatialLayout.TryGetGridFromPosition` rejects out-of-range coordinates and `PVZGameEntityRuntimeHost.TryUpdateGridPosition` therefore leaves the previous cell unchanged. This is a deliberate safety boundary, but it is not native parity. Do not mark movement/grid synchronization complete until raw coordinate writes, plant/zombie-specific branch order, right-edge handling, and zombie-loss behavior have dedicated tests and a board adapter.
+
+The disassembly package has method instructions but not the original binary data section needed to resolve the AnimComponent threshold loaded from static address `0xCF3800`. The threshold remains unknown; no numeric default should be inferred from the address alone.
