@@ -692,6 +692,65 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+        [Test]
+        public void EntityHost_ClonesRuntimeComponentTemplateIntoInactiveStaging()
+        {
+            GameObject source = new GameObject("RuntimeComponentTemplate");
+            GameObject staged = new GameObject("RuntimeComponentStaging");
+            staged.SetActive(false);
+            try
+            {
+                PVZHealthComponentRuntime template =
+                    source.AddComponent<PVZHealthComponentRuntime>();
+                JsonUtility.FromJsonOverwrite(
+                    "{\\"_currentHealth\\":63,\\"_unbreakable\\":true}", template);
+
+                PVZGameEntityRuntimeHost host =
+                    staged.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZEntityComponentRuntime created;
+                Assert.IsTrue(host.TryAddRuntimeComponentFromTemplate(
+                    template, out created));
+
+                PVZHealthComponentRuntime cloned = created as PVZHealthComponentRuntime;
+                Assert.IsNotNull(cloned);
+                Assert.AreNotSame(template, cloned);
+                Assert.AreSame(host, cloned.Entity);
+                Assert.AreSame(cloned, host.GetEntityComponent<PVZHealthComponentRuntime>());
+                Assert.AreEqual(63f, cloned.CurrentHealth);
+                Assert.IsTrue(cloned.IsUnbreakable);
+                Assert.AreEqual(1, host.ComponentCount);
+
+                JsonUtility.FromJsonOverwrite("{\\"_currentHealth\\":12}", template);
+                Assert.AreEqual(63f, cloned.CurrentHealth);
+            }
+            finally
+            {
+                Object.DestroyImmediate(source);
+                Object.DestroyImmediate(staged);
+            }
+        }
+
+        [Test]
+        public void EntityHost_RejectsRuntimeTemplateCloneAfterActivation()
+        {
+            GameObject staged = new GameObject("ActiveRuntimeComponentHost");
+            try
+            {
+                PVZGameEntityRuntimeHost host =
+                    staged.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZHealthComponentRuntime template =
+                    staged.AddComponent<PVZHealthComponentRuntime>();
+                PVZEntityComponentRuntime created;
+                Assert.IsFalse(host.TryAddRuntimeComponentFromTemplate(
+                    template, out created));
+                Assert.IsNull(created);
+            }
+            finally
+            {
+                Object.DestroyImmediate(staged);
+            }
+        }
+
     }
 
     public sealed class PVZThrowingAttachComponentRuntime : PVZEntityComponentRuntime
