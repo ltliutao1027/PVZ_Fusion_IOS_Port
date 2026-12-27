@@ -24,6 +24,21 @@ FIXTURE = """namespace Game
         public void ApplyHealth(float currentHealth, float maxHealth) { }
     }
 
+    public class PlantDataAsset
+    {
+        // RVA: 0x003EFEB5C
+        public void CreateRunTimeData(PlantEntity plant) { }
+
+        // RVA: 0x003EFEE50
+        private static void AddRuntimeComponent(PlantEntity plant, EntityComponent config) { }
+    }
+
+    public class GameEntity
+    {
+        // RVA: 0x003F1E000
+        public void Notice(NoticeType noticeType) { }
+    }
+
     public class UnrelatedManager
     {
         // RVA: 0x00111111
