@@ -166,21 +166,15 @@ namespace PVZFusion.IOSPort.Core
             if (IsRemoved)
                 return false;
             IsRemoved = true;
-            for (int i = _components.Count - 1; i >= 0; i--)
+            PVZEntityComponentRuntime[] detached = _components.ToArray();
+            _components.Clear();
+            _componentCache.Clear();
+            for (int i = detached.Length - 1; i >= 0; i--)
             {
-                PVZEntityComponentRuntime component = _components[i];
-                _components.RemoveAt(i);
-                bool wasArmor = component is PVZArmorComponentRuntime;
+                PVZEntityComponentRuntime component = detached[i];
                 if (component != null)
                     component.DetachFrom(this);
-                if (wasArmor)
-                {
-                    PVZHealthComponentRuntime health =
-                        GetEntityComponent<PVZHealthComponentRuntime>();
-                    if (health != null) health.RefreshArmor();
-                }
             }
-            _componentCache.Clear();
             return true;
         }
 
