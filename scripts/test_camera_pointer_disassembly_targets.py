@@ -12,7 +12,7 @@ required = {
     "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
     "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
-    "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes",
+    "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
 }
 assert required <= TARGET_TYPES
 sample = """
@@ -36,6 +36,15 @@ public class Card // TypeDefIndex: 14365
 {
 // RVA: 0x3F35478 Offset: 0x3F35478 VA: 0x3F35478
 public void OnPointerDown(PointerEventData eventData) { }
+}
+public class ResourcesManager // TypeDefIndex: 2435
+{
+// RVA: 0x2440978 Offset: 0x2440978 VA: 0x2440978
+public void .ctor() { }
+// RVA: 0x244164C Offset: 0x244164C VA: 0x244164C
+private void LoadPlant() { }
+// RVA: 0x244A598 Offset: 0x244A598 VA: 0x244A598
+private void LoadPlant(PlantType thePlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview") { }
 }
 public class PlantDataAsset // TypeDefIndex: 14245
 {
@@ -120,6 +129,7 @@ expected = {
     ("Input_FusionShortcut", 0x3F3D430), ("Input_FusionShortcut", 0x3F3D45C),
     ("FusionShortcut", 0x3F3CCD8), ("Input_Tool", 0x3F3E9B8),
     ("Input_Glove", 0x3F3DD08), ("PlacementPreview", 0x3F3A568),
+    ("ResourcesManager", 0x2440978), ("ResourcesManager", 0x244164C), ("ResourcesManager", 0x244A598),
     ("PlantDataAsset", 0x3EFEB5C), ("PlantDataAsset", 0x3EFEE50),
     ("GameEntity", 0x3F1EBB0), ("GameEntity", 0x3F1ECB8),
     ("EntityComponent", 0x3F19A9C),

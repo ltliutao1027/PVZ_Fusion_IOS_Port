@@ -12,7 +12,7 @@ TARGET_TYPES = {
     "Input_FusionShortcut", "FusionShortcut", "Input_Tool", "Input_Glove",
     "PlacementPreview", "Card", "EntityManager", "Grid", "PlantEntity",
     "PlantDataAsset", "GameEntity", "EntityComponent",
-    "ConditionalPlantComponent", "PlantFusionRecipes",
+    "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
 }
 TYPE_RE = re.compile(
     r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"

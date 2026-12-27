@@ -24,6 +24,23 @@ This document records the NewPVZ runtime contract recovered from IL2CPP metadata
 - `Board` (NewPVZ TypeDefIndex 14255) owns plant/zombie/bullet/particle collections and exposes `RegisterPlant(PlantEntity)` RVA `0x3F03618`.
 - `EntityManager.CreatePlant` RVA `0x3F14D70`; `CreateResolvedPlant` RVA `0x3F1B130`.
 
+## Legacy ResourcesManager prefab loader discovered
+
+The IL2CPP dump contains a separate global-namespace `ResourcesManager` (TypeDefIndex 2435), distinct from NewPVZ `EntityManager` (TypeDefIndex 14314). Its fields include:
+- `plantPrefabs: Dictionary<PlantType, GameObject>` at `0x10`
+- `_plantPrefabs: Dictionary<PlantType, List<GameObject>>` at `0x18`
+- `plantPreviews: Dictionary<PlantType, GameObject>` at `0x20`
+- `_plantPreviews: Dictionary<PlantType, List<GameObject>>` at `0x28`
+- `allPlants: List<PlantType>` at `0x88`
+
+Its metadata exposes a dedicated loading chain:
+- constructor `ResourcesManager..ctor()` RVA `0x2440978`
+- `LoadPlant()` RVA `0x244164C`
+- overloaded `LoadPlant(PlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview")` RVA `0x244A598`
+- `LoadNormalSkin()` RVA `0x2442148`
+
+This is the first direct method-level lead for the legacy plant prefab dictionaries. It is not yet proof that NewPVZ `EntityManager.plantPrefabs` is populated from this manager: the two classes have distinct dictionaries and type systems/namespaces. The next focused disassembly must recover the constructor and both `LoadPlant` bodies to establish exact Resources.Load paths, suffix composition, dictionary writes, and whether/how the NewPVZ manager receives these objects.
+
 ## Resource initialization evidence
 
 - `EntityManager.InitPlantData()` (`0x3F1ACF0`) calls the IL2CPP generic instantiation of `Resources.LoadAll<T>(string)` and iterates the returned asset array. For each non-null entry it reads the `PlantDataAsset.thePlantType` value and inserts the asset into `EntityManager.plantDatas` (field offset `0x20`) keyed by that enum value.
