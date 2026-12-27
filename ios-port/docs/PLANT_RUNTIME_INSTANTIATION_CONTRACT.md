@@ -186,3 +186,20 @@ A broader exact scan of all `Plants/` string literals still finds no basename `P
 - `Plants/_Mixer/PeaSmallPuff/PeaSmallPuff`
 
 These are only candidate strings for further cross-reference. None is assigned to PlantType 1004 until the recipe/result metadata or a call-site argument proves the mapping. The exact PeaNut resource path remains unresolved.
+
+
+## Confirmed resource-key construction and dictionary registration order (run #9)
+
+A closer instruction-by-instruction read of `ResourcesManager.LoadPlant(PlantType,string,string,string)` (RVA `0x244A598`) resolves the resource-key construction that was previously open:
+
+1. ARM64 entry arguments are preserved as `w1=PlantType`, `x2=path`, `x3=prefabSuffix`, `x4=previewSuffix`.
+2. At RVA `0x244A65C-0x244A66C`, the method calls `System.String.Concat(string,string)` with `path` and `prefabSuffix`.
+3. The result is passed to `UnityEngine.Resources.Load<GameObject>(string)` (generic instantiation RVA `0x2B62520`). Thus the Prefab Resources key is exactly the concatenation `path + prefabSuffix`; this method does not insert a slash or extension itself.
+4. It independently concatenates `path + previewSuffix` and calls the same generic Resources.Load<GameObject> for the preview.
+5. When loaded objects are non-null, it registers them under the supplied PlantType in the per-type containers: `plantPrefabs` (single GameObject), `_plantPrefabs` (list), `plantPreviews` (single GameObject), `_plantPreviews` (list), and `plantSkinDic` (type/index data). Existing list entries are appended; the method's branches also handle the dictionary-key-present and key-absent cases.
+
+This is now an exact key-construction rule, not just a naming hypothesis. It still does not reveal the caller's concrete `path` values for all fusion PlantTypes, nor prove that a candidate source-model string is the actual `path` passed at runtime.
+
+### Clarification of the no-argument LoadPlant method
+
+The no-argument `LoadPlant()` (RVA `0x244164C`) calls `LoadNormalSkin()` and `LoadSkin()`, then enumerates the existing `_plantPrefabs` dictionary using `Dictionary<Int32Enum, object>.GetEnumerator/MoveNext`. For each PlantType key it retrieves the corresponding single/list prefab and preview entries and reconciles the associated runtime collections. The actual `Resources.Load<GameObject>` calls and initial per-type registration occur in the four-argument overload above, not in this dictionary-enumeration loop. This corrects any earlier wording that could imply the no-argument method itself performs each individual resource load.
