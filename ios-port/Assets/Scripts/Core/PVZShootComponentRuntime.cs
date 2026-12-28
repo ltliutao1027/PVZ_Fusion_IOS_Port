@@ -189,14 +189,17 @@ namespace PVZFusion.IOSPort.Core
             // not represented by a guessed Unity component or enum mapping.
             IPVZShootLaunchVectorProvider launchProvider =
                 requestProvider as IPVZShootLaunchVectorProvider;
-            if (launchProvider != null)
+            if (launchProvider == null)
             {
-                Vector2 configVector;
-                if (!launchProvider.TryGetLaunchVector(this, secondary, out configVector) ||
-                    !IsFinite(configVector.x) || !IsFinite(configVector.y))
-                    return;
-                request.LaunchVector = configVector * bulletSpeed;
+                Debug.LogWarning("Shoot request provider must expose the recovered 2D bullet config vector.", this);
+                return;
             }
+
+            Vector2 configVector;
+            if (!launchProvider.TryGetLaunchVector(this, secondary, out configVector) ||
+                !IsFinite(configVector.x) || !IsFinite(configVector.y))
+                return;
+            request.LaunchVector = configVector * bulletSpeed;
 
             // Primary AnimShoot assigns ShootComponent.shootDamage after
             // CreateBullet. Secondary retains its separately recovered damage
