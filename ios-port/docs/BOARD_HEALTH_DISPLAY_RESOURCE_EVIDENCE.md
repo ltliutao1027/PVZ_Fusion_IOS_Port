@@ -189,3 +189,36 @@ The object creation path also applies transform/renderer configuration before th
 The method-pointer resolution improves the configuration contract, but does not resolve the actual `TMP_FontAsset` object or its material atlas. The font field is supplied by the BoardHealthDisplay instance, not embedded as a directly readable string. The actual serialized prefab/font identity still requires MonoBehaviour PPtr and asset-object reference resolution against the original Unity data files.
 
 The six-value snapshot added in the port is a data adapter only. It must not be presented as a completed zombie TMP renderer until the native format overloads, exact string templates, and font/material references are recovered.
+
+
+## Follow-up ARM64 resolution: RectTransform size and plant placement layer
+
+A further method-pointer pass resolves the next set of native calls in `RentZombieText` (RVA `0x3F05838`) and `PlantHealthView.Follow` (RVA `0x3F390C8`).
+
+### Zombie TextMeshPro RectTransform and SortingGroup
+
+Immediately after `TMP_Text.get_rectTransform()` (call target `0x4824270`), the native body calls Unity's `RectTransform.set_sizeDelta(Vector2)` at `0x498C198`. The two float arguments are loaded as `5.0` and `1.0`, so the observed sizeDelta is **(5, 1)**.
+
+The same creation path obtains a SortingGroup and configures it through these resolved managed calls:
+
+| Call target | Managed method | Observed argument |
+|---|---|---|
+| `0x49AC204` | `SortingGroup.set_sortingLayerName(string)` | string reference loaded from native static data; literal not yet resolved |
+| `0x49AC304` | `SortingGroup.set_sortingOrder(int)` | `100` |
+| `0x49AC384` | `SortingGroup.set_sortAtRoot(bool)` | `true` |
+
+The target calls are confirmed by the matching UnityEngine.Rendering.SortingGroup declarations in `dump.cs`. Do not invent the sorting-layer string. This evidence adds a concrete RectTransform dimension and SortingGroup policy to the zombie TMP creation contract, but does not identify the font asset/material atlas or all remaining transform settings.
+
+### PlantHealthView.Follow: semantic branch
+
+The helper at `0x3EFB2E4` resolves to `PlantType.GetPlaceLayer(PlantType)`. The returned value is compared with `2`. The `NewPVZ.PlaceLayer` declaration in `dump.cs` defines value 2 as **Pumpkin** (with Land=0, Water=1, Pot=3, Fly=4, LilyPad=5).
+
+Therefore the native multiplier branch is precisely:
+- `GetPlaceLayer(type) == PlaceLayer.Pumpkin`: use the serialized/static float loaded from native data address `0xCF3F98`;
+- all other place layers: use `1.0`.
+
+The method reads the supplied anchor Transform.position, applies the selected multiplier to the offset components (one component is zero; the remaining component uses a second static float loaded from `0xCF3BBC`), and writes the resulting position to the view Transform. The two float values themselves are not present as decoded literals in this disassembly listing, so their numeric values and coordinate-axis interpretation must remain unresolved until the matching native data segment or serialized source is recovered. The branch meaning is now established; the actual offset is not.
+
+### Porting boundary
+
+Do not approximate Pumpkin placement with a guessed plant-name list: use the recovered `GetPlaceLayer` semantic when implementing the adapter. Do not hardcode either static offset value until it is extracted from the correct binary data segment. For zombie TMP, preserve sizeDelta (5,1), sorting order 100, and sortAtRoot=true, while keeping the sorting-layer name unresolved.
