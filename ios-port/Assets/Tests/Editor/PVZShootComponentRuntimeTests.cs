@@ -15,6 +15,7 @@ namespace PVZFusion.IOSPort.Tests
             entityObject = new GameObject("shooter");
             entityObject.AddComponent<PVZPlantEntityRuntimeHost>();
             shoot = entityObject.AddComponent<PVZShootComponentRuntime>();
+            Assert.IsTrue(entityObject.GetComponent<PVZPlantEntityRuntimeHost>().AttachComponent(shoot));
         }
 
         [TearDown]
@@ -27,7 +28,7 @@ namespace PVZFusion.IOSPort.Tests
         public void AttachRegistersOnlyTheTwoAnimationNotices()
         {
             PVZPlantEntityRuntimeHost entity = entityObject.GetComponent<PVZPlantEntityRuntimeHost>();
-            Assert.AreEqual(2, entity.ComponentCount);
+            Assert.AreEqual(1, entity.ComponentCount);
             Assert.IsTrue(shoot.Entity == entity);
             entity.DispatchNotice(PVZShootNotice.ReadyToShoot);
             entity.DispatchNotice(PVZShootNotice.AnimShoot);
