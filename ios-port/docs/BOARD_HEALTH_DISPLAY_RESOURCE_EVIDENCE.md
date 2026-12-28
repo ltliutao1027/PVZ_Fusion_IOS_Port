@@ -44,6 +44,12 @@ The same artifact's UI hierarchy report covers 83 UI-related components across s
 
 The report and its content/object-link inventories do not identify a serialized `LoseMenu` or `BaseMenu` prefab. The two Canvas roots in `level0` and the Canvas root in `level1` are scene objects, but their existence does not establish the native UIManager prefab dictionary or the LoseMenu visual hierarchy. The current `PVZBoardMenuRuntime` therefore correctly requires an explicitly assigned, verified prefab and refuses to fabricate one.
 
+## Port-side target notification and dirty-queue boundary
+
+The current Unity adapter now binds one PVZBoardHealthDisplayTargetRuntime to a PVZHealthComponentRuntime, its first and second armor components, and an optional PVZPlantEntityRuntimeHost. It subscribes to the port-side Health.Changed, Armor.Changed, Shield.Changed, and Plant.Moved events. Each notification raises RefreshRequested; the owning PVZBoardHealthDisplayRuntime subscribes and coalesces repeated notifications for the same target in its dirty list. TryDequeueDirty removes one pending target for a future presentation/update stage. Dispose removes the owner callback before detaching native-source events and hiding the view. Editor test source covers typed registration, movement notifications, damage-driven health/armor notifications, duplicate-notification coalescing, dequeue, and post-dispose silence. These are source-level regression tests; they have not been executed by Unity NUnit in the current environment.
+
+This is deliberately not described as a completed PlantHealthView renderer. The dump exposes only the signature UpdateText(int type, float current, float maximum) and serialized Image/TMP fields. It does not reveal the method body, the meaning of type / mode, number formatting, fill animation behavior, follow/anchor positioning rules, or the actual prefab references. The currently available disassembly archive contains the Board teardown routines but not the PlantHealthView method bodies. Consequently the dirty queue is now a port-side notification boundary, while visual refresh, view pooling/reuse, anchor following, and real prefab/font binding remain open tasks. Implementing those details from field names alone would invent game behavior.
+
 ## Next evidence required
 
 1. Recover the concrete target-specific event unsubscription / Hide / Detach implementations and the real PlantHealthView / TMP resource references.
