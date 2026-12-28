@@ -58,6 +58,13 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         scene = SCENE_GENERATOR.read_text(encoding="utf-8")
         self.assertIn("AddComponent<PVZGloveInputRuntime>()", scene)
         self.assertIn("gloveInput.WorldCamera = camera", scene)
+        board = BOARD_HOST.read_text(encoding="utf-8")
+        for token in ("TryResolvePlantMove", "TryMovePlantToGrid",
+                      "plant.IsBeingGrabbed", "GridLayout.GetCellCenter",
+                      "plant.NotifyMoved"):
+            self.assertIn(token, board)
+        self.assertIn("UpdateDefaultPlacementPreview", source)
+        self.assertIn("board.TryMovePlantToGrid(GrabbedPlant, PreviewGrid)", source)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
