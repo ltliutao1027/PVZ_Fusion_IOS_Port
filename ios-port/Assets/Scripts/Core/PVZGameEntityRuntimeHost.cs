@@ -125,11 +125,16 @@ namespace PVZFusion.IOSPort.Core
             {
                 if (_board == value) return;
                 PVZPlantEntityRuntimeHost plant = this as PVZPlantEntityRuntimeHost;
+                PVZZombieEntityRuntimeHost zombie = this as PVZZombieEntityRuntimeHost;
                 if (_board != null && plant != null)
                     _board.UnregisterPlantRuntime(plant);
+                if (_board != null && zombie != null)
+                    _board.UnregisterZombieRuntime(zombie);
                 _board = value;
                 if (_board != null && plant != null && !IsRemoved)
                     _board.RegisterPlantRuntime(plant);
+                if (_board != null && zombie != null && !IsRemoved)
+                    _board.RegisterZombieRuntime(zombie);
             }
         }
         public System.Func<PVZGameEntityRuntimeHost, bool> RowUpdateSuppressedPredicate { get; set; }
@@ -422,8 +427,11 @@ namespace PVZFusion.IOSPort.Core
                 return false;
             IsRemoved = true;
             PVZPlantEntityRuntimeHost plant = this as PVZPlantEntityRuntimeHost;
+            PVZZombieEntityRuntimeHost zombie = this as PVZZombieEntityRuntimeHost;
             if (_board != null && plant != null)
                 _board.UnregisterPlantRuntime(plant);
+            if (_board != null && zombie != null)
+                _board.UnregisterZombieRuntime(zombie);
             PVZEntityComponentRuntime[] detached = _components.ToArray();
             _components.Clear();
             _componentCache.Clear();

@@ -49,6 +49,25 @@ namespace PVZFusion.IOSPort.Core
 
         private readonly List<PVZPlantEntityRuntimeHost> _plantRuntimeEntities =
             new List<PVZPlantEntityRuntimeHost>();
+        private readonly List<PVZZombieEntityRuntimeHost> _zombieEntities =
+            new List<PVZZombieEntityRuntimeHost>();
+
+        /// <summary>Snapshot of the Board.zombies collection used by native proximity scans.</summary>
+        public IReadOnlyList<PVZZombieEntityRuntimeHost> ZombieEntities
+        {
+            get { return _zombieEntities.AsReadOnly(); }
+        }
+
+        public void RegisterZombieRuntime(PVZZombieEntityRuntimeHost zombie)
+        {
+            if (zombie != null && !_zombieEntities.Contains(zombie))
+                _zombieEntities.Add(zombie);
+        }
+
+        public void UnregisterZombieRuntime(PVZZombieEntityRuntimeHost zombie)
+        {
+            if (zombie != null) _zombieEntities.Remove(zombie);
+        }
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
@@ -330,6 +349,7 @@ namespace PVZFusion.IOSPort.Core
             PlantMoveCommitted = null;
             DefeatEffects = null;
             _plantRuntimeEntities.Clear();
+            _zombieEntities.Clear();
             BoardInput = null;
             GridLayout = null;
             LevelData = null;
