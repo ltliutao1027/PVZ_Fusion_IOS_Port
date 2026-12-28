@@ -74,6 +74,52 @@ class CameraAnimatorGeneratorContracts(unittest.TestCase):
         for state in states.values():
             self.assertEqual(state["transition"]["duration"], 0.0)
 
+    def test_generator_clip_constants_match_binding_inventory(self):
+        import json
+        import re
+
+        inventory_path = ROOT / "ios-port/docs/CAMERA_ANIMATION_BINDING_INVENTORY.json"
+        inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+        source = GENERATOR.read_text(encoding="utf-8")
+        clips = {clip["name"]: clip for clip in inventory["clips"]}
+
+        self.assertEqual(inventory["summary"]["expected_clips"], 4)
+        self.assertEqual(inventory["summary"]["found_clips"], 4)
+        self.assertEqual(inventory["summary"]["missing_clips"], 0)
+        self.assertEqual(
+            inventory["curve_property_candidate"]["property"],
+            "Transform.localPosition (x, y, z)",
+        )
+        self.assertIn("pending Unity Editor", inventory["curve_property_candidate"]["confidence"])
+
+        constant_specs = {
+            "idle": ("5f, -2.5f, -10f", True),
+            "selecting": ("9f, -2.5f, -10f", True),
+        }
+        for name, (vector, loop) in constant_specs.items():
+            clip = clips[name]
+            self.assertEqual(clip["state_duration_seconds"], 0.5)
+            self.assertEqual(clip["loop"], loop)
+            pattern = rf'CreateConstantClip\\("{name}", new Vector3\\({re.escape(vector)}\\), {str(loop).lower()}\\)'
+            with self.subTest(clip=name):
+                self.assertRegex(source, pattern)
+
+        transition_specs = {
+            "idleToSelecting": ("5f, -2.5f, -10f", "9f, -2.5f, -10f"),
+            "selectingToIdle": ("9f, -2.5f, -10f", "5f, -2.5f, -10f"),
+        }
+        for name, (from_vector, to_vector) in transition_specs.items():
+            clip = clips[name]
+            self.assertEqual(clip["state_duration_seconds"], 1)
+            self.assertFalse(clip["loop"])
+            pattern = (
+                rf'CreateTransitionClip\\("{name}",\\s*'
+                rf'new Vector3\\({re.escape(from_vector)}\\),\\s*'
+                rf'new Vector3\\({re.escape(to_vector)}\\)\\)'
+            )
+            with self.subTest(clip=name):
+                self.assertRegex(source, pattern)
+
     def test_state_machine_evidence_mentions_expected_states_and_parameters(self):
         source = EVIDENCE.read_text(encoding="utf-8")
         for token in ('"idle"', '"selecting"', '"idleToSelecting"', '"selectingToIdle"', '"selecting"', '"idle"'):
