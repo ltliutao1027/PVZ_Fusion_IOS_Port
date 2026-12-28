@@ -7,26 +7,27 @@ from pathlib import Path
 
 RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
 TYPE_RE = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*(?:class|struct|enum|interface)\s+([^\s:{<]+)")
+MEM_RE = re.compile(r"\[\s*(x\d+|w\d+|sp)(?:\s*,\s*#?(?:0x([0-9a-fA-F]+)|(-?\d+)))?")
 
 def methods_from_dump(path):
     rows = []
     owner = None
     pending = None
-    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-        match = TYPE_RE.match(line)
-        if match:
-            owner = match.group(1)
-            pending = None
-        match = RVA_RE.match(line.strip())
-        if match:
-            pending = int(match.group(1), 16)
-        elif pending is not None and "(" in line and ")" in line and not line.lstrip().startswith("//"):
-            rows.append((pending, owner, line.strip(), line_no))
-            pending = None
+    with Path(path).open(encoding="utf-8", errors="replace") as source:
+        for line_no, line in enumerate(source, 1):
+            match = TYPE_RE.match(line)
+            if match:
+                owner = match.group(1)
+                pending = None
+            match = RVA_RE.match(line.strip())
+            if match:
+                pending = int(match.group(1), 16)
+            elif pending is not None and "(" in line and ")" in line and not line.lstrip().startswith("//"):
+                rows.append((pending, owner, line.strip(), line_no))
+                pending = None
     return sorted(rows)
 
 def owner_for(address, methods):
-    # Binary search avoids repeatedly scanning the complete method table.
     lo, hi = 0, len(methods)
     while lo < hi:
         mid = (lo + hi) // 2
@@ -46,7 +47,6 @@ def main():
 
     try:
         from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
-        from capstone.arm64 import ARM64_OP_REG, ARM64_OP_MEM, ARM64_OP_IMM
         from elftools.elf.elffile import ELFFile
     except ImportError as exc:
         raise SystemExit("Install capstone and pyelftools") from exc
@@ -54,7 +54,7 @@ def main():
     methods = methods_from_dump(args.dump)
     lines = [
         f"IL2CPP static data-slot xrefs: {args.slot:#x}",
-        "Only decoded ARM64 executable PT_LOAD segments are scanned.",
+        "Fast ARM64 disasm_lite scan; ADRP page + base-register memory operand.",
         f"Managed method declarations parsed: {len(methods)}",
         "",
     ]
@@ -62,7 +62,7 @@ def main():
     with open(args.binary, "rb") as binary_file:
         elf = ELFFile(binary_file)
         disassembler = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
-        disassembler.detail = True
+        disassembler.skipdata = True
 
         for segment in elf.iter_segments():
             if segment["p_type"] != "PT_LOAD" or not (int(segment["p_flags"]) & 1):
@@ -74,11 +74,25 @@ def main():
             history = deque(maxlen=3)
             pending = []
 
-            for instruction in disassembler.disasm(data, segment_start):
-                # Extend hit context with up to four instructions following the reference.
+            for address, size, mnemonic, op_str in disassembler.disasm_lite(data, segment_start):
+                # Capture memory references before invalidating the instruction's destination.
+                mem = MEM_RE.search(op_str)
+                if mem:
+                    base = mem.group(1)
+                    displacement = int(mem.group(2), 16) if mem.group(2) else int(mem.group(3) or 0)
+                    if base in pages and pages[base] + displacement == args.slot:
+                        record = {
+                            "address": address,
+                            "register": base,
+                            "page": pages[base],
+                            "context": list(history) + [(address, mnemonic, op_str)],
+                            "remaining": 4,
+                        }
+                        pending.append(record)
+
                 for record in pending:
-                    if record["remaining"] > 0:
-                        record["context"].append(instruction)
+                    if record["remaining"] > 0 and record["address"] != address:
+                        record["context"].append((address, mnemonic, op_str))
                         record["remaining"] -= 1
                 completed = [record for record in pending if record["remaining"] == 0]
                 for record in completed:
@@ -88,46 +102,31 @@ def main():
                         f"page={record['page']:#x}; method="
                         f"{owner[1] + ' ' + owner[2] if owner else 'unmapped'}"
                     )
-                    for item in record["context"]:
-                        lines.append(f"  {item.address:#010x}: {item.mnemonic} {item.op_str}")
+                    for item_address, item_mnemonic, item_ops in record["context"]:
+                        lines.append(f"  {item_address:#010x}: {item_mnemonic} {item_ops}")
                     lines.append("")
                     hits += 1
                 pending = [record for record in pending if record["remaining"] > 0]
 
-                # Resolve memory operands against ADRP page values established earlier.
-                for operand in instruction.operands:
-                    if operand.type != ARM64_OP_MEM or not operand.mem.base:
-                        continue
-                    base = instruction.reg_name(operand.mem.base)
-                    if base in pages and pages[base] + operand.mem.disp == args.slot:
-                        pending.append({
-                            "address": instruction.address,
-                            "register": base,
-                            "page": pages[base],
-                            "context": list(history) + [instruction],
-                            "remaining": 4,
-                        })
+                # Conservative destination invalidation: first register operand is written
+                # by ordinary ARM64 data-processing/load instructions, but not stores/branches.
+                parts = op_str.split(",", 1)
+                first = parts[0].strip() if parts else ""
+                writes_first = (
+                    first.startswith(("x", "w"))
+                    and first[1:].isdigit()
+                    and not mnemonic.startswith(("str", "st", "cmp", "cmn", "tst", "tb", "b", "ret"))
+                )
+                if writes_first:
+                    pages.pop(first, None)
 
-                # Invalidate all registers written by this instruction.
-                try:
-                    _, written = instruction.regs_access()
-                    for register_id in written:
-                        pages.pop(instruction.reg_name(register_id), None)
-                except Exception:
-                    pass
+                if mnemonic == "adrp":
+                    adrp = re.match(r"^(x\d+|w\d+),\s*#?(0x[0-9a-fA-F]+|-?\d+)", op_str)
+                    if adrp:
+                        pages[adrp.group(1)] = int(adrp.group(2), 0)
 
-                # ADRP establishes a new page value after its destination is invalidated.
-                if (
-                    instruction.mnemonic == "adrp"
-                    and len(instruction.operands) >= 2
-                    and instruction.operands[0].type == ARM64_OP_REG
-                    and instruction.operands[1].type == ARM64_OP_IMM
-                ):
-                    pages[instruction.reg_name(instruction.operands[0].reg)] = int(instruction.operands[1].imm)
+                history.append((address, mnemonic, op_str))
 
-                history.append(instruction)
-
-            # Flush any references at the end of a segment.
             for record in pending:
                 owner = owner_for(record["address"], methods)
                 lines.append(
@@ -135,8 +134,8 @@ def main():
                     f"page={record['page']:#x}; method="
                     f"{owner[1] + ' ' + owner[2] if owner else 'unmapped'}"
                 )
-                for item in record["context"]:
-                    lines.append(f"  {item.address:#010x}: {item.mnemonic} {item.op_str}")
+                for item_address, item_mnemonic, item_ops in record["context"]:
+                    lines.append(f"  {item_address:#010x}: {item_mnemonic} {item_ops}")
                 lines.append("")
                 hits += 1
 
