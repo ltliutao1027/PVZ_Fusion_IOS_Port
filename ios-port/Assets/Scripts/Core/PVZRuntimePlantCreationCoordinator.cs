@@ -163,13 +163,34 @@ namespace PVZFusion.IOSPort.Core
                 if (!_lifecycleBinding.TryBind(
                     newBridge, _adapter, committedRecord, entityHost))
                 {
-                    _lifecycleBinding.Detach(newBridge);
-                    bool rolledBack = _adapter.TryRollbackCommittedPlacement(
-                        committedRecord, previousRecord);
+                    string cleanupError = null;
+                    try
+                    {
+                        _lifecycleBinding.Detach(newBridge);
+                    }
+                    catch (System.Exception detachException)
+                    {
+                        cleanupError = " Lifecycle detach failed: " + detachException.Message;
+                        Debug.LogException(detachException, newBridge);
+                    }
+
+                    bool rolledBack = false;
+                    try
+                    {
+                        rolledBack = _adapter.TryRollbackCommittedPlacement(
+                            committedRecord, previousRecord);
+                    }
+                    catch (System.Exception rollbackException)
+                    {
+                        cleanupError += " Rollback threw: " + rollbackException.Message;
+                        Debug.LogException(rollbackException, this);
+                    }
+
                     Object.Destroy(created);
-                    error = rolledBack
+                    error = (rolledBack
                         ? "Runtime lifecycle binding failed; Board/Grid commit was rolled back."
-                        : "Runtime lifecycle binding failed and Board/Grid rollback also failed.";
+                        : "Runtime lifecycle binding failed and Board/Grid rollback also failed.") +
+                        cleanupError;
                     return false;
                 }
 
@@ -215,9 +236,26 @@ namespace PVZFusion.IOSPort.Core
                 if (committedRecord != null && !oldBridgeReleased)
                 {
                     if (newBridge != null)
-                        _lifecycleBinding.Detach(newBridge);
-                    _adapter.TryRollbackCommittedPlacement(
-                        committedRecord, previousRecord);
+                    {
+                        try
+                        {
+                            _lifecycleBinding.Detach(newBridge);
+                        }
+                        catch (System.Exception detachException)
+                        {
+                            Debug.LogException(detachException, newBridge);
+                        }
+                    }
+
+                    try
+                    {
+                        _adapter.TryRollbackCommittedPlacement(
+                            committedRecord, previousRecord);
+                    }
+                    catch (System.Exception rollbackException)
+                    {
+                        Debug.LogException(rollbackException, this);
+                    }
                 }
 
                 instance = null;
