@@ -48,11 +48,28 @@ The report and its content/object-link inventories do not identify a serialized 
 
 The current Unity adapter now binds one PVZBoardHealthDisplayTargetRuntime to a PVZHealthComponentRuntime, its first and second armor components, and an optional PVZPlantEntityRuntimeHost. It subscribes to the port-side Health.Changed, Armor.Changed, Shield.Changed, and Plant.Moved events. Each notification raises RefreshRequested; the owning PVZBoardHealthDisplayRuntime subscribes and coalesces repeated notifications for the same target in its dirty list. TryDequeueDirty removes one pending target. The owner now also exposes a bounded ProcessDirtyQueue method and calls it from LateUpdate when a configured MonoBehaviour implements IPVZBoardHealthDisplayRefreshConsumer. A consumer returning false leaves the target pending and stops that frame's drain; with no verified consumer assigned, the queue is intentionally retained rather than silently discarded. This is a port-side frame-dispatch seam, not a recovered native renderer. Editor test source covers typed registration, movement notifications, damage-driven health/armor notifications, duplicate-notification coalescing, dequeue, consumer dispatch, retry retention, and post-dispose silence. These are source-level regression tests; they have not been executed by Unity NUnit in the current environment.
 
-This is deliberately not described as a completed PlantHealthView renderer. The dump exposes only the signature UpdateText(int type, float current, float maximum) and serialized Image/TMP fields. It does not reveal the method body, the meaning of type / mode, number formatting, fill animation behavior, follow/anchor positioning rules, or the actual prefab references. The refreshed native disassembly archive contains the Target.Hide call site that invokes PlantHealthView.Hide, plus branches/call sites targeting PlantHealthView.Follow and UpdateText. It still does not include those three method bodies, so their exact visual semantics remain unresolved. Consequently the dirty queue is now a port-side notification boundary, while visual refresh, view pooling/reuse, anchor following, and real prefab/font binding remain open tasks. Implementing those details from field names alone would invent game behavior.
+## Recovered PlantHealthView native method bodies
+
+The ARM64 disassembly artifact `pvz-gameplay-plant-runtime-native-disassembly` from run `52200774583` contains complete instruction ranges for `PlantHealthView.Follow` (RVA `0x3F390C8`), `UpdateText` (`0x3F391A0`), and `Hide` (`0x3F394E4`), as well as `BoardHealthDisplay.Flush` (`0x3F01568`), `Register` (`0x3F04A90`), `Unregister` (`0x3F03A34`), and `BoardHealthDisplay.Target.UpdateHealthText` (`0x3F05ADC`). These are Android ARM64 instructions, not iOS binaries.
+
+Confirmed from the `PlantHealthView.UpdateText` body:
+
+- The `type` argument is compared against 2 and 1 to switch the fill-object and health-text visibility paths respectively. The mode is cached at offset `0x40`.
+- In the type-2 path, the method obtains the Image at offset `0x28`, computes current / maximum, constrains the fill ratio to the 0..1 interval, and calls the Image fill-amount setter.
+- It converts current and maximum to integer values using ARM64 float-to-integer conversion with round-toward-positive-infinity semantics, compares them against cached values at offsets `0x44` and `0x48`, and only updates the corresponding text when the cached values differ.
+- The body also contains TMP text setter calls. The exact final text formatting and all localization/string-template inputs still require resolving the referenced string/global data.
+
+Confirmed from `Follow`: it reads the supplied anchor Transform position, applies a type-dependent offset using float constants, then writes a position to the view Transform. The exact semantic mapping of the type check and the referenced constants has not yet been resolved, so the port must not hardcode a guessed plant-type rule or offset.
+
+Confirmed from `Hide`: it resets the mode field at offset `0x40`, checks the relevant object references / active state, and deactivates the associated view object. This supports the previously recovered Target.Detach-then-Hide lifecycle.
+
+The target-side `UpdateHealthText` body is also present and reads target component state before dispatching into the display update path. The complete native call graph and field-to-component interpretation still need a focused pass. The real serialized PlantHealthView prefab, font, TMP object references, and UI parent assignment remain unresolved; therefore this evidence does not yet constitute a wired renderer.
+
+The native methods are now available for analysis, correcting the earlier statement in this document that their bodies were absent. Visual refresh, view pooling/reuse, anchor following integration, and real prefab/font binding remain open tasks.
 
 ## Next evidence required
 
-1. Recover the concrete target-specific event unsubscription / Hide / Detach implementations and the real PlantHealthView / TMP resource references.
+1. Resolve the remaining PlantHealthView type-to-offset constants, TMP formatting inputs, and the real PlantHealthView / TMP resource references.
 2. Inspect complete resource object / prefab dependency data for the health UI and any UIManager menu prefab dictionary source.
 3. Locate a real LoseMenu prefab or equivalent source asset and reconstruct its RectTransform, Image, text, button, Animator, and serialized component references before assigning it in Unity.
-4. Run Unity EditMode tests and a real Editor compile. The disposal owner now follows the recovered method body, while target rendering and the real LoseMenu prefab remain resource-dependent.
+4. Run Unity EditMode tests and a real Editor compile. The native view method bodies are available, but their prefab/resource wiring and the real LoseMenu prefab remain unresolved.
