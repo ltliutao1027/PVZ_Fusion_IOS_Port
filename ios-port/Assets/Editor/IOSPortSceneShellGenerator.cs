@@ -7,22 +7,22 @@ using UnityEngine.SceneManagement;
 using PVZFusion.IOSPort.Core;
 
 /// <summary>
-/// Creates temporary, clearly-labeled scene shells required by the iOS port preflight.
-/// These are reconstruction scaffolds, not recovered original game scenes.
+/// Recreates the verified GameObject hierarchy and Unity built-in components
+/// from SCENE_RECONSTRUCTION_BASELINE.json. Unknown game scripts and unresolved
+/// asset references are deliberately not fabricated.
 /// </summary>
 public static class IOSPortSceneShellGenerator
 {
     private const string MainPath = "Assets/Scenes/Main.unity";
     private const string BoardPath = "Assets/ANewPVZ/NewPVZ.unity";
 
-    [MenuItem("PVZ Fusion iOS/Generate Scene Shells (Scaffold)")]
+    [MenuItem("PVZ Fusion iOS/Generate Evidence-Based Scene Shells")]
     public static void Generate()
     {
         EnsureFolder("Assets/Scenes");
         EnsureFolder("Assets/ANewPVZ");
-
-        CreateShell(MainPath, "PVZ Fusion - Main Menu", "Main menu scene shell\nOriginal scene reconstruction pending.");
-        CreateShell(BoardPath, "PVZ Fusion - Board", "Gameplay board scene shell\nOriginal scene reconstruction pending.");
+        CreateMainScene();
+        CreateBoardScene();
 
         EditorBuildSettings.scenes = new[]
         {
@@ -31,7 +31,105 @@ public static class IOSPortSceneShellGenerator
         };
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("IOSPortSceneShellGenerator: generated placeholder scene shells and set build order (Main=0, Board=1).");
+        Debug.Log("[PVZ iOS] Evidence-based scene hierarchy generated. Unknown scripts/assets remain intentionally unresolved.");
+    }
+
+    private static void CreateMainScene()
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        CreateEventSystem();
+
+        var prelude = new GameObject("Prelude");
+        prelude.AddComponent<AudioSource>();
+
+        var cameraObject = new GameObject("Main Camera");
+        cameraObject.tag = "MainCamera";
+        cameraObject.transform.position = new Vector3(0f, 0f, -200f);
+        var camera = cameraObject.AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.08f, 0.12f, 0.08f);
+        camera.orthographic = true;
+        cameraObject.AddComponent<AudioListener>();
+        cameraObject.AddComponent<AudioSource>();
+
+        var shine = new GameObject("ScreenShine");
+        shine.transform.SetParent(cameraObject.transform, false);
+        shine.transform.localPosition = new Vector3(0f, 0f, 199.99481f);
+        shine.transform.localScale = Vector3.one * 1.15f;
+        shine.AddComponent<ParticleSystem>();
+
+        var mask = new GameObject("BlackMask");
+        mask.transform.SetParent(cameraObject.transform, false);
+        mask.transform.localPosition = new Vector3(0f, 0f, 200f);
+        mask.transform.localScale = new Vector3(100f, 100f, 1f);
+        mask.AddComponent<SpriteRenderer>();
+
+        new GameObject("GameAPP").AddComponent<AudioSource>().gameObject.AddComponent<Rigidbody2D>();
+
+        CreateCanvas("Canvas");
+        CreateCanvas("CanvasUp");
+        AddReconstructionNotice("Canvas", "Main menu hierarchy reconstructed from serialized evidence. Original scripts and visual links pending.");
+
+        EditorSceneManager.SaveScene(scene, MainPath);
+    }
+
+    private static void CreateBoardScene()
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var cameraRoot = new GameObject("Camera");
+        var cameraObject = new GameObject("Main Camera");
+        cameraObject.transform.SetParent(cameraRoot.transform, false);
+        cameraObject.transform.localPosition = new Vector3(5f, -2.5f, -10f);
+        cameraObject.tag = "MainCamera";
+        var camera = cameraObject.AddComponent<Camera>();
+        camera.orthographic = true;
+        cameraObject.AddComponent<AudioListener>();
+
+        CreateEventSystem();
+        var gameApp = new GameObject("GameAPP");
+        gameApp.AddComponent<PVZBoardRuntimeHost>();
+        CreateCanvas("Canvas");
+        AddReconstructionNotice("Canvas", "Board hierarchy reconstructed from serialized evidence. Original gameplay scripts and asset links pending.");
+
+        EditorSceneManager.SaveScene(scene, BoardPath);
+    }
+
+    private static void CreateEventSystem()
+    {
+        var eventSystem = new GameObject("EventSystem");
+        eventSystem.AddComponent<EventSystem>();
+        eventSystem.AddComponent<StandaloneInputModule>();
+    }
+
+    private static void CreateCanvas(string name)
+    {
+        var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var canvas = canvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        var scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+    }
+
+    private static void AddReconstructionNotice(string canvasName, string message)
+    {
+        var canvas = GameObject.Find(canvasName);
+        if (canvas == null) return;
+        var textObject = new GameObject("Reconstruction Notice", typeof(RectTransform), typeof(Text));
+        textObject.transform.SetParent(canvas.transform, false);
+        var rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.08f, 0.08f);
+        rect.anchorMax = new Vector2(0.92f, 0.24f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        var text = textObject.GetComponent<Text>();
+        text.text = message;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.fontSize = 24;
+        text.color = Color.white;
     }
 
     private static void EnsureFolder(string path)
@@ -41,42 +139,5 @@ public static class IOSPortSceneShellGenerator
         string name = System.IO.Path.GetFileName(path);
         if (!AssetDatabase.IsValidFolder(parent)) EnsureFolder(parent);
         AssetDatabase.CreateFolder(parent, name);
-    }
-
-    private static void CreateShell(string path, string title, string message)
-    {
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        var cameraObject = new GameObject("Main Camera");
-        var camera = cameraObject.AddComponent<Camera>();
-        camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.08f, 0.12f, 0.08f);
-        camera.orthographic = true;
-        cameraObject.tag = "MainCamera";
-
-        var canvasObject = new GameObject("Scaffold Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        var canvas = canvasObject.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-
-        var textObject = new GameObject("Scaffold Notice", typeof(RectTransform), typeof(Text));
-        textObject.transform.SetParent(canvasObject.transform, false);
-        var rect = textObject.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.1f, 0.35f);
-        rect.anchorMax = new Vector2(0.9f, 0.65f);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-        var text = textObject.GetComponent<Text>();
-        text.text = title + "\n\n" + message;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        text.fontSize = 48;
-        text.color = Color.white;
-
-        if (path == BoardPath)
-            new GameObject("PVZ Board Runtime Host").AddComponent<PVZBoardRuntimeHost>();
-
-        EditorSceneManager.SaveScene(scene, path);
     }
 }
