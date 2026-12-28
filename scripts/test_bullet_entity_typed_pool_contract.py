@@ -23,7 +23,12 @@ checks={
 "failed init returns through supplied typed pool":"typedPool.Release(this);" in host,
 "factory handles initialization rejection separately":"acquired.ReleaseAfterFailedInitialization(typedPool);" in factory,
 "launch rejection uses normal death path":"acquired.Die();" in factory,
-"separate initialization and launch branches":"rejected its initialization configuration" in factory and "rejected its launch configuration" in factory}
+"separate initialization and launch branches":"rejected its initialization configuration" in factory and "rejected its launch configuration" in factory,
+"instantiate beneath inactive staging parent":"Instantiate(prefab, inactiveStagingRoot, false)" in backend,
+"staging parent is inactive":"staging.SetActive(false)" in backend,
+"activation deferred until after factory config":"acquired.ActivateForSpawn()" in factory,
+"backend does not activate acquired instance":"bullet.gameObject.SetActive(true)" not in backend,
+"runtime host exposes final activation":"public bool ActivateForSpawn()" in host}
 failed=[k for k,v in checks.items() if not v]
 if failed: raise SystemExit("FAIL: "+", ".join(failed))
 print("PASS: typed BulletEntity pool static contract (%d checks)"%len(checks))

@@ -30,6 +30,7 @@ namespace PVZFusion.IOSPort.Core
         private readonly HashSet<PVZBulletEntityRuntimeHost> active =
             new HashSet<PVZBulletEntityRuntimeHost>();
         private bool initialized;
+        private Transform inactiveStagingRoot;
 
         private sealed class TypedPoolHandle : IPVZBulletEntityPool
         {
@@ -53,6 +54,11 @@ namespace PVZFusion.IOSPort.Core
         private void EnsureInitialized()
         {
             if (initialized) return;
+            GameObject staging = new GameObject("BulletEntityInactiveStaging");
+            staging.transform.SetParent(transform, false);
+            staging.SetActive(false);
+            inactiveStagingRoot = staging.transform;
+
             maxSize = Mathf.Max(1, maxSize);
             defaultCapacity = Mathf.Clamp(defaultCapacity, 0, maxSize);
 
@@ -94,7 +100,11 @@ namespace PVZFusion.IOSPort.Core
 
             if (bullet == null)
             {
-                GameObject instance = Instantiate(prefab, transform);
+                // Keep active prefabs inactive in hierarchy during instantiation so
+                // Awake/OnEnable cannot run before the factory configures the bullet.
+                GameObject instance = Instantiate(prefab, inactiveStagingRoot, false);
+                instance.SetActive(false);
+                instance.transform.SetParent(transform, false);
                 bullet = instance.GetComponent<PVZBulletEntityRuntimeHost>();
                 if (bullet == null)
                 {
@@ -114,7 +124,7 @@ namespace PVZFusion.IOSPort.Core
 
             active.Add(bullet);
             ResetPhysics(bullet);
-            bullet.gameObject.SetActive(true);
+            // Factory owns the final activation after Initialize/Launch/Acceleration.
             typedPool = handle;
             error = null;
             return true;

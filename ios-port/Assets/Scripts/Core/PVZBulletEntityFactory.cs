@@ -98,6 +98,13 @@ namespace PVZFusion.IOSPort.Core
                 return false;
             }
 
+            if (!acquired.ActivateForSpawn())
+            {
+                acquired.Die();
+                error = "Acquired BulletEntity could not be activated after configuration.";
+                return false;
+            }
+
             bullet = acquired;
             error = null;
             return true;

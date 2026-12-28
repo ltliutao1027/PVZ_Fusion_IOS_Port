@@ -119,6 +119,14 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>Enables the configured projectile after factory initialization is complete.</summary>
+        public bool ActivateForSpawn()
+        {
+            if (!isInitialized || isDying || gameObject == null) return false;
+            gameObject.SetActive(true);
+            return true;
+        }
+
         public void ResetHits()
         {
             hitCount = 0;
