@@ -83,6 +83,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pvz-il2cpp-static-slot-trace
-          path: static-slot-xrefs.txt
-          if-no-files-found: error
+          path: |
+            static-slot-xrefs.txt
+            work/il2cpp-dump/dump.cs
+            work/il2cpp-dump/script.json
+            work/il2cpp-dump/il2cpp.h
+          if-no-files-found: warn
           retention-days: 14
