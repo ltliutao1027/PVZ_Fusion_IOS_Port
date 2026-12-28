@@ -211,6 +211,78 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TryCopyResolvedRuntimeSnapshotTo_CopiesOnlyRecoveredPlantFields()
+        {
+            GameObject sourceObject = new GameObject("resolved-snapshot-source");
+            GameObject targetObject = new GameObject("resolved-snapshot-target");
+            try
+            {
+                PVZPlantEntityRuntimeHost source =
+                    sourceObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost target =
+                    targetObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                source.Board = _board;
+                Assert.IsTrue(source.SetPlantType(47));
+                Assert.IsTrue(source.SetGridPosition(3, 2));
+                Assert.IsTrue(source.SetRuntimeState(true, false, true, false,
+                    true, false, true, true, 75f, 100f));
+
+                Assert.IsTrue(source.TryCopyResolvedRuntimeSnapshotTo(target));
+
+                Assert.AreEqual(47, target.PlantType);
+                Assert.AreSame(_board, target.Board);
+                Assert.AreEqual(3, target.TheColumn);
+                Assert.AreEqual(2, target.TheRow);
+                Assert.IsTrue(target.IsAsleep);
+                Assert.IsFalse(target.IsWakingUp);
+                Assert.IsFalse(target.IsBeingGrabbed);
+                Assert.IsTrue(target.NativeState80);
+                Assert.IsFalse(target.NativeState81);
+                Assert.IsTrue(target.NativeState82);
+                Assert.AreEqual(75f, target.CurrentHealth);
+                Assert.AreEqual(100f, target.MaxHealth);
+            }
+            finally
+            {
+                Object.DestroyImmediate(targetObject);
+                Object.DestroyImmediate(sourceObject);
+            }
+        }
+
+        [Test]
+        public void TryCopyResolvedRuntimeSnapshotTo_RejectsDifferentBoardWithoutMutation()
+        {
+            GameObject otherBoardObject = new GameObject("resolved-snapshot-other-board");
+            GameObject sourceObject = new GameObject("resolved-snapshot-source-reject");
+            GameObject targetObject = new GameObject("resolved-snapshot-target-reject");
+            try
+            {
+                PVZBoardRuntimeHost otherBoard =
+                    otherBoardObject.AddComponent<PVZBoardRuntimeHost>();
+                PVZPlantEntityRuntimeHost source =
+                    sourceObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost target =
+                    targetObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                source.Board = _board;
+                target.Board = otherBoard;
+                Assert.IsTrue(source.SetPlantType(0));
+                Assert.IsTrue(source.SetGridPosition(1, 1));
+
+                Assert.IsFalse(source.TryCopyResolvedRuntimeSnapshotTo(target));
+                Assert.AreEqual(-1, target.PlantType);
+                Assert.AreSame(otherBoard, target.Board);
+                Assert.AreEqual(0, target.TheColumn);
+                Assert.AreEqual(0, target.TheRow);
+            }
+            finally
+            {
+                Object.DestroyImmediate(targetObject);
+                Object.DestroyImmediate(sourceObject);
+                Object.DestroyImmediate(otherBoardObject);
+            }
+        }
+
+        [Test]
         public void TryRetireReplacedPlant_RequiresRegisteredReplacementAndRetiresOnlyOldPlant()
         {
             GameObject oldObject = new GameObject("replaced-plant-old");
