@@ -100,7 +100,7 @@ class CameraAnimatorGeneratorContracts(unittest.TestCase):
             clip = clips[name]
             self.assertEqual(clip["state_duration_seconds"], 0.5)
             self.assertEqual(clip["loop"], loop)
-            pattern = rf'CreateConstantClip\\("{name}", new Vector3\\({re.escape(vector)}\\), {str(loop).lower()}\\)'
+            pattern = rf'CreateConstantClip\("{name}", new Vector3\({re.escape(vector)}\), {str(loop).lower()}\)'
             with self.subTest(clip=name):
                 self.assertRegex(source, pattern)
 
@@ -113,9 +113,9 @@ class CameraAnimatorGeneratorContracts(unittest.TestCase):
             self.assertEqual(clip["state_duration_seconds"], 1)
             self.assertFalse(clip["loop"])
             pattern = (
-                rf'CreateTransitionClip\\("{name}",\\s*'
-                rf'new Vector3\\({re.escape(from_vector)}\\),\\s*'
-                rf'new Vector3\\({re.escape(to_vector)}\\)\\)'
+                rf'CreateTransitionClip\("{name}",\s*'
+                rf'new Vector3\({re.escape(from_vector)}\),\s*'
+                rf'new Vector3\({re.escape(to_vector)}\)\)'
             )
             with self.subTest(clip=name):
                 self.assertRegex(source, pattern)
