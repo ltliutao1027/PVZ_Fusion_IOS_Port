@@ -14,6 +14,9 @@ required = {
     "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
     "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
     "AnimComponent", "MovementComponent",
+    "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",
+    "UIManager", "LoseMenu", "HealthComponent", "FirstArmorComponent",
+    "SecondArmorComponent", "ArmorComponent",
 }
 assert required <= TARGET_TYPES
 sample = """
@@ -93,6 +96,33 @@ public class EntityComponent
 public void InitComponent(GameEntity entity) { }
 }
 }
+namespace NewPVZ {
+internal sealed class BoardHealthDisplay // TypeDefIndex: 14258
+{
+// RVA: 0x3F01568 Offset: 0x3EFD568 VA: 0x3F01568
+internal void Flush() { }
+}
+private sealed class BoardHealthDisplay.Target // TypeDefIndex: 14257
+{
+// RVA: 0x3F05ADC Offset: 0x3F01ADC VA: 0x3F05ADC
+internal void UpdateHealthText() { }
+}
+public class PlantHealthView : MonoBehaviour // TypeDefIndex: 14380
+{
+// RVA: 0x3F390C8 Offset: 0x3F350C8 VA: 0x3F390C8
+internal void Follow(Transform anchor, PlantType type) { }
+}
+public class UIManager // TypeDefIndex: 14233
+{
+// RVA: 0x3EFDBEC Offset: 0x3EF9BEC VA: 0x3EFDBEC
+internal void PopAll() { }
+}
+public class LoseMenu : BaseMenu // TypeDefIndex: 14361
+{
+// RVA: 0x3F33E78 Offset: 0x3F2FE78 VA: 0x3F33E78
+internal void BindBoard(Board board) { }
+}
+}
 namespace NewPVZ.Game.BoardInput {
 public class BoardInput // TypeDefIndex: 14383
 {
@@ -166,6 +196,11 @@ expected = {
     ("MovementComponent", 0x3F12E18), ("MovementComponent", 0x3F119C4),
     ("MovementComponent", 0x3F1274C), ("MovementComponent", 0x3F0ACF0),
     ("MovementComponent", 0x3F12E6C),
+    ("BoardHealthDisplay", 0x3F01568),
+    ("BoardHealthDisplay.Target", 0x3F05ADC),
+    ("PlantHealthView", 0x3F390C8),
+    ("UIManager", 0x3EFDBEC),
+    ("LoseMenu", 0x3F33E78),
 }
 assert expected <= found, f"missing targets: {expected - found}"
 print("Pointer, planting, tool, and fusion input disassembly targets: PASS")

@@ -14,6 +14,9 @@ TARGET_TYPES = {
     "PlantDataAsset", "GameEntity", "EntityComponent",
     "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
     "AnimComponent", "MovementComponent",
+    "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",
+    "UIManager", "LoseMenu", "HealthComponent", "FirstArmorComponent",
+    "SecondArmorComponent", "ArmorComponent",
 }
 TYPE_RE = re.compile(
     r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*"
