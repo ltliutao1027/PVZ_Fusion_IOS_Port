@@ -95,18 +95,34 @@ namespace PVZFusion.IOSPort.Core
 
         private void PublishStateChanged()
         {
-            Action<PVZPlantEntityRuntimeHost> callback = StateChanged;
-            if (callback != null)
-                callback(this);
+            DispatchCallbacks(StateChanged, this);
         }
 
         public void NotifyMoved(Vector3 movementOffset)
         {
             if (IsRemoved)
                 return;
-            Action<Vector3> callback = Moved;
-            if (callback != null)
-                callback(movementOffset);
+            DispatchCallbacks(Moved, movementOffset);
+        }
+
+        // One faulty observer must not prevent later lifecycle observers (in
+        // particular the registry bridge) from receiving the same transition.
+        private void DispatchCallbacks<T>(Action<T> callbacks, T argument)
+        {
+            if (callbacks == null)
+                return;
+            Delegate[] invocationList = callbacks.GetInvocationList();
+            for (int i = 0; i < invocationList.Length; i++)
+            {
+                try
+                {
+                    ((Action<T>)invocationList[i])(argument);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, this);
+                }
+            }
         }
 
         public bool SetBeingGrabbed(bool value)
@@ -158,9 +174,15 @@ namespace PVZFusion.IOSPort.Core
 
             Action<PVZPlantEntityRuntimeHost> died = Died;
             Died = null;
-            if (died != null)
-                died(this);
-            DispatchEntityDied();
+            DispatchCallbacks(died, this);
+            try
+            {
+                DispatchEntityDied();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
             return true;
         }
 
@@ -181,9 +203,15 @@ namespace PVZFusion.IOSPort.Core
             Removed = null;
             Moved = null;
             StateChanged = null;
-            if (callback != null)
-                callback(this);
-            DispatchEntityRemoved();
+            DispatchCallbacks(callback, this);
+            try
+            {
+                DispatchEntityRemoved();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         private static bool IsFinite(float value)
