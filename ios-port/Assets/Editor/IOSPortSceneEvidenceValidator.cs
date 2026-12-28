@@ -138,8 +138,86 @@ namespace PVZFusion.IOSPort.Editor
 
             GameObject gameApp = RequireRoot(scene, "GameAPP", issues);
             if (gameApp != null)
-                RequireComponent<PVZBoardRuntimeHost>(gameApp, "GameAPP", issues);
+            {
+                PVZBoardRuntimeHost board = gameApp.GetComponent<PVZBoardRuntimeHost>();
+                if (board == null)
+                    issues.Add("GameAPP is missing component PVZBoardRuntimeHost.");
+                else
+                    ValidateGridConfiguration(board, issues);
+
+                PVZBoardToolInputDispatcher toolInput =
+                    gameApp.GetComponent<PVZBoardToolInputDispatcher>();
+                if (toolInput == null)
+                    issues.Add("GameAPP is missing component PVZBoardToolInputDispatcher.");
+                else
+                {
+                    RequireSerializedReference(toolInput, "board", board, "Tool input board", issues);
+                    RequireSerializedReference(toolInput, "worldCamera",
+                        cameraRoot == null ? null : cameraRoot.transform.Find("Main Camera")?.GetComponent<Camera>(),
+                        "Tool input camera", issues);
+                    RequireSerializedReference(toolInput, "eventSystem",
+                        eventSystem == null ? null : eventSystem.GetComponent<EventSystem>(),
+                        "Tool input EventSystem", issues);
+                }
+
+                PVZGloveInputRuntime gloveInput = gameApp.GetComponent<PVZGloveInputRuntime>();
+                if (gloveInput == null)
+                    issues.Add("GameAPP is missing component PVZGloveInputRuntime.");
+                else
+                {
+                    RequireSerializedReference(gloveInput, "board", board, "Glove input board", issues);
+                    RequireSerializedReference(gloveInput, "worldCamera",
+                        cameraRoot == null ? null : cameraRoot.transform.Find("Main Camera")?.GetComponent<Camera>(),
+                        "Glove input camera", issues);
+                    RequireSerializedReference(gloveInput, "eventSystem",
+                        eventSystem == null ? null : eventSystem.GetComponent<EventSystem>(),
+                        "Glove input EventSystem", issues);
+                }
+            }
             ValidateCanvas(scene, "Canvas", issues, false);
+        }
+
+        private static void ValidateGridConfiguration(PVZBoardRuntimeHost board, List<string> issues)
+        {
+            SerializedObject serialized = new SerializedObject(board);
+            RequireVector3(serialized, "gridStart", Vector3.zero, "Grid start", issues);
+            RequireVector3(serialized, "columnDirection", Vector3.right, "Grid column direction", issues);
+            RequireVector3(serialized, "rowDirection", Vector3.down, "Grid row direction", issues);
+
+            SerializedProperty size = serialized.FindProperty("gridSize");
+            if (size == null || size.vector2IntValue != new Vector2Int(10, 5))
+                issues.Add("Board grid dimensions must match recovered 10 columns by 5 rows.");
+
+            RequireFloat(serialized, "columnWidth", 1f, "Grid column width", issues);
+            RequireFloat(serialized, "rowWidth", 1.2f, "Grid row width", issues);
+        }
+
+        private static void RequireVector3(
+            SerializedObject serialized, string propertyName, Vector3 expected,
+            string label, List<string> issues)
+        {
+            SerializedProperty property = serialized.FindProperty(propertyName);
+            if (property == null || (property.vector3Value - expected).sqrMagnitude > 0.0001f)
+                issues.Add(label + " differs from the recovered board configuration.");
+        }
+
+        private static void RequireFloat(
+            SerializedObject serialized, string propertyName, float expected,
+            string label, List<string> issues)
+        {
+            SerializedProperty property = serialized.FindProperty(propertyName);
+            if (property == null || Mathf.Abs(property.floatValue - expected) > 0.0001f)
+                issues.Add(label + " differs from the recovered board configuration.");
+        }
+
+        private static void RequireSerializedReference(
+            Component owner, string propertyName, UnityEngine.Object expected,
+            string label, List<string> issues)
+        {
+            SerializedObject serialized = new SerializedObject(owner);
+            SerializedProperty property = serialized.FindProperty(propertyName);
+            if (property == null || property.objectReferenceValue != expected || expected == null)
+                issues.Add(label + " is missing or does not reference the expected scene object.");
         }
 
         private static void ValidateCanvas(Scene scene, string name, List<string> issues, bool expectCanvasGroup)
