@@ -124,3 +124,20 @@ A follow-up comparison of the full native bodies narrows the cached plane path b
 The strongest supported conclusion is now: a shared managed static provider supplies the grid geometry vectors and the preview/projection plane-related coefficients; its declaring type and initializer are still unresolved. The old global `Board.GetPlane()` and the NewPVZ `Board.Instance` assignment are both distinct evidence paths. Do not wire either as the provider until the class-reference slot is mapped to its TypeDef and the static data layout is confirmed.
 
 Next extraction target: resolve the class-reference slot `0x4E7B918` against the IL2CPP code/metadata registration tables (including class pointer order and static field storage), then inspect its `.cctor` and every writer to its static data. The constructor reads prove the provider also owns the grid origin/axis vectors, so this mapping should recover more than just a plane normal.
+
+
+### Static-slot scan confirmation (2026-12-28, isolated trace run #2)
+
+The optimized isolated scan completed successfully from the preserved native binary/metadata pair (workflow run #2, commit `257613718cf551ba3117b6973454a765e5c35426`; artifact `pvz-il2cpp-static-slot-trace`, ID `18019035014`).
+
+- The report parsed 105,460 managed method declarations and recorded 966 exact ADRP-page plus memory-displacement references to image-relative slot `0x4E7B918`.
+- The relevant mapped call sites are:
+  - `GridManager.TryGetGridFromScreenPoint`, method RVA `0x3EF8958`; references at `0x3EF8A88`, `0x3EF8A9C`, and `0x3EF8B3C`.
+  - `GridManager..ctor`, method RVA `0x3EF9ABC`; references at `0x3EF9AD8` and `0x3EF9AEC`.
+  - `PlacementPreview.UpdateMouseSize`, method RVA `0x3F3F934`; references at `0x3F3FACC` and `0x3F3FAE0`.
+- The surrounding instructions show the same slot being loaded in all three relevant methods. This independently reproduces the previously observed shared-provider access path and confirms the method ownership mapping for these call sites.
+- The 966 total references are not 966 independent semantic consumers: many are repeated class/static-data access sequences in generated methods. Use the mapped method names and focused instruction windows, not the raw count, to infer behavior.
+
+This scan still does **not** identify the declaring TypeDef, static field name, or the code that writes/initializes the static data. The current report contains method names and short instruction windows only; it does not include the full Il2CppDumper metadata outputs needed for a static-field owner resolution. Do not promote the shared-provider conclusion to a concrete managed owner yet.
+
+Next step: extend the isolated workflow artifact to preserve `dump.cs`, `script.json`, and `il2cpp.h` alongside the xref report. Use those outputs with the preserved `global-metadata.dat` and native registration structures to map the class-reference slot to a TypeDef/static-field layout, then identify its `.cctor` and static-field writers.
