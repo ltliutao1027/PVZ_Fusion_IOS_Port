@@ -118,6 +118,19 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void CoffeeBean_RejectsGraveBusterBecauseItIsNotInNativeMushroomSet()
+        {
+            PVZGridPlacementCellState cell = Cell();
+            PVZGridPlacementOccupant graveBuster = Plant(11);
+            graveBuster.NativeState80 = true;
+            cell.Occupants.Add(graveBuster);
+
+            Assert.IsFalse(PVZPlantPlacementCatalog.IsMushroom(11));
+            Assert.AreEqual(PVZGridPlacementStatus.RejectedByRecoveredOccupancyGate,
+                _resolver.Analyze(1, 1, 35, cell, null, false).Status);
+        }
+
+        [Test]
         public void GridTypeTwoSpecialPlant_RequiresBothQueriesEmpty()
         {
             PVZGridPlacementCellState cell = Cell(gridType: 2);
