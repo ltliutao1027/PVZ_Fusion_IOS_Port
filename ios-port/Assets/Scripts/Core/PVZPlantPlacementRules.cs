@@ -52,6 +52,46 @@ namespace PVZFusion.IOSPort.Core
         }
 
         /// <summary>
+        /// Native Grid.OccupiesCell: an entity occupies a cell only while
+        /// present, not dying, and not off-ground.
+        /// </summary>
+        public static bool OccupiesCell(bool hasPlant, bool isDying, bool isOffGround)
+        {
+            return hasPlant && !isDying && !isOffGround;
+        }
+
+        /// <summary>
+        /// Native GetPlantOnLayer predicate: excludes both the ignored and
+        /// moving entities, requires cell occupancy, then compares place layer.
+        /// </summary>
+        public static bool MatchesLayerOccupant(
+            int plantType, int targetLayer, bool isIgnored, bool isMoving,
+            bool hasPlant, bool isDying, bool isOffGround)
+        {
+            return !isIgnored && !isMoving &&
+                OccupiesCell(hasPlant, isDying, isOffGround) &&
+                (int)GetPlaceLayer(plantType) == targetLayer;
+        }
+
+        /// <summary>
+        /// Native GetNormalPlant predicate accepts Land and Water layers only.
+        /// </summary>
+        public static bool MatchesNormalPlantOccupant(
+            int plantType, bool isIgnored, bool isMoving,
+            bool hasPlant, bool isDying, bool isOffGround)
+        {
+            int layer = (int)GetPlaceLayer(plantType);
+            return !isIgnored && !isMoving &&
+                OccupiesCell(hasPlant, isDying, isOffGround) && layer < 2;
+        }
+
+        /// <summary>
+        /// Native GetSupportPlant checks LilyPad layer first, then Pot layer.
+        /// </summary>
+        public static int GetFirstSupportLayer() { return 5; }
+        public static int GetSecondSupportLayer() { return 3; }
+
+        /// <summary>
         /// Native IsMushroom: 8-15, plus 24, 31 and 42.
         /// </summary>
         public static bool IsMushroom(int plantType)
