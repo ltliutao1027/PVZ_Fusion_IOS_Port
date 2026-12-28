@@ -117,6 +117,77 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void RecoveredLevel1SceneValues_MapTenByFiveBoard()
+        {
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 10, 5, 1f, 1.2f);
+
+            Assert.AreEqual(new Vector3(0.5f, -0.6f, 0f), layout.GetCellCenter(0, 0));
+            Assert.AreEqual(new Vector3(9.5f, -5.4f, 0f), layout.GetCellCenter(9, 4));
+
+            Vector2Int grid;
+            Assert.IsTrue(layout.TryGetGridFromPosition(new Vector3(9.99f, -5.99f, 0f), out grid));
+            Assert.AreEqual(new Vector2Int(9, 4), grid);
+            Assert.IsFalse(layout.TryGetGridFromPosition(new Vector3(10f, -6f, 0f), out grid));
+        }
+
+        [Test]
+        public void ScreenProjection_UsesRecoveredGridStartPlane()
+        {
+            GameObject cameraObject = new GameObject("Projection Test Camera");
+            try
+            {
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.pixelRect = new Rect(0f, 0f, 100f, 100f);
+                cameraObject.transform.position = new Vector3(0f, 0f, -10f);
+                cameraObject.transform.rotation = Quaternion.identity;
+
+                PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                    Vector3.zero, Vector3.right, Vector3.down, 10, 5, 1f, 1.2f);
+
+                Vector2Int grid;
+                Assert.IsTrue(PVZGridScreenProjection.TryGetGridFromScreenPoint(
+                    camera, new Vector2(50f, 50f), layout, out grid));
+                Assert.AreEqual(new Vector2Int(0, 0), grid);
+            }
+            finally
+            {
+                Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
+        public void BoardRuntimeHost_UsesRecoveredGridLayoutForScreenProjection()
+        {
+            GameObject boardObject = new GameObject("Board Runtime Host Test");
+            GameObject cameraObject = new GameObject("Board Runtime Camera");
+            try
+            {
+                PVZBoardRuntimeHost host = boardObject.AddComponent<PVZBoardRuntimeHost>();
+                host.ConfigureGridLayout(
+                    Vector3.zero, Vector3.right, Vector3.down,
+                    new Vector2Int(10, 5), 1f, 1.2f);
+
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.pixelRect = new Rect(0f, 0f, 100f, 100f);
+                cameraObject.transform.position = new Vector3(0f, 0f, -10f);
+                cameraObject.transform.rotation = Quaternion.identity;
+
+                Vector2Int grid;
+                Assert.IsTrue(host.TryGetGridFromScreenPoint(
+                    camera, new Vector2(50f, 50f), out grid));
+                Assert.AreEqual(new Vector2Int(0, 0), grid);
+            }
+            finally
+            {
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(boardObject);
+            }
+        }
+
+        [Test]
         public void NonFiniteWidths_AreRejected()
         {
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>
