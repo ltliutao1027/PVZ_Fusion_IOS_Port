@@ -1,6 +1,6 @@
 # NewPVZ BoardInput touch dispatch contract
 
-This document defines the evidence boundary for replacing Android pointer lifecycle with iOS touch input. It does not claim that the current port implements the input modes.
+This document defines the evidence boundary for replacing Android pointer lifecycle with iOS touch input. The current port has a partial Shovel/Fertilizer click dispatcher; it does not yet reproduce the complete native BoardInput lifecycle.
 
 ## Recovered mode values
 
@@ -33,8 +33,8 @@ This document defines the evidence boundary for replacing Android pointer lifecy
 
 ## Current port implementation boundary
 
-PVZBoardInputRuntime currently models the enum and the None transition used by the recovered board-defeat flow. It does not yet implement the six concrete input modes, active-input callback dispatch, touch lifecycle, card selection, or placement preview. The existing grid placement resolver/service is a data-layer transaction, not a replacement for Unity scene BoardInput and PlacementPreview.
+PVZBoardInputRuntime now accepts all recovered enum values and retains the active context. PVZBoardToolInputDispatcher is wired into the reconstructed board scene and implements a shared screen-click path for Shovel and Fertilizer: UI-layer-5 blocking, camera-to-grid projection, same-board live plant lookup, mode reset, shovel death notification, and an injected fertilizer effect callback. The board keeps a live registry of plant runtime hosts by anchor cell. This remains a partial adapter: no native BoardInput.OnUpdate loop, card selection, drag/touch lifecycle, original tool cooldown/effect prefab, multi-cell occupancy, or six-mode parity is claimed. Planting, Planting_zombie, Glove, and FusionShortcut remain unimplemented. The existing grid placement resolver/service is a data-layer transaction, not a replacement for Unity scene PlacementPreview.
 
 ## Next implementation gate
 
-Before connecting touch events to scene objects, recover the cached NewPVZ board-plane owner and remaining placement-preview state/availability gates. Then implement a platform-neutral pointer event interface and six explicit input-mode handlers, preserving separate native entry paths. Validate mode transitions and pointer-to-placement behavior with deterministic tests before scene wiring.
+Next, recover the remaining Shovel/Fertilizer effect details and implement Glove as its own grab/move state machine. In parallel, recover the cached NewPVZ board-plane owner and remaining placement-preview state/availability gates; then implement Planting, Planting_zombie, and FusionShortcut as distinct handlers. Finally add a native-style active-input update/touch lifecycle and test it in Unity Editor before device validation.
