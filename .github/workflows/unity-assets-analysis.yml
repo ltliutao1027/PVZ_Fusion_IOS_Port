@@ -1,6 +1,10 @@
 name: Unity asset extraction analysis
 
 on:
+  push:
+    paths:
+      - '.github/workflows/unity-assets-analysis.yml'
+      - 'scripts/extract_camera_animation_binding_inventory.py'
   workflow_dispatch:
     inputs:
       release_tag:
