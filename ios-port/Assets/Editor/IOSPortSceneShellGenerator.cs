@@ -102,6 +102,7 @@ public static class IOSPortSceneShellGenerator
         boardRuntime.ConfigureGridLayout(
             Vector3.zero, Vector3.right, Vector3.down,
             new Vector2Int(10, 5), 1f, 1.2f);
+        boardRuntime.SetRuntimeState(PVZBoardStatus.InGame, false);
         var toolInput = gameApp.AddComponent<PVZBoardToolInputDispatcher>();
         toolInput.Board = boardRuntime;
         toolInput.WorldCamera = camera;
