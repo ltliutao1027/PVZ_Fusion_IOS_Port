@@ -74,7 +74,8 @@ namespace PVZFusion.IOSPort.Core
             if (!target.SetPlantType(resolvedPlantType))
                 return false;
 
-            target.Board = Board;
+            if (Board != null)
+                target.Board = Board;
             if (!target.SetGridPosition(destinationColumn, destinationRow))
                 return false;
 
