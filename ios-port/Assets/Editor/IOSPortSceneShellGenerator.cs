@@ -95,7 +95,10 @@ public static class IOSPortSceneShellGenerator
 
         CreateEventSystem(Vector3.zero);
         var gameApp = new GameObject("GameAPP");
-        gameApp.AddComponent<PVZBoardRuntimeHost>();
+        var boardRuntime = gameApp.AddComponent<PVZBoardRuntimeHost>();
+        boardRuntime.ConfigureGridLayout(
+            Vector3.zero, Vector3.right, Vector3.down,
+            new Vector2Int(10, 5), 1f, 1.2f);
         CreateCanvas("Canvas", false);
         AddReconstructionNotice("Canvas", "Board hierarchy reconstructed from serialized evidence. Original gameplay scripts and asset links pending.");
 
