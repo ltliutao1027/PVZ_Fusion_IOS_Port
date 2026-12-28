@@ -254,6 +254,33 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        [Test]
+        public void BoardHealthDisplayRuntime_UnregistersTargetAndDropsPendingRefresh()
+        {
+            GameObject ownerObject = new GameObject("health-display-unregister-owner");
+            RecordingHealthTarget target = new RecordingHealthTarget();
+            object entity = new object();
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                Assert.IsTrue(owner.RegisterTarget(entity, target));
+                Assert.IsTrue(owner.MarkDirty(target));
+
+                Assert.IsTrue(owner.UnregisterTarget(entity));
+                Assert.IsFalse(owner.UnregisterTarget(entity));
+                Assert.AreEqual(0, owner.TargetCount);
+                Assert.AreEqual(0, owner.DirtyCount);
+                Assert.AreEqual(1, target.DetachCalls);
+                Assert.AreEqual(1, target.HideCalls);
+                Assert.AreEqual("Detach,Hide", target.CallOrder);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ownerObject);
+            }
+        }
+
         public void BoardHealthDisplayTarget_QueuesRefreshAndUnsubscribesOnDispose()
         {
             GameObject entityObject = new GameObject("health-target-entity");

@@ -145,6 +145,35 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Removes one entity's display target using the native unregister order:
+        /// detach source listeners, hide its view, then discard pending refresh work.
+        /// Pool recycling is intentionally left to a verified prefab-backed consumer.
+        /// </summary>
+        public bool UnregisterTarget(object entity)
+        {
+            if (_disposed || entity == null) return false;
+            IPVZBoardHealthDisplayTargetRuntime target;
+            if (!_targets.TryGetValue(entity, out target)) return false;
+
+            _targets.Remove(entity);
+            PVZBoardHealthDisplayTargetRuntime typedTarget = target as PVZBoardHealthDisplayTargetRuntime;
+            if (typedTarget != null)
+            {
+                Action refreshHandler;
+                if (_refreshHandlers.TryGetValue(typedTarget, out refreshHandler))
+                {
+                    typedTarget.RefreshRequested -= refreshHandler;
+                    _refreshHandlers.Remove(typedTarget);
+                }
+            }
+
+            _dirty.Remove(target);
+            target.Detach();
+            target.Hide();
+            return true;
+        }
+
         public bool TryDequeueDirty(out IPVZBoardHealthDisplayTargetRuntime target)
         {
             target = null;
