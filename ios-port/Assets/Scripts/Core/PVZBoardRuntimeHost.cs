@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
@@ -43,6 +44,9 @@ namespace PVZFusion.IOSPort.Core
         public PVZBoardInputRuntime BoardInput { get; private set; }
         public PVZGridSpatialLayout GridLayout { get; private set; }
         public PVZLevelDataRuntime LevelData { get; set; }
+
+        private readonly List<PVZPlantEntityRuntimeHost> _plantRuntimeEntities =
+            new List<PVZPlantEntityRuntimeHost>();
 
         public PVZBoardStatus Status { get; private set; }
         public bool IsExiting { get; private set; }
@@ -102,6 +106,38 @@ namespace PVZFusion.IOSPort.Core
             GridLayout = new PVZGridSpatialLayout(
                 gridStart, columnDirection, rowDirection,
                 gridSize.x, gridSize.y, columnWidth, rowWidth);
+        }
+
+        public void RegisterPlantRuntime(PVZPlantEntityRuntimeHost plant)
+        {
+            if (plant != null && !_plantRuntimeEntities.Contains(plant))
+                _plantRuntimeEntities.Add(plant);
+        }
+
+        public void UnregisterPlantRuntime(PVZPlantEntityRuntimeHost plant)
+        {
+            if (plant != null)
+                _plantRuntimeEntities.Remove(plant);
+        }
+
+        public bool TryGetPlantAtCell(int column, int row, out PVZPlantEntityRuntimeHost plant)
+        {
+            for (int i = _plantRuntimeEntities.Count - 1; i >= 0; i--)
+            {
+                PVZPlantEntityRuntimeHost candidate = _plantRuntimeEntities[i];
+                if (candidate == null || candidate.IsRemoved || candidate.IsDead || candidate.Board != this)
+                {
+                    _plantRuntimeEntities.RemoveAt(i);
+                    continue;
+                }
+                if (candidate.TheColumn == column && candidate.TheRow == row)
+                {
+                    plant = candidate;
+                    return true;
+                }
+            }
+            plant = null;
+            return false;
         }
 
         public bool TryGetGridFromScreenPoint(Camera camera, Vector2 screenPoint, out Vector2Int grid)
@@ -188,6 +224,7 @@ namespace PVZFusion.IOSPort.Core
         {
             DefeatTransitionRequested = null;
             DefeatEffects = null;
+            _plantRuntimeEntities.Clear();
             BoardInput = null;
             GridLayout = null;
             LevelData = null;
