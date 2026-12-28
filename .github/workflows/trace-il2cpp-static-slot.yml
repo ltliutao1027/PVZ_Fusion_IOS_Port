@@ -83,12 +83,12 @@ jobs:
       - name: Extract complete native method bodies
         run: |
           python3 -m py_compile scripts/extract_il2cpp_method_bodies.py
-          python3 scripts/extract_il2cpp_method_bodies.py \\
-            --binary "$IL2CPP_BINARY" \\
-            --dump work/il2cpp-dump/dump.cs \\
-            --rva 0x3EF8958 \\
-            --rva 0x3EF9ABC \\
-            --rva 0x3F3F934 \\
+          python3 scripts/extract_il2cpp_method_bodies.py \
+            --binary "$IL2CPP_BINARY" \
+            --dump work/il2cpp-dump/dump.cs \
+            --rva 0x3EF8958 \
+            --rva 0x3EF9ABC \
+            --rva 0x3F3F934 \
             --output static-slot-method-bodies.txt
           test -s static-slot-method-bodies.txt
 
