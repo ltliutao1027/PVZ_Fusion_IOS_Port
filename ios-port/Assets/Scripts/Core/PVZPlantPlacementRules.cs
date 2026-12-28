@@ -35,6 +35,7 @@ namespace PVZFusion.IOSPort.Core
             switch (plantType)
             {
                 case 16: // LilyPad
+                    return PlaceLayer.LilyPad;
                 case 19: // TangleKelp
                 case 24: // SeaShroom
                 case 43: // Cattail
