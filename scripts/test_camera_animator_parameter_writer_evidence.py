@@ -38,6 +38,14 @@ class CameraAnimatorParameterWriterTests(unittest.TestCase):
         self.assertEqual(caller["idle_callsite"], "0x3F469C8")
         self.assertIn("first", caller["order"])
 
+    def test_camera_local_position_curve_candidate_is_evidence_backed(self):
+        inventory = json.loads((ROOT / "ios-port/docs/CAMERA_ANIMATION_BINDING_INVENTORY.json").read_text(encoding="utf-8"))
+        candidate = inventory["curve_property_candidate"]
+        self.assertEqual(candidate["property"], "Transform.localPosition (x, y, z)")
+        self.assertEqual(candidate["mapping_candidate"], {"curve_index_0": "localPosition.x", "curve_index_1": "localPosition.y", "curve_index_2": "localPosition.z"})
+        self.assertIn("not yet Unity Editor verified", candidate["confidence"])
+        self.assertTrue(any("serialized level1 Camera/Main Camera local position" in item for item in candidate["basis"]))
+
     def test_android_rvas_are_not_ios_addresses(self):
         self.assertIn("not iOS addresses", self.data["source"]["note"])
 
