@@ -168,7 +168,7 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         private static PVZRuntimePlantRecord GetOnlyRecord(
-            PVZRuntimePlantAdapter adapter, PVZPlantHandle handle)
+            PVZRuntimePlantAdapter adapter, PVZBoardPlantHandle handle)
         {
             PVZRuntimePlantRecord record;
             Assert.IsTrue(adapter.TryGetRecord(handle, out record));
