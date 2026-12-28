@@ -169,3 +169,17 @@ This also explains the exact offsets previously seen in `GridManager..ctor`: sta
 **Supersedes the earlier interpretation** that slot `0x4E7B918` identified a custom shared geometry provider or a cached Plane object. The slot is now conclusively mapped to UnityEngine.Vector3 TypeInfo. The exact Vector3 static member(s) consumed by the projection and preview methods, and the construction/source of the Plane coefficients, still require full instruction-window decoding. Do not infer a specific plane normal or scene Transform from this TypeInfo mapping alone.
 
 Next step: extract the complete native bodies for `GridManager.TryGetGridFromScreenPoint`, `GridManager..ctor`, and `PlacementPreview.UpdateMouseSize` with their literal static-data offsets; then trace the actual `Plane` constructor/assignment and its scene owner separately. The slot owner question is resolved; the plane-source question is not.
+
+
+### Projection plane source resolved by full ARM64 instruction flow (2026-12-28)
+
+A direct disassembly of the preserved `libil2cpp.so` at `GridManager.TryGetGridFromScreenPoint` (RVA `0x3EF8958`) resolves the earlier plane-source uncertainty:
+
+- The method reads `UnityEngine.Vector3.forwardVector` from `Vector3` static data offset `0x48` (three floats at `0x48/0x4C/0x50`), normalizes it when its magnitude exceeds the Unity epsilon threshold, and uses it as the plane normal. This is the +Z axis.
+- The fallback branch reads `Vector3.zeroVector` at static offset `0x00`; it is only reached when the normal magnitude is below the threshold.
+- The method reads the current `GridManager.gridStart` instance vector (field offset `0x38`, components at `0x38/0x3C/0x40`) and combines it with the camera ray origin/direction.
+- The floating-point sequence computes the ray/plane intersection parameter as `t = dot(normal, gridStart - rayOrigin) / dot(normal, rayDirection)`, then rejects non-positive `t`. Thus the plane is defined at runtime by the configured `gridStart` point and the +Z normal; there is no evidence here of a separately cached `Plane` instance or a scene Transform supplying hidden plane coefficients.
+
+This supersedes the older notes that described a cached managed Plane object and an unresolved external plane owner. The remaining scene-data task is to recover the actual serialized `GridManager.gridStart` value and verify the NewPVZ scene's camera orientation/depth against it; do not hard-code a numeric Z coordinate without the scene serialization.
+
+The same native constructor evidence confirms defaults of `gridStart = Vector3.zero`, `columnDirection = Vector3.right`, and `rowDirection = Vector3.down`. These are constructor defaults, not proof that the scene leaves the serialized fields unchanged.
