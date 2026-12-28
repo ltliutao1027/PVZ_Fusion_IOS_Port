@@ -84,3 +84,5 @@ Implemented in `PVZBoardToolInputDispatcher` and wired into the reconstructed Ne
 - The scene shell generator binds the dispatcher to the recovered board, Main Camera, and EventSystem.
 
 Editor tests cover shovel death/mode reset, fertilizer handler requirement and success, UI-blocked input, cross-board target rejection, missing health state, and cancellation. Static CI contract checks verify the native gates and scene wiring. These are source-level tests; a Unity Editor execution and device input test are still outstanding.
+
+- The board now owns a live `PVZPlantEntityRuntimeHost` registry. Assigning a plant's `Board` registers it; changing boards or removing/destroying the plant unregisters it. The dispatcher uses an injected resolver when supplied, otherwise it queries this registry by the projected cell. This provides a real default target path in the reconstructed scene, but currently indexes each plant's anchor cell only; native multi-cell occupancy and overlap ordering still need parity work.
