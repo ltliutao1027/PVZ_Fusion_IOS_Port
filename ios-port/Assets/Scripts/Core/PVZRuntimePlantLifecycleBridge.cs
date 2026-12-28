@@ -17,6 +17,7 @@ namespace PVZFusion.IOSPort.Core
         private PVZPlantEntityRuntimeHost _entityHost;
 
         public PVZRuntimePlantRecord Record { get { return _record; } }
+        public PVZPlantEntityRuntimeHost EntityHost { get { return _entityHost; } }
         public bool IsRegistered { get { return _record != null; } }
 
         /// <summary>
