@@ -141,3 +141,31 @@ The optimized isolated scan completed successfully from the preserved native bin
 This scan still does **not** identify the declaring TypeDef, static field name, or the code that writes/initializes the static data. The current report contains method names and short instruction windows only; it does not include the full Il2CppDumper metadata outputs needed for a static-field owner resolution. Do not promote the shared-provider conclusion to a concrete managed owner yet.
 
 Next step: extend the isolated workflow artifact to preserve `dump.cs`, `script.json`, and `il2cpp.h` alongside the xref report. Use those outputs with the preserved `global-metadata.dat` and native registration structures to map the class-reference slot to a TypeDef/static-field layout, then identify its `.cctor` and static-field writers.
+
+
+### Static slot owner resolution correction (2026-12-28, run #3 artifact)
+
+The expanded artifact now includes the Il2CppDumper `script.json`, `dump.cs`, and `il2cpp.h`. Combining `script.json` with the ELF dynamic relocation table resolves the previously unnamed slot:
+
+- Image-relative slot `0x4E7B918` has an `R_AARCH64_RELATIVE` relocation whose addend is `0x4FBCC88`.
+- Il2CppDumper `script.json` identifies address `0x4FBCC88` as `UnityEngine.Vector3_TypeInfo` (`UnityEngine_Vector3_c*`).
+- Therefore `0x4E7B918` is the global TypeInfo pointer for `UnityEngine.Vector3`, not a NewPVZ-owned geometry provider and not a pointer to a cached managed `Plane` object.
+- In the native sequences, dereferencing the TypeInfo pointer and then reading offset `0xB8` accesses the IL2CPP class's `static_fields` pointer. It is not evidence of a `Plane` instance field at offset `0xB8`.
+
+The managed declaration for `UnityEngine.Vector3` (TypeDefIndex 11341) confirms these static readonly fields and offsets in its static data:
+- `zeroVector`: `0x00`
+- `oneVector`: `0x0C`
+- `upVector`: `0x18`
+- `downVector`: `0x24`
+- `leftVector`: `0x30`
+- `rightVector`: `0x3C`
+- `forwardVector`: `0x48`
+- `backVector`: `0x54`
+- `positiveInfinityVector`: `0x60`
+- `negativeInfinityVector`: `0x6C`
+
+This also explains the exact offsets previously seen in `GridManager..ctor`: static-data reads at `0x00`, `0x3C`, and `0x24` correspond to `Vector3.zero`, `Vector3.right`, and `Vector3.down`. The constructor's default grid basis is therefore supported as zero origin, +X column direction, and -Y row direction (serialized scene values may still override these fields).
+
+**Supersedes the earlier interpretation** that slot `0x4E7B918` identified a custom shared geometry provider or a cached Plane object. The slot is now conclusively mapped to UnityEngine.Vector3 TypeInfo. The exact Vector3 static member(s) consumed by the projection and preview methods, and the construction/source of the Plane coefficients, still require full instruction-window decoding. Do not infer a specific plane normal or scene Transform from this TypeInfo mapping alone.
+
+Next step: extract the complete native bodies for `GridManager.TryGetGridFromScreenPoint`, `GridManager..ctor`, and `PlacementPreview.UpdateMouseSize` with their literal static-data offsets; then trace the actual `Plane` constructor/assignment and its scene owner separately. The slot owner question is resolved; the plane-source question is not.
