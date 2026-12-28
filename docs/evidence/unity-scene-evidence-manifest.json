@@ -1,0 +1,175 @@
+{
+  "schema": "pvz-fusion-unity-scene-evidence/v1",
+  "provenance": {
+    "apk": "PVZ_Fusion_4.2_AZ.apk",
+    "archive_member": "assets/bin/Data/data.unity3d",
+    "data_unity3d_sha256": "4e2894a9d54275730b10a07f108689824ac5b50f15dbb1bc177be89d28955654",
+    "extractor": "UnityPy 1.25.4",
+    "workflow_run_id": 52217867465,
+    "artifact_id": 18017664834,
+    "report": "unity-scene-serialized-object-report.json",
+    "note": "Evidence snapshot from original serialized scene files level0 and level1; not a reconstructed Unity YAML scene."
+  },
+  "scene_files": [
+    "level0",
+    "level1"
+  ],
+  "scene_object_count": 73,
+  "object_type_counts": {
+    "MonoBehaviour": 24,
+    "GameObject": 13,
+    "Transform": 10,
+    "AudioSource": 3,
+    "Canvas": 3,
+    "RectTransform": 3,
+    "Camera": 2,
+    "AudioListener": 2,
+    "RenderSettings": 2,
+    "LightmapSettings": 2,
+    "NavMeshSettings": 2,
+    "CanvasGroup": 2,
+    "Rigidbody2D": 1,
+    "ParticleSystem": 1,
+    "ParticleSystemRenderer": 1,
+    "SpriteRenderer": 1,
+    "Animator": 1
+  },
+  "pptr_reference_count": 203,
+  "scenes": {
+    "level0": {
+      "object_count": 47,
+      "game_objects": [
+        {
+          "path_id": 1,
+          "name": "ScreenShine",
+          "active": true
+        },
+        {
+          "path_id": 2,
+          "name": "EventSystem",
+          "active": true
+        },
+        {
+          "path_id": 3,
+          "name": "Canvas",
+          "active": true
+        },
+        {
+          "path_id": 4,
+          "name": "Prelude",
+          "active": true
+        },
+        {
+          "path_id": 5,
+          "name": "Main Camera",
+          "active": true
+        },
+        {
+          "path_id": 6,
+          "name": "GameAPP",
+          "active": true
+        },
+        {
+          "path_id": 7,
+          "name": "BlackMask",
+          "active": true
+        },
+        {
+          "path_id": 8,
+          "name": "CanvasUp",
+          "active": true
+        }
+      ],
+      "external_references": [
+        "globalgamemanagers.assets",
+        "unity default resources",
+        "sharedassets0.assets"
+      ]
+    },
+    "level1": {
+      "object_count": 26,
+      "game_objects": [
+        {
+          "path_id": 1,
+          "name": "Camera",
+          "active": true
+        },
+        {
+          "path_id": 2,
+          "name": "EventSystem",
+          "active": true
+        },
+        {
+          "path_id": 3,
+          "name": "Main Camera",
+          "active": true
+        },
+        {
+          "path_id": 4,
+          "name": "GameAPP",
+          "active": true
+        },
+        {
+          "path_id": 5,
+          "name": "Canvas",
+          "active": true
+        }
+      ],
+      "external_references": [
+        "globalgamemanagers.assets",
+        "sharedassets1.assets",
+        "unity default resources",
+        "resources.assets"
+      ],
+      "mono_behaviours": [
+        {
+          "path_id": 20,
+          "game_object_path_id": 3,
+          "script": "UniversalAdditionalCameraData",
+          "script_file_id": 1,
+          "script_path_id": 2826,
+          "read_status": "read_check_disabled"
+        },
+        {
+          "path_id": 21,
+          "game_object_path_id": 3,
+          "script": "CameraControl",
+          "script_file_id": 1,
+          "script_path_id": 3203,
+          "read_status": "read"
+        },
+        {
+          "path_id": 22,
+          "game_object_path_id": 4,
+          "script": "GameAPP",
+          "script_file_id": 1,
+          "script_path_id": 876,
+          "read_status": "read"
+        },
+        {
+          "path_id": 23,
+          "game_object_path_id": 4,
+          "script": "InputManager",
+          "script_file_id": 1,
+          "script_path_id": 2307,
+          "read_status": "read"
+        },
+        {
+          "path_id": 24,
+          "game_object_path_id": 4,
+          "script": "GridManager",
+          "script_file_id": 1,
+          "script_path_id": 3994,
+          "read_status": "read_check_disabled",
+          "raw_size_bytes": 196,
+          "raw_hex": "00000000040000000000000001000000010000009a0f000000000000000000000400000033000000000000000000000000000000000000000000803f000000000000000000000000000080bf000000000a000000050000000000803f9a99993f04000000fed4000000000000010000009b78313ff6f5753fa09e9e3ee9e8683e295c0f3e0e2db23e295c8f3db7b6b63eec51b83d8fc2f53d295c8f3e9a99993db81e853e000000000000803f9a99593f295c8f3e0000803fcdcc4c3d8fc2f53dd08affff"
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "This manifest preserves scene object identities, names, script references, and the raw GridManager payload; it does not contain a complete Unity scene serialization or referenced asset bytes.",
+    "GridManager's 196-byte payload is retained as raw bytes because the initial typed read was incomplete; semantic decoding remains pending.",
+    "External references must be resolved against the matching serialized asset files before generating portable Unity YAML."
+  ]
+}
