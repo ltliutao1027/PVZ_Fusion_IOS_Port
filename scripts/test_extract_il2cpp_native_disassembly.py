@@ -39,6 +39,14 @@ FIXTURE = """namespace Game
         public void Notice(NoticeType noticeType) { }
     }
 
+    public class ObjectPool<T>
+    {
+        // RVA: 0x003F20000
+        public T Get() { }
+        // RVA: 0x003F20040
+        public void Release(T item) { }
+    }
+
     public class UnrelatedManager
     {
         // RVA: 0x00111111
@@ -64,6 +72,12 @@ def main():
     assert methods[3]["rva"] == 0x003F0B380
     assert methods[4]["type"] == "GameEntity"
     assert methods[4]["rva"] == 0x003F1E000
+    assert methods[5]["type"] == "ObjectPool"
+    assert methods[5]["rva"] == 0x003F20000
+    assert "Get()" in methods[5]["signature"]
+    assert methods[6]["type"] == "ObjectPool"
+    assert methods[6]["rva"] == 0x003F20040
+    assert "Release" in methods[6]["signature"]
     segments = [
         {"p_type": "PT_LOAD", "p_vaddr": 0x1000, "p_filesz": 0x2000, "p_offset": 0x400},
         {"p_type": "PT_LOAD", "p_vaddr": 0x5000, "p_filesz": 0x100, "p_offset": 0x3000},
