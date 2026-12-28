@@ -39,7 +39,15 @@ class CameraAnimatorParameterWriterTests(unittest.TestCase):
         self.assertIn("first", caller["order"])
 
     def test_android_rvas_are_not_ios_addresses(self):
-        self.assertTrue(any("not iOS addresses" in x for x in self.data["limitations"]))
+        self.assertIn("not iOS addresses", self.data["source"]["note"])
+
+    def test_reset_anim_replaces_linked_cancellation_source(self):
+        lifecycle = self.data["methods"]["reset_anim"]["cancellation_lifecycle"]
+        self.assertEqual(lifecycle["old_source_cancel"]["rva"], "0x3ED0E10")
+        self.assertEqual(lifecycle["old_source_dispose"]["rva"], "0x3ED1204")
+        self.assertEqual(lifecycle["board_destroy_token"]["rva"], "0x44FED30")
+        self.assertEqual(lifecycle["linked_source_create"]["rva"], "0x3ED1F54")
+        self.assertEqual(lifecycle["new_source_stored_field_offset"], "0x30")
 
 if __name__ == "__main__":
     unittest.main()
