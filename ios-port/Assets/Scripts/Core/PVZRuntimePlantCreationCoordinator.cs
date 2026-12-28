@@ -96,6 +96,18 @@ namespace PVZFusion.IOSPort.Core
                     return false;
                 }
 
+                PVZPlantEntityRuntimeHost replacedEntityHost =
+                    replacedBridge == null ? null : replacedBridge.EntityHost;
+                if (replacedEntityHost != null &&
+                    !replacedEntityHost.TryCopyResolvedRuntimeSnapshotTo(
+                        entityHost, analysis.ResolvedPlantType,
+                        analysis.AnalyzedColumn, analysis.AnalyzedRow))
+                {
+                    error = "Recovered state could not be transferred to the staged replacement.";
+                    Object.Destroy(created);
+                    return false;
+                }
+
                 if (!_adapter.TryCommitPlacement(
                     worldPosition, analysis, out committedRecord))
                 {
