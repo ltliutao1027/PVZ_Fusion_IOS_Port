@@ -136,6 +136,74 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TryCommitAndInstantiate_FusionCopiesRecoveredRuntimeSnapshot()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(
+                new[] { new PVZFusionRecipe { incoming = 1, existing = 0, result = 1000 } },
+                out board);
+            GameObject oldObject = new GameObject("OldPlantWithRuntimeState");
+            GameObject prefab = new GameObject("InjectedFusionPrefabWithState");
+            GameObject instance = null;
+            try
+            {
+                Vector3 position = new Vector3(2.2f, -1.2f, 0f);
+                oldObject.transform.position = position;
+                PVZPlantEntityRuntimeHost oldHost =
+                    oldObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(oldHost.SetPlantType(0));
+                Assert.IsTrue(oldHost.SetGridPosition(2, 1));
+                Assert.IsTrue(oldHost.SetRuntimeState(
+                    true, false, false, true,
+                    true, false, true,
+                    true, 65f, 100f));
+
+                PVZRuntimePlantLifecycleBridge oldBridge =
+                    oldObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                Assert.IsTrue(oldBridge.Initialize(adapter, 0));
+                Assert.IsTrue(oldBridge.BindEntityLifecycle(oldHost));
+
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    position, 1, 0, false, false, false, false,
+                    null, false, out analysis));
+                PVZRuntimePlantCreationCoordinator coordinator =
+                    new PVZRuntimePlantCreationCoordinator(
+                        new TestPrefabProvider(prefab, true), adapter);
+                string error;
+                Assert.IsTrue(coordinator.TryCommitAndInstantiate(
+                    position, Quaternion.identity, null, analysis, oldBridge,
+                    out instance, out error), error);
+
+                PVZPlantEntityRuntimeHost newHost =
+                    instance.GetComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsNotNull(newHost);
+                Assert.AreEqual(1000, newHost.PlantType);
+                Assert.AreEqual(2, newHost.TheColumn);
+                Assert.AreEqual(1, newHost.TheRow);
+                Assert.IsTrue(newHost.IsAsleep);
+                Assert.IsFalse(newHost.IsWakingUp);
+                Assert.IsTrue(newHost.IsOffGround);
+                Assert.IsTrue(newHost.NativeState80);
+                Assert.IsFalse(newHost.NativeState81);
+                Assert.IsTrue(newHost.NativeState82);
+                Assert.IsTrue(newHost.HasHealthComponent);
+                Assert.AreEqual(65f, newHost.CurrentHealth);
+                Assert.AreEqual(100f, newHost.MaxHealth);
+                Assert.IsFalse(oldBridge.IsRegistered);
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            }
+            finally
+            {
+                if (instance != null)
+                    Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(oldObject);
+                Object.DestroyImmediate(prefab);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
         public void TryCommitAndInstantiate_PrefabLookupFailureLeavesPlacementUncommitted()
         {
             PVZBoardPlantRegistry board;
