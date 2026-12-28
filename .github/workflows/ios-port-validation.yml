@@ -67,6 +67,9 @@ jobs:
       - name: Verify committed original Unity scene evidence manifest
         run: python3 scripts/test_unity_scene_evidence_manifest.py
 
+      - name: Verify GridManager IL2CPP field and raw payload evidence
+        run: python3 scripts/test_gridmanager_il2cpp_field_analysis.py
+
       - name: Verify serialized scene reconstruction baseline
         run: python3 scripts/test_scene_reconstruction_baseline.py
 
