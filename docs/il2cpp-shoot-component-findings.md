@@ -89,3 +89,41 @@ The combat-core inventory also recovered `Shooter` with `Tick`, `FixedUpdate`, `
 3. Recover the bullet creation and spawn dependency chain before writing the port-side projectile adapter.
 4. Add normal-update and notice dispatch contracts to the entity host with tests, preserving registration order and safe detach behavior.
 5. Implement `PVZShootComponentRuntime` only after the above contracts and serialized configuration source are explicit.
+
+
+## Follow-up: symbolic notice values and proximity-rate dependency
+
+The matching metadata dump resolves the raw notice values used above. The exact `NewPVZ.NoticeType` enum (TypeDefIndex 14320) declares:
+
+| Value | Symbol |
+|---:|---|
+| 2 | `ReadyToShoot` |
+| 3 | `StartShoot` |
+| 4 | `AnimShoot` |
+| 17 | `AnimShoot2` |
+
+Therefore the timer path in `ShootComponent.OnUpdate` sends `ReadyToShoot` (2); it does not directly call either projectile path. The component separately registers for `AnimShoot` (4) and `AnimShoot2` (17), which are delivered later through the native notice system. The animation/notice bridge between ReadyToShoot and the two animation notices must be preserved rather than collapsing all three values into one event.
+
+The matching dump also gives the exact `ProximityFireRateComponent` (TypeDefIndex 14306) data layout:
+
+| Field | Type | Offset |
+|---|---|---:|
+| `accelerationStartCells` | float | `0x18` |
+| `fullSpeedCells` | float | `0x1C` |
+| `fastestInterval` | float | `0x20` |
+| `mine` | PotatoMineComponent | `0x28` |
+| `target` | ZombieEntity | `0x30` |
+
+Its `GetCooldownRate(float baseInterval)` implementation at RVA `0x3F17C04` performs a substantial target scan and distance/rate calculation. It examines candidate zombies, filters by board/row and threat-related predicates, and maintains a selected target; it is not a simple fixed multiplier. The precise interpolation semantics and every guard still require a dedicated focused pass before implementing this as a pure formula.
+
+The native factory declaration is confirmed as:
+
+`EntityManager.CreateBullet(Board board, BulletType bulletType, int theRow, Vector3 position) -> BulletEntity` (RVA `0x3F18998`).
+
+This establishes the API and return type. Its body allocates/configures a pooled bullet, assigns board/position/row-related state, registers it with the board/entity lifecycle, and has multiple early exits. Do not treat this as a bare Instantiate call. Projectile pool acquisition/release, component attachment, and the complete post-create initialization chain remain separate implementation tasks.
+
+## Corrected implementation boundary
+
+The previous summary phrase that the two shot paths simply assign speed from `bulletSpeed` and board configuration was too broad. The instructions show several intermediate helpers, null checks, and virtual calls; only the direct field reads and explicit data flow should be encoded until those helpers are mapped. Keep `shootSound`, sound playback, target acquisition, and projectile speed behavior behind explicit unresolved interfaces rather than guessing them.
+
+Before implementing the ShootComponent adapter, the port entity host needs both variable-step `OnUpdate(dt)` dispatch and notice dispatch, because it currently exposes only fixed-step dispatch. These must use a stable component snapshot and skip detached/removed components, matching the existing fixed-step safety pattern.
