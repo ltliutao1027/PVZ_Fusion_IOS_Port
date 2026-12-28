@@ -102,9 +102,10 @@ public static class IOSPortSceneShellGenerator
         EditorSceneManager.SaveScene(scene, BoardPath);
     }
 
-    private static void CreateEventSystem()
+    private static void CreateEventSystem(Vector3 position)
     {
         var eventSystem = new GameObject("EventSystem");
+        eventSystem.transform.position = position;
         eventSystem.AddComponent<EventSystem>();
         eventSystem.AddComponent<StandaloneInputModule>();
     }
