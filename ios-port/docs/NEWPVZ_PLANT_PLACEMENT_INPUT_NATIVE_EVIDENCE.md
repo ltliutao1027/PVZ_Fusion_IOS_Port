@@ -129,3 +129,14 @@ Further ARM64 inspection recovered the per-plant predicates used by the grid hel
 These recovered predicates are now represented by pure helpers in `PVZPlantPlacementRules` and have Editor NUnit coverage. They are not yet wired to a real per-cell plant list: the current board host still has an anchor-cell registry, so multi-layer and multi-cell occupancy cannot yet be faithfully evaluated.
 
 The next gate is to finish `CanPlaceInCell` branch semantics (including terrain flags and support combinations), then implement a per-grid plant collection and only afterward wire these predicates into destination resolution.
+
+
+## IsMushroom exact-set correction (2026-12-28)
+
+The earlier abbreviated note describing this helper as types 8–15 plus 24, 31, and 42 was too broad. The final decoded native bitmask is the exact set:
+
+`8, 9, 10, 12, 13, 14, 15, 24, 31, 42`.
+
+PlantType 11 (GraveBuster) is explicitly excluded. Both `PVZPlantPlacementCatalog.IsMushroom` and the standalone `PVZPlantPlacementRules.IsMushroom` now use an explicit switch for this exact set. Editor tests cover the allowed IDs and the GraveBuster exclusion; the placement resolver also has a regression test proving CoffeeBean rejects type 11 even when the raw state bytes otherwise match.
+
+This is a correction to the abbreviated range description above, not a change to the native findings.
