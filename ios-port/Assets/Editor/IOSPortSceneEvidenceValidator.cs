@@ -79,6 +79,7 @@ namespace PVZFusion.IOSPort.Editor
             RequireRoot(scene, "GameAPP", issues);
             RequireRoot(scene, "Canvas", issues);
             RequireRoot(scene, "CanvasUp", issues);
+            RequireRootNames(scene, issues, "EventSystem", "Prelude", "Main Camera", "GameAPP", "Canvas", "CanvasUp");
 
             GameObject camera = RequireRoot(scene, "Main Camera", issues);
             if (camera != null)
@@ -87,8 +88,25 @@ namespace PVZFusion.IOSPort.Editor
                 RequireComponent<AudioListener>(camera, "Main Camera", issues);
                 RequireComponent<AudioSource>(camera, "Main Camera", issues);
                 RequireComponent<UniversalAdditionalCameraData>(camera, "Main Camera", issues);
-                RequireChild(camera.transform, "ScreenShine", issues);
-                RequireChild(camera.transform, "BlackMask", issues);
+                Transform shine = RequireChild(camera.transform, "ScreenShine", issues);
+                if (shine != null)
+                {
+                    RequireComponent<ParticleSystem>(shine.gameObject, "Main Camera/ScreenShine", issues);
+                    RequireComponent<ParticleSystemRenderer>(shine.gameObject, "Main Camera/ScreenShine", issues);
+                    if ((shine.localPosition - new Vector3(0f, 0f, 199.99481f)).sqrMagnitude > 0.0001f)
+                        issues.Add("ScreenShine local position differs from serialized evidence.");
+                    if ((shine.localScale - Vector3.one * 1.15f).sqrMagnitude > 0.0001f)
+                        issues.Add("ScreenShine local scale differs from serialized evidence.");
+                }
+                Transform mask = RequireChild(camera.transform, "BlackMask", issues);
+                if (mask != null)
+                {
+                    RequireComponent<SpriteRenderer>(mask.gameObject, "Main Camera/BlackMask", issues);
+                    if ((mask.localPosition - new Vector3(0f, 0f, 200f)).sqrMagnitude > 0.0001f)
+                        issues.Add("BlackMask local position differs from serialized evidence.");
+                    if ((mask.localScale - new Vector3(100f, 100f, 1f)).sqrMagnitude > 0.0001f)
+                        issues.Add("BlackMask local scale differs from serialized evidence.");
+                }
             }
 
             GameObject eventSystem = FindRoot(scene, "EventSystem");
@@ -98,6 +116,14 @@ namespace PVZFusion.IOSPort.Editor
                 RequireComponent<StandaloneInputModule>(eventSystem, "EventSystem", issues);
                 if ((eventSystem.transform.position - new Vector3(-18.59888f, -12.14418f, 23.94501f)).sqrMagnitude > 0.0001f)
                     issues.Add("Main EventSystem position differs from serialized evidence.");
+            }
+            GameObject prelude = FindRoot(scene, "Prelude");
+            if (prelude != null) RequireComponent<AudioSource>(prelude, "Prelude", issues);
+            GameObject mainApp = FindRoot(scene, "GameAPP");
+            if (mainApp != null)
+            {
+                RequireComponent<AudioSource>(mainApp, "GameAPP", issues);
+                RequireComponent<Rigidbody2D>(mainApp, "GameAPP", issues);
             }
             ValidateCanvas(scene, "Canvas", issues, true);
             ValidateCanvas(scene, "CanvasUp", issues, true);
@@ -174,6 +200,7 @@ namespace PVZFusion.IOSPort.Editor
                         "Glove input EventSystem", issues);
                 }
             }
+            RequireRootNames(scene, issues, "Camera", "EventSystem", "GameAPP", "Canvas");
             ValidateCanvas(scene, "Canvas", issues, false);
         }
 
@@ -252,10 +279,24 @@ namespace PVZFusion.IOSPort.Editor
             return null;
         }
 
-        private static void RequireChild(Transform parent, string childName, List<string> issues)
+        private static void RequireRootNames(Scene scene, List<string> issues, params string[] expected)
         {
-            if (parent.Find(childName) == null)
-                issues.Add(parent.name + " is missing child " + childName + ".");
+            if (!scene.IsValid() || !scene.isLoaded) return;
+            GameObject[] roots = scene.GetRootGameObjects();
+            HashSet<string> actual = new HashSet<string>();
+            for (int i = 0; i < roots.Length; i++) actual.Add(roots[i].name);
+            HashSet<string> wanted = new HashSet<string>(expected);
+            foreach (string name in wanted)
+                if (!actual.Contains(name)) issues.Add("Missing expected scene root: " + name + ".");
+            foreach (string name in actual)
+                if (!wanted.Contains(name)) issues.Add("Unexpected scene root: " + name + ".");
+        }
+
+        private static Transform RequireChild(Transform parent, string childName, List<string> issues)
+        {
+            Transform child = parent.Find(childName);
+            if (child == null) issues.Add(parent.name + " is missing child " + childName + ".");
+            return child;
         }
 
         private static void RequireComponent<T>(GameObject target, string label, List<string> issues)
