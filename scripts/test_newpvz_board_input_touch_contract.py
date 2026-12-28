@@ -58,6 +58,7 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         scene = SCENE_GENERATOR.read_text(encoding="utf-8")
         self.assertIn("AddComponent<PVZGloveInputRuntime>()", scene)
         self.assertIn("gloveInput.WorldCamera = camera", scene)
+        self.assertIn("boardRuntime.SetRuntimeState(PVZBoardStatus.InGame, false)", scene)
         board = BOARD_HOST.read_text(encoding="utf-8")
         for token in ("TryResolvePlantMove", "TryMovePlantToGrid",
                       "plant.IsBeingGrabbed", "plant.IsOffGround", "Status != PVZBoardStatus.InGame", "GridLayout.GetCellCenter",
