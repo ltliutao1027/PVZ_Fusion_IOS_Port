@@ -24,6 +24,17 @@ namespace PVZFusion.IOSPort.Core
         public bool NativeState82 { get; private set; }
 
         private bool _deathNotified;
+        private int _plantType = -1;
+
+        /// <summary>Explicit NewPVZ PlantType supplied by the prefab/data adapter; -1 means unknown.</summary>
+        public int PlantType { get { return _plantType; } }
+
+        public bool SetPlantType(int plantType)
+        {
+            if (IsRemoved || plantType < 0) return false;
+            _plantType = plantType;
+            return true;
+        }
 
         public override bool SetHealthSnapshot(bool hasHealthComponent, float currentHealth, float maxHealth)
         {
