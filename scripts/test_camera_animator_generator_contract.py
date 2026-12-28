@@ -90,7 +90,7 @@ class CameraAnimatorGeneratorContracts(unittest.TestCase):
             inventory["curve_property_candidate"]["property"],
             "Transform.localPosition (x, y, z)",
         )
-        self.assertIn("pending Unity Editor", inventory["curve_property_candidate"]["confidence"])
+        self.assertIn("not yet Unity Editor verified", inventory["curve_property_candidate"]["confidence"])
 
         constant_specs = {
             "idle": ("5f, -2.5f, -10f", True),
