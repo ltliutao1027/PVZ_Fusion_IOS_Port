@@ -30,8 +30,10 @@ namespace PVZFusion.IOSPort.Editor
                 return;
             }
 
-            Debug.LogError("[PVZ iOS] Scene evidence validation failed:\n - " +
-                string.Join("\n - ", issues.ToArray()));
+            Debug.LogError("[PVZ iOS] Scene evidence validation failed:
+ - " +
+                string.Join("
+ - ", issues.ToArray()));
         }
 
         public static List<string> ValidateAll()
@@ -96,7 +98,8 @@ namespace PVZFusion.IOSPort.Editor
             {
                 RequireComponent<EventSystem>(eventSystem, "EventSystem", issues);
                 RequireComponent<StandaloneInputModule>(eventSystem, "EventSystem", issues);
-                if ((eventSystem.transform.position - new Vector3(-18.59888f, -12.14418f, 23.94501f)).sqrMagnitude > 0.0001f)\n                    issues.Add("Main EventSystem position differs from serialized evidence.");
+                if ((eventSystem.transform.position - new Vector3(-18.59888f, -12.14418f, 23.94501f)).sqrMagnitude > 0.0001f)
+                    issues.Add("Main EventSystem position differs from serialized evidence.");
             }
             ValidateCanvas(scene, "Canvas", issues);
             ValidateCanvas(scene, "CanvasUp", issues);
@@ -120,7 +123,9 @@ namespace PVZFusion.IOSPort.Editor
                 else
                 {
                     RequireComponent<Camera>(mainCamera.gameObject, "Camera/Main Camera", issues);
-                    RequireComponent<AudioListener>(mainCamera.gameObject, "Camera/Main Camera", issues);\n                    RequireComponent<Animator>(mainCamera.gameObject, "Camera/Main Camera", issues);\n                    RequireComponent<UniversalAdditionalCameraData>(mainCamera.gameObject, "Camera/Main Camera", issues);
+                    RequireComponent<AudioListener>(mainCamera.gameObject, "Camera/Main Camera", issues);
+                    RequireComponent<Animator>(mainCamera.gameObject, "Camera/Main Camera", issues);
+                    RequireComponent<UniversalAdditionalCameraData>(mainCamera.gameObject, "Camera/Main Camera", issues);
                     if ((mainCamera.localPosition - new Vector3(5f, -2.5f, -10f)).sqrMagnitude > 0.0001f)
                         issues.Add("Board Camera/Main Camera local position differs from serialized evidence.");
                 }
@@ -149,7 +154,8 @@ namespace PVZFusion.IOSPort.Editor
             }
             RequireComponent<Canvas>(canvas, name, issues);
             RequireComponent<CanvasScaler>(canvas, name, issues);
-            RequireComponent<GraphicRaycaster>(canvas, name, issues);\n            RequireComponent<CanvasGroup>(canvas, name, issues);
+            RequireComponent<GraphicRaycaster>(canvas, name, issues);
+            RequireComponent<CanvasGroup>(canvas, name, issues);
         }
 
         private static GameObject RequireRoot(Scene scene, string name, List<string> issues)
