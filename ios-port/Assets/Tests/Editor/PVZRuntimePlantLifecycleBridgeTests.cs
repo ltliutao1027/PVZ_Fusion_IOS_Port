@@ -1,7 +1,9 @@
 using NUnit.Framework;
+using System.Text.RegularExpressions;
 using PVZFusion.IOSPort.Core;
 using PVZFusion.IOSPort.Data;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace PVZFusion.IOSPort.Tests
 {
@@ -826,6 +828,48 @@ namespace PVZFusion.IOSPort.Tests
             {
                 Object.DestroyImmediate(source);
                 Object.DestroyImmediate(staged);
+            }
+        }
+
+        [Test]
+        public void PlantRemoval_ThrowingObserverDoesNotBlockBridgeOrDeathDispatch()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject gameObject = new GameObject("ThrowingPlantRemovalObserver");
+            try
+            {
+                PVZPlantEntityRuntimeHost host =
+                    gameObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZRuntimePlantLifecycleBridge bridge =
+                    gameObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                gameObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                Assert.IsTrue(bridge.Initialize(adapter, 0));
+
+                host.Removed += delegate(PVZPlantEntityRuntimeHost ignored)
+                {
+                    throw new System.InvalidOperationException(
+                        "Intentional plant removal observer failure.");
+                };
+                Assert.IsTrue(bridge.BindEntityLifecycle(host));
+                bool diedDispatched = false;
+                host.Died += delegate(PVZPlantEntityRuntimeHost ignored)
+                {
+                    diedDispatched = true;
+                };
+
+                LogAssert.Expect(LogType.Exception,
+                    new Regex("Intentional plant removal observer failure"));
+                Assert.IsTrue(host.NotifyDeath());
+                Assert.IsTrue(host.IsRemoved);
+                Assert.IsTrue(host.IsDead);
+                Assert.IsTrue(diedDispatched);
+                Assert.IsFalse(bridge.IsRegistered);
+                Assert.AreEqual(0, adapter.RegisteredPlantCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
             }
         }
 
