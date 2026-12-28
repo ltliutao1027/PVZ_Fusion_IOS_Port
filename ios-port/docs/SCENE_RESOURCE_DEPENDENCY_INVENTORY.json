@@ -106,7 +106,7 @@
       "Camera",
       "Main Camera"
     ],
-    "next_validation": "Inspect the four Camera animation clips' binding paths and identify the script call sites that write selecting/idle Animator parameters before recreating the controller and assigning it to Main Camera."
+    "next_validation": "Inspect clip binding paths for the four Camera animation clips and identify the script call sites that write selecting/idle Animator parameters before recreating the controller and assigning it to Main Camera."
   },
   "project_wide_animation_inventory": {
     "animator_controllers": 884,
