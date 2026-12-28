@@ -78,24 +78,18 @@ def main():
     methods = module.parse_target_methods(FIXTURE)
     methods.sort(key=lambda item: item["rva"])
     assert len(methods) == 10, methods
-    assert methods[0]["type"] == "ParticleManager"
-    assert methods[0]["rva"] == 0x00123456
-    assert "CreateParticle" in methods[0]["signature"]
-    assert methods[1]["type"] == "PlantDataAsset"
-    assert methods[1]["rva"] == 0x003EFEB5C
-    assert "CreateRunTimeData" in methods[1]["signature"]
-    assert methods[2]["type"] == "PlantDataAsset"
-    assert methods[2]["rva"] == 0x003EFEE50
-    assert methods[3]["type"] == "DamageSpriteComponent"
-    assert methods[3]["rva"] == 0x003F0B380
-    assert methods[4]["type"] == "GameEntity"
-    assert methods[4]["rva"] == 0x003F1E000
-    assert methods[5]["type"] == "ObjectPool"
-    assert methods[5]["rva"] == 0x003F20000
-    assert "Get()" in methods[5]["signature"]
-    assert methods[6]["type"] == "ObjectPool"
-    assert methods[6]["rva"] == 0x003F20040
-    assert "Release" in methods[6]["signature"]
+    by_rva = {item["rva"]: item for item in methods}
+    assert by_rva[0x00123456]["type"] == "ParticleManager"
+    assert "CreateParticle" in by_rva[0x00123456]["signature"]
+    assert by_rva[0x003EFEB5C]["type"] == "PlantDataAsset"
+    assert "CreateRunTimeData" in by_rva[0x003EFEB5C]["signature"]
+    assert by_rva[0x003EFEE50]["type"] == "PlantDataAsset"
+    assert by_rva[0x003F0B380]["type"] == "DamageSpriteComponent"
+    assert by_rva[0x003F1E000]["type"] == "GameEntity"
+    assert by_rva[0x003F20000]["type"] == "ObjectPool"
+    assert "Get()" in by_rva[0x003F20000]["signature"]
+    assert by_rva[0x003F20040]["type"] == "ObjectPool"
+    assert "Release" in by_rva[0x003F20040]["signature"]
     generated = [item for item in methods if item["type"] in {"CameraControl.", "LevelManager."}]
     assert len(generated) == 3, generated
     assert {item["rva"] for item in generated} == {0x003F097D8, 0x003F09C94, 0x003F45BB4}
