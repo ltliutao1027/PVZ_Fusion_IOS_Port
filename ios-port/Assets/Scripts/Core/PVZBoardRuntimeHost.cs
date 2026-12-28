@@ -26,6 +26,8 @@ namespace PVZFusion.IOSPort.Core
     {
         public event Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost>
             DefeatTransitionRequested;
+        public event Action<PVZBoardRuntimeHost, PVZPlantEntityRuntimeHost>
+            PlantMoveCommitted;
 
         [Header("NewPVZ grid projection (recovered from level1 scene data)")]
         [SerializeField] private Vector3 gridStart = Vector3.zero;
@@ -180,7 +182,17 @@ namespace PVZFusion.IOSPort.Core
 
             plant.transform.position = newPosition;
             plant.GridLayout = GridLayout;
+
+            // A committed drag ends the grabbed state. Failed previews leave it
+            // untouched so the caller can continue dragging or choose another cell.
+            if (!plant.SetBeingGrabbed(false))
+                return false;
+
             plant.NotifyMoved(newPosition - oldPosition);
+            Action<PVZBoardRuntimeHost, PVZPlantEntityRuntimeHost> callback =
+                PlantMoveCommitted;
+            if (callback != null)
+                callback(this, plant);
             return true;
         }
 
@@ -294,6 +306,7 @@ namespace PVZFusion.IOSPort.Core
         protected void OnDestroy()
         {
             DefeatTransitionRequested = null;
+            PlantMoveCommitted = null;
             DefeatEffects = null;
             _plantRuntimeEntities.Clear();
             BoardInput = null;
