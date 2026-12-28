@@ -124,6 +124,27 @@ namespace PVZFusion.IOSPort.Core
                 _plantRuntimeEntities.Remove(plant);
         }
 
+        /// <summary>
+        /// Retires a replaced plant only after its replacement has been created
+        /// and registered by the caller. This deliberately does not destroy the
+        /// Unity object; prefab ownership and replacement construction remain a
+        /// separate, not-yet-recovered part of the native CreateResolvedPlant path.
+        /// </summary>
+        public bool TryRetireReplacedPlant(
+            PVZPlantEntityRuntimeHost replaced,
+            PVZPlantEntityRuntimeHost replacement)
+        {
+            if (replaced == null || replacement == null || replaced == replacement ||
+                replaced.Board != this || replacement.Board != this ||
+                replaced.IsRemoved || replaced.IsDead ||
+                replacement.IsRemoved || replacement.IsDead ||
+                !_plantRuntimeEntities.Contains(replaced) ||
+                !_plantRuntimeEntities.Contains(replacement))
+                return false;
+
+            return replaced.NotifyRemoved();
+        }
+
         public bool TryGetPlantAtCell(int column, int row, out PVZPlantEntityRuntimeHost plant)
         {
             for (int i = _plantRuntimeEntities.Count - 1; i >= 0; i--)
