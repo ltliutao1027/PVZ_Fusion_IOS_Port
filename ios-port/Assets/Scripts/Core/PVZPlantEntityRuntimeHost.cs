@@ -54,6 +54,7 @@ namespace PVZFusion.IOSPort.Core
             if (IsRemoved || IsDead || (value && IsBeingGrabbed))
                 return false;
             IsBeingGrabbed = value;
+            NativeState82 = value;
             PublishStateChanged();
             return true;
         }
