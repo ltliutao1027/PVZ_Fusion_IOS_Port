@@ -10,6 +10,7 @@ on:
       - "scripts/test_extract_il2cpp_method_bodies.py"
       - "scripts/lookup_il2cpp_rva_references.py"
       - "scripts/test_lookup_il2cpp_rva_references.py"
+      - "scripts/test_bullet_pool_native_contract.py"
       - ".github/workflows/il2cpp-dump.yml"
   workflow_dispatch:
     inputs:
@@ -153,6 +154,7 @@ jobs:
             grep -q "METHOD 0x3ef78bc" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3ef79dc" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3ef7a50" bullet-object-pool-method-bodies.txt
+            python3 scripts/test_bullet_pool_native_contract.py bullet-object-pool-method-bodies.txt
           else
             echo "Android ARM64 binary or dump.cs unavailable; object-pool method extraction skipped." > bullet-object-pool-method-bodies.txt
           fi
