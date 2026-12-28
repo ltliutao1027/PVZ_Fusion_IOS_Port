@@ -144,9 +144,28 @@ namespace PVZFusion.IOSPort.Core
 
                 if (replacedBridge != null)
                 {
-                    replacedBridge.NotifyRemoved();
+                    // The replacement record is already committed and published.
+                    // Teardown of the superseded Unity object is post-commit cleanup:
+                    // it must never send this transaction through rollback, because
+                    // the old bridge may already have detached from its prior record.
                     oldBridgeReleased = true;
-                    Object.Destroy(replacedBridge.gameObject);
+                    try
+                    {
+                        replacedBridge.NotifyRemoved();
+                    }
+                    catch (System.Exception exception)
+                    {
+                        Debug.LogException(exception, replacedBridge);
+                    }
+
+                    try
+                    {
+                        Object.Destroy(replacedBridge.gameObject);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        Debug.LogException(exception, replacedBridge);
+                    }
                 }
 
                 return true;
