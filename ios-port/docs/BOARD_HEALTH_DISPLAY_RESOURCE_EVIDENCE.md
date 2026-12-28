@@ -167,3 +167,25 @@ A correct resource-backed implementation needs two independently injectable reso
 2. A zombie TextMeshPro creation/pool factory with the actual TMP_FontAsset, target anchor binding, and the native text/renderer settings.
 
 The current port owner uses `Stack<object>` placeholders and its refresh consumer remains an injected seam. That is lifecycle scaffolding only; it is not yet equivalent to either native rent method. Do not implement a generic fallback prefab or invent a TMP font to make the queue appear functional.
+
+
+## Follow-up ARM64 method-pointer resolution: zombie TMP presentation defaults
+
+A second pass correlated the indirect calls inside `RentZombieText` (RVA `0x3F05838`) with managed method declarations in `dump.cs`. This resolves several previously unnamed TMP calls:
+
+| ARM64 call target | Managed method | Observed argument |
+|---|---|---|
+| `0x4822584` | `TMP_Text.set_font(TMP_FontAsset)` | configured `zombieFont` reference |
+| `0x48230F0` | `TMP_Text.set_fontSize(float)` | `2.5` |
+| `0x48234E4` | `TMP_Text.set_alignment(TextAlignmentOptions)` | integer enum value `0x202` |
+| `0x4824270` | `TMP_Text.get_rectTransform()` | returned RectTransform used by subsequent native setup |
+
+This confirms a real native font-size value of 2.5 and a raw alignment enum value of 0x202. The enum value is intentionally retained numerically here rather than assigning a symbolic alignment name without validating the exact TMP enum version and enum declaration. The returned RectTransform is further configured through engine calls; those calls still require method-pointer mapping before their arguments can be safely named as anchors, offsets, pivot, or dimensions.
+
+The object creation path also applies transform/renderer configuration before the target anchor is bound. It is therefore not sufficient to create a bare TMP_Text and assign only its string. A faithful port needs the configured font asset, font size, alignment, transform settings, and the native target anchor behavior.
+
+### Scope and unresolved resource identity
+
+The method-pointer resolution improves the configuration contract, but does not resolve the actual `TMP_FontAsset` object or its material atlas. The font field is supplied by the BoardHealthDisplay instance, not embedded as a directly readable string. The actual serialized prefab/font identity still requires MonoBehaviour PPtr and asset-object reference resolution against the original Unity data files.
+
+The six-value snapshot added in the port is a data adapter only. It must not be presented as a completed zombie TMP renderer until the native format overloads, exact string templates, and font/material references are recovered.
