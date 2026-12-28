@@ -127,3 +127,38 @@ Editor tests cover shovel death/mode reset, fertilizer handler requirement and s
 - Deterministic Editor tests cover grab, preview movement, successful move callback, cancellation, already-grabbed rejection, UI blocking, and required adapter presence.
 
 Important limitation: the port state machine is implemented and source-contract checked, but the native `TryResolvePlantMove`, `PlacementPreview`, `EntityManager.MoveEntity`, SeedLift sound/cooldown, and exact `OnExit` teardown are not yet backed by reconstructed runtime services. No Unity Editor/device execution is claimed.
+
+
+## Glove move-resolution and placement-preview disassembly (2026-12-28)
+
+Focused ARM64 ranges were extracted from the original `libil2cpp.so`:
+- `EntityManager.TryResolvePlantMove`: RVA `0x3F1B7E8`
+- `PlacementPreview.GetPlacementGrid(Vector2, out PlantType)`: RVA `0x3F3FC54`
+- `PlacementPreview.GetPlacementGrid(Vector2)`: wrapper RVA `0x3F3A458`
+- `PlacementPreview.IsPointerOverUI`: RVA `0x3F3FF54`
+
+### Confirmed source eligibility gates
+
+The `TryResolvePlantMove` body rejects null/invalid entities and checks multiple native entity/component conditions before resolving the plant's current board grid. The body reads plant flags at offsets `0x68` and `0x83`, consults the component at `0x20` (including a state value at component offset `0x80`), resolves the current cell through `Board.TryGetGrid` (RVA `0x3EFA230`), and performs additional entity/plant-type resolution. The method also has distinct success/failure paths for plant-type values. These checks show that the previous port-side “same board + live + registered” gate is only a conservative preliminary gate, not exact native move eligibility. The component state and plant-type branches still need complete semantic mapping before claiming parity.
+
+### Confirmed preview path
+
+The private `PlacementPreview.GetPlacementGrid`:
+1. checks required preview dependencies and pointer/camera state;
+2. validates moving-plant/card-related conditions when those preview sources are present;
+3. routes pointer positions through its UI-blocking check;
+4. projects the screen position with the world camera;
+5. resolves the board cell with `Board.TryGetGrid`;
+6. calls the native placement-resolution path and returns null when a required check fails.
+
+The preview object stores the board, optional card, moving plant, fusion shortcut, mouse parent, UI/world cameras, renderer/source sprite, EventSystem/pointer/raycast list, and resolved world plant type. Thus the port's simple in-bounds preview is only a geometric placeholder: it does not yet reproduce native UI/card/plant-type/occupancy/fusion checks.
+
+### Current port implementation refinement
+
+- `PVZBoardRuntimeHost.TryResolvePlantMove` is explicitly a conservative source-entity gate: plant is alive, registered to this board, and has an in-bounds source cell.
+- `PVZBoardRuntimeHost.TryMovePlantToGrid` now provides a real default commit path: requires the plant to be actively grabbed, validates the destination grid, updates logical row/column, snaps the Unity transform to the recovered cell center, and publishes the movement offset.
+- `PVZGloveInputRuntime` can now use default board-owned source validation, preview object creation/positioning, and move commit; injected adapters remain optional for future native service integration.
+- The default preview checks board bounds only. It deliberately does not invent occupied-cell replacement rules or plant-type compatibility.
+- Tests now cover default adapter-free move commit and transform synchronization.
+
+The port still does not implement the native movement animation, full component-state/type eligibility, full `PlacementPreview` UI/camera/occupancy rules, `EntityManager.MoveEntity` side effects, or cooldown. Static source checks are not Unity Editor/device execution.
