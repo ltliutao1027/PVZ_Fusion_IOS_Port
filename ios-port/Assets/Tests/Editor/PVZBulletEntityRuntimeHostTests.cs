@@ -101,7 +101,13 @@ namespace PVZFusion.IOSPort.Tests
         {
             var bullet = CreateBullet();
             var target = CreateTarget();
-            Assert.IsTrue(bullet.TryHit(target));
+            GameObject foreignBoardObject = new GameObject("foreign-board");
+            try
+            {
+                target.Board = foreignBoardObject.AddComponent<PVZBoardRuntimeHost>();
+                Assert.IsFalse(bullet.TryHit(target), "A target on another Board must be rejected.");
+                target.Board = boardObject.GetComponent<PVZBoardRuntimeHost>();
+                Assert.IsTrue(bullet.TryHit(target));
             Assert.IsFalse(bullet.TryHit(target));
             Assert.AreEqual(1, bullet.HitCount);
             Assert.AreEqual(1, damage.RegularCount);
@@ -111,6 +117,11 @@ namespace PVZFusion.IOSPort.Tests
             target.Team = PVZEntityTeam.AI;
             target.SetGridPosition(3, 1);
             Assert.IsFalse(bullet.TryHit(target));
+            }
+            finally
+            {
+                Object.DestroyImmediate(foreignBoardObject);
+            }
         }
 
         [Test]
