@@ -87,7 +87,7 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZGloveInputRuntime.GloveState.PlacementReady, _glove.State);
             Assert.AreEqual(new Vector2Int(6, 2), _glove.PreviewGrid);
 
-            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(60f, 50f)));
+            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(62f, 50f)));
             Assert.IsFalse(_plant.IsBeingGrabbed);
             Assert.AreEqual(new Vector2Int(6, 2), new Vector2Int(_plant.TheColumn, _plant.TheRow));
             Assert.AreEqual(PVZBoardInputType.None, _board.BoardInput.CurrentInputType);
@@ -125,10 +125,23 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void ActivationRequiresNativeMoveAndPreviewAdapters()
+        public void DefaultAdapters_ResolvePreviewAndCommitBoardMove()
         {
             _glove.CanResolvePlantMove = null;
-            Assert.IsFalse(_glove.Activate());
+            _glove.CreatePlacementPreview = null;
+            _glove.UpdatePlacementPreview = null;
+            _glove.CommitPlantMove = null;
+
+            Assert.IsTrue(_glove.Activate());
+            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(50f, 50f)));
+            Assert.IsTrue(_glove.HandlePointerMove(new Vector2(62f, 50f)));
+            Assert.AreEqual(new Vector2Int(6, 2), _glove.PreviewGrid);
+            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(62f, 50f)));
+
+            Assert.AreEqual(6, _plant.TheColumn);
+            Assert.AreEqual(2, _plant.TheRow);
+            Assert.AreEqual(_board.GridLayout.GetCellCenter(6, 2), _plant.transform.position);
+            Assert.IsFalse(_plant.IsBeingGrabbed);
             Assert.AreEqual(PVZBoardInputType.None, _board.BoardInput.CurrentInputType);
         }
     }
