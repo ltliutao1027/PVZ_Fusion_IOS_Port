@@ -29,6 +29,25 @@ namespace PVZFusion.IOSPort.Core
         public event Action RefreshRequested;
         public bool IsRegistered { get { return _registered; } }
 
+        /// <summary>
+        /// Reads the native six-value zombie/non-plant display snapshot.
+        /// A missing armor or shield contributes a zero current/max pair.
+        /// </summary>
+        public bool TryGetHealthSnapshot(out PVZBoardHealthDisplayHealthSnapshot snapshot)
+        {
+            snapshot = default(PVZBoardHealthDisplayHealthSnapshot);
+            if (!_registered || _health == null) return false;
+
+            snapshot = new PVZBoardHealthDisplayHealthSnapshot(
+                _health.CurrentHealth,
+                _health.MaxHealth,
+                _armor != null ? _armor.Health : 0f,
+                _armor != null ? _armor.MaxHealth : 0f,
+                _shield != null ? _shield.Health : 0f,
+                _shield != null ? _shield.MaxHealth : 0f);
+            return true;
+        }
+
         public bool Bind(
             PVZHealthComponentRuntime health,
             PVZFirstArmorComponentRuntime armor,
