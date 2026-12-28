@@ -96,6 +96,24 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void DefaultPreview_RejectsMovingPlantSourceCell()
+        {
+            _glove.CanResolvePlantMove = null;
+            _glove.CreatePlacementPreview = null;
+            _glove.UpdatePlacementPreview = null;
+            _glove.CommitPlantMove = null;
+
+            Assert.IsTrue(_glove.Activate());
+            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(50f, 50f)));
+            Assert.IsFalse(_glove.HandlePointerMove(new Vector2(50f, 50f)));
+            Assert.AreEqual(PVZGloveInputRuntime.GloveState.HoldingPlant, _glove.State);
+            Assert.IsFalse(_glove.HasValidPreview);
+            Assert.IsFalse(_board.TryMovePlantToGrid(_plant, new Vector2Int(5, 2)));
+            Assert.AreEqual(5, _plant.TheColumn);
+            Assert.AreEqual(2, _plant.TheRow);
+        }
+
+        [Test]
         public void Cancel_ReleasesPlantAndDestroysPreview()
         {
             Assert.IsTrue(_glove.Activate());
