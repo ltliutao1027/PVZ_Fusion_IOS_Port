@@ -30,6 +30,20 @@ FIXTURE = """namespace Game
         private void DestoryBullet(BulletEntity obj) { }
         // RVA: 0x03EF7A50
         internal BulletEntity CreateFromPrefab() { }
+        // RVA: 0x02DC643C
+        public void ObjectPoolCtor() { }
+        // RVA: 0x0355E690
+        public void BoardInitHelper() { }
+        // RVA: 0x0355F064
+        public void DictionaryAddHelper() { }
+        // RVA: 0x0355F49C
+        public void PoolDictionaryLookupHelper() { }
+        // RVA: 0x036D3804
+        public void ConfigCompareHelper() { }
+        // RVA: 0x03891660
+        public void PoolCallbackBindingHelper() { }
+        // RVA: 0x0352E300
+        public void ManagerCallbackBindingHelper() { }
     }
     public class Other
     {
@@ -52,6 +66,8 @@ def main():
                          (0x3EF79DC, "DestoryBullet"), (0x3EF7A50, "CreateFromPrefab")):
         found = module.lookup(FIXTURE, [target])
         assert target in found and name in found[target][0]["signature"], (target, found)
+    for target in (0x2DC643C, 0x355E690, 0x355F064, 0x355F49C, 0x36D3804, 0x3891660, 0x352E300):
+        assert target in module.lookup(FIXTURE, [target]), target
     unrelated = module.lookup(FIXTURE, [0x123456])
     assert 0x123456 in unrelated, unrelated
     assert "Ignore" in unrelated[0x123456][0]["signature"]

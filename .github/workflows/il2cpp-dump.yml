@@ -140,6 +140,13 @@ jobs:
               --rva 0x3EF78BC \
               --rva 0x3EF79DC \
               --rva 0x3EF7A50 \
+              --rva 0x2DC643C \
+              --rva 0x355E690 \
+              --rva 0x355F064 \
+              --rva 0x355F49C \
+              --rva 0x36D3804 \
+              --rva 0x3891660 \
+              --rva 0x352E300 \
               --output bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3f18998" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3560af4" bullet-object-pool-method-bodies.txt
@@ -154,6 +161,13 @@ jobs:
             grep -q "METHOD 0x3ef78bc" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3ef79dc" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3ef7a50" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc643c" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x355e690" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x355f064" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x355f49c" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x36d3804" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3891660" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x352e300" bullet-object-pool-method-bodies.txt
             python3 scripts/test_bullet_pool_native_contract.py bullet-object-pool-method-bodies.txt
           else
             echo "Android ARM64 binary or dump.cs unavailable; object-pool method extraction skipped." > bullet-object-pool-method-bodies.txt

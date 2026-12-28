@@ -18,6 +18,8 @@ DEFAULT_TARGETS = (
     0x3560AF4, 0x2DC6604,
     # Run #12: original BulletPoolManager construction and lifecycle callbacks.
     0x3EF7298, 0x3EF7698, 0x3EF7834, 0x3EF78BC, 0x3EF79DC, 0x3EF7A50,
+    # Run #14: ObjectPool constructor and BulletPoolManager constructor helper calls.
+    0x2DC643C, 0x355E690, 0x355F064, 0x355F49C, 0x36D3804, 0x3891660, 0x352E300,
 )
 
 
