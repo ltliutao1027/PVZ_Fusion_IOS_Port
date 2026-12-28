@@ -224,6 +224,23 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsNull(oldBridge.EntityHost);
                 Assert.IsTrue(oldHost.IsRemoved);
                 Assert.AreEqual(1, adapter.RegisteredPlantCount);
+
+                // The replacement host remains live-bound after the old host
+                // is removed. Subsequent runtime changes must update the new
+                // committed placement snapshot, not the superseded record.
+                Assert.IsTrue(newHost.SetRuntimeState(
+                    false, true, false, false,
+                    false, true, false,
+                    true, 42f, 90f));
+                PVZGridPlacementOccupant liveSnapshot = newBridge.Record.Placement;
+                Assert.IsFalse(liveSnapshot.IsOffGround);
+                Assert.IsFalse(liveSnapshot.IsBeingGrabbed);
+                Assert.IsFalse(liveSnapshot.NativeState80);
+                Assert.IsTrue(liveSnapshot.NativeState81);
+                Assert.IsFalse(liveSnapshot.NativeState82);
+                Assert.IsTrue(liveSnapshot.HasHealthComponent);
+                Assert.AreEqual(42f, liveSnapshot.CurrentHealth);
+                Assert.AreEqual(90f, liveSnapshot.MaxHealth);
             }
             finally
             {
