@@ -44,10 +44,26 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public bool TryCopyResolvedRuntimeSnapshotTo(PVZPlantEntityRuntimeHost target)
         {
+            return TryCopyResolvedRuntimeSnapshotTo(
+                target, PlantType, TheColumn, TheRow);
+        }
+
+        /// <summary>
+        /// Copies recovered state while retaining the resolved fusion type and
+        /// destination cell selected by placement analysis. The source type and
+        /// source coordinates must not overwrite those resolved values.
+        /// </summary>
+        public bool TryCopyResolvedRuntimeSnapshotTo(
+            PVZPlantEntityRuntimeHost target,
+            int resolvedPlantType,
+            int destinationColumn,
+            int destinationRow)
+        {
             if (target == null || target == this || IsRemoved || IsDead ||
                 target.IsRemoved || target.IsDead || Board == null ||
                 (target.Board != null && target.Board != Board) ||
-                PlantType < 0 || target.IsBeingGrabbed)
+                resolvedPlantType < 0 || destinationColumn < 0 ||
+                destinationRow < 0 || target.IsBeingGrabbed)
                 return false;
 
             if (!IsFinite(CurrentHealth) || !IsFinite(MaxHealth) ||
@@ -55,11 +71,11 @@ namespace PVZFusion.IOSPort.Core
                 (HasHealthComponent && (MaxHealth <= 0f || CurrentHealth > MaxHealth)))
                 return false;
 
-            if (!target.SetPlantType(PlantType))
+            if (!target.SetPlantType(resolvedPlantType))
                 return false;
 
             target.Board = Board;
-            if (!target.SetGridPosition(TheColumn, TheRow))
+            if (!target.SetGridPosition(destinationColumn, destinationRow))
                 return false;
 
             return target.SetRuntimeState(
