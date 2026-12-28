@@ -7,7 +7,7 @@ This contract separates confirmed Android evidence from implementation details t
 - The level1 scene binds `NewPVZ.CameraControl` to `Camera/Main Camera`.
 - The same GameObject has Camera, AudioListener, URP additional camera data, Animator, and CameraControl.
 - Its parent is `Camera`; the serialized local position is (5, -2.5, -10).
-- The Animator controller candidate is `sharedassets1.assets` path ID 6, named `Camera`. The scene PPtr uses external fileID 2; the external-file mapping still needs exact resolution before this is treated as a definitive project asset reference.
+- The Animator controller is resolved to `sharedassets1.assets` path ID 6, named `Camera`. The level1 scene PPtr uses external fileID 2, resolved through the one-based external-reference table.
 
 ## Confirmed Animator graph
 
@@ -53,3 +53,20 @@ Methods recovered: Awake, ResetAnim(Board), Selecting(), Idle(), Update(), Shake
 2. Resolve level1 Animator external fileID 2 through the serialized externals table and inspect clip binding paths.
 3. Recover the NewPVZ board-plane source used by `GridManager.TryGetGridFromScreenPoint`; do not substitute legacy `Board.GetPlane()`.
 4. Map serialized `GridManager` / `InputManager` fields and their scene PPtrs before wiring Unity components.
+
+
+## Extracted Camera clip binding evidence
+
+The full Unity asset-analysis workflow completed successfully in run #327 (`52281831098`, commit `1faede390d4023d6e3a473ae03d4289cae619838`). Its artifact contains the Camera-specific inventory, now preserved at `ios-port/docs/CAMERA_ANIMATION_BINDING_INVENTORY.json`.
+
+- All four controller clips were found: `idle` (path ID 2), `selecting` (4), `idleToSelecting` (3), and `selectingToIdle` (5).
+- Each clip has exactly one GenericBinding: path hash `0`, attribute `1`, type ID `4` (Transform), custom type `0`; none is a PPtr or integer curve.
+- No CRC32 hierarchy-path candidate was found for these bindings. The root/empty path is indicated by hash zero, but the exact animated Transform property is not established.
+- The two stable clips have no streamed keys in the extracted curve report. Each transition clip has three streamed curve indices and nine keys over its one-second duration. The decoded value-array deltas are recorded in the evidence JSON.
+- Do not infer that the three streamed values are local position, rotation, or scale axes. Their exact mapping still requires Unity muscle/stream curve interpretation or a Unity Editor import/sample check.
+
+## Remaining Camera-specific evidence
+
+1. Identify the exact meaning of GenericBinding attribute 1 and map the transition clips' three streamed curves to concrete Transform properties.
+2. Recover the managed `CameraControl.Selecting/Idle/ResetAnim` parameter-write callsites and cancellation-token lifecycle.
+3. Reconstruct/import the controller and clips in Unity, then verify sampled transforms and transitions in the Editor before wiring the iOS runtime.
