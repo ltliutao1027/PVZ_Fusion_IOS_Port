@@ -11,7 +11,7 @@ required = {
     "GridManager", "InputManager", "BoardInput", "InputItem",
     "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
-    "EntityManager", "Grid", "PlantEntity", "PlantDataAsset", "BulletEntity", "BulletPoolManager",
+    "EntityManager", "ObjectPool", "ObjectPool`1", "Grid", "PlantEntity", "PlantDataAsset", "BulletEntity", "BulletPoolManager",
     "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
     "AnimComponent", "MovementComponent", "ProximityFireRateComponent",
     "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",

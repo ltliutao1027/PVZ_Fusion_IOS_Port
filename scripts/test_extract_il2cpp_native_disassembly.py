@@ -51,7 +51,7 @@ FIXTURE = """namespace Game
 def main():
     methods = module.parse_target_methods(FIXTURE)
     methods.sort(key=lambda item: item["rva"])
-    assert len(methods) == 5, methods
+    assert len(methods) == 7, methods
     assert methods[0]["type"] == "ParticleManager"
     assert methods[0]["rva"] == 0x00123456
     assert "CreateParticle" in methods[0]["signature"]
