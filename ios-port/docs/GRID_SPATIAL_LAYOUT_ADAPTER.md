@@ -183,3 +183,19 @@ A direct disassembly of the preserved `libil2cpp.so` at `GridManager.TryGetGridF
 This supersedes the older notes that described a cached managed Plane object and an unresolved external plane owner. The remaining scene-data task is to recover the actual serialized `GridManager.gridStart` value and verify the NewPVZ scene's camera orientation/depth against it; do not hard-code a numeric Z coordinate without the scene serialization.
 
 The same native constructor evidence confirms defaults of `gridStart = Vector3.zero`, `columnDirection = Vector3.right`, and `rowDirection = Vector3.down`. These are constructor defaults, not proof that the scene leaves the serialized fields unchanged.
+
+
+### Full-body extraction and scene-data boundary (2026-12-28)
+
+The reproducible full-method extraction completed in isolated trace workflow run #5 (artifact `18019295575`). It contains complete ARM64 bodies for:
+- `GridManager.TryGetGridFromScreenPoint` (`0x3EF8958..0x3EF8C80`)
+- `GridManager..ctor` (`0x3EF9ABC..0x3EF9BE8`)
+- `PlacementPreview.UpdateMouseSize` (`0x3F3F934..0x3F3FC54`)
+
+The disassembly confirms the projection method's plane basis is `Vector3.forward` and its point is `GridManager.gridStart`; the normal-length fallback reads `Vector3.zero`. The denominator's near-zero guard follows Unity's `Mathf.Approximately(denominator, 0)` pattern (relative factor `1E-06` and `8 * Mathf.Epsilon` floor). The preview method's `Vector3` static-data read is a zero-vector fallback for its size calculation, not evidence of a separate board geometry provider.
+
+The scene reconstruction artifact identifies the NewPVZ `GridManager` MonoBehaviour on `level1/GameAPP` (scene object path ID 24; script reference resolves to `GridManager`). However, that component's serialized read was marked `read_check_disabled` with `Expected to read 196 bytes, but only read 32 bytes`. Therefore the actual serialized `gridStart`, grid dimensions, and cell widths are still unavailable from the current parsed scene report. The scene reconstruction also explicitly is not a Unity Editor runtime capture.
+
+Implementation update: `PVZGridScreenProjection` now constructs `new Plane(Vector3.forward, layout.GridStart)` internally, retaining pixelRect rejection, camera ray projection, positive intersection distance, and world-to-grid conversion. Its static contract test now checks this recovered plane definition. Repository validation workflow run #559 passed, including the NewPVZ screen projection contract.
+
+Next task: recover the `level1` GridManager MonoBehaviour raw serialized payload with a parser path that can read its 196-byte field layout, or recover its field values from the original Unity scene bundle. Do not substitute constructor defaults for serialized values. Once those values are recovered, wire the projection adapter into the board input path and add a deterministic test for a non-zero gridStart/Z plane.
