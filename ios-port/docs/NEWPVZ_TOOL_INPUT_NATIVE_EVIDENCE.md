@@ -71,3 +71,16 @@ The port now has the recovered NewPVZ level1 grid settings and a BoardRuntimeHos
 - Tool effects/cooldown ownership must remain in the tool/effect adapter, not be replaced with an unconditional plant deletion or a local-only visual.
 
 Next step: implement a shared port-side tool-target dispatcher with injected target lookup and tool actions, then add separate Shovel and Fertilizer policies and deterministic tests for UI-blocked taps, empty cells, cross-board plants, dead/full-health targets, successful use, and cancellation. Glove remains a distinct grab/move state machine and must not be collapsed into this base path.
+
+
+## Port-side dispatcher implementation (2026-12-28)
+
+Implemented in `PVZBoardToolInputDispatcher` and wired into the reconstructed NewPVZ board scene:
+- The board input state now accepts all recovered enum values and retains the active context; only Shovel and Fertilizer have click behavior in this dispatcher.
+- Click processing checks blocking UI first (EventSystem raycast, layer 5), projects through the recovered board camera/grid, then resolves the occupied plant via an injected `TargetResolver`.
+- A plant is rejected if null, dead, removed, or owned by another board.
+- Shovel exits to `None`, invokes the port lifecycle death notification, then requests its sound/effect callback. This is a port-side approximation of native `PlantEntity.Die()`, not proof of exact death/effect parity.
+- Fertilizer additionally requires a live health snapshot with positive current and maximum health. It will not consume the mode unless a fertilizer effect handler has been supplied; once supplied, it exits to `None` and delegates to that handler. The original FertilizerEffect prefab/cooldown is not yet reconstructed.
+- The scene shell generator binds the dispatcher to the recovered board, Main Camera, and EventSystem.
+
+Editor tests cover shovel death/mode reset, fertilizer handler requirement and success, UI-blocked input, cross-board target rejection, missing health state, and cancellation. Static CI contract checks verify the native gates and scene wiring. These are source-level tests; a Unity Editor execution and device input test are still outstanding.
