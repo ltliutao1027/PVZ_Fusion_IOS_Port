@@ -195,3 +195,15 @@ A second instruction-by-instruction pass over RVA `0x3F17C04` confirms an additi
 - Candidates that pass the nonnegative-X-delta check are appended to the temporary managed collection. The collection is processed in a separate subsequent phase.
 
 This establishes a forward-facing horizontal half-plane filter in addition to the same-board, opposing-team, same-row, active/enabled, and not-dying filters. It does not yet prove which candidate is ultimately selected from the temporary collection, whether list order is preserved, or the final distance scalar used by the interpolation. In particular, do not describe the selection as nearest-target selection without evidence from the subsequent collection-processing phase.
+
+
+## Follow-up: managed collection iteration identity
+
+The generic helper calls around the candidate loop were resolved against `dump.cs`:
+
+- RVA `0x368F1E4` is `List<object>.Enumerator.MoveNext`.
+- RVA `0x368F1E0` is `List<object>.Enumerator.Dispose`.
+
+The candidate traversal therefore uses the managed `List<object>` enumerator pattern rather than a direct array walk. The method initializes an enumerator, calls `MoveNext`, reads the current object, applies the entity filters, and repeats until enumeration ends; it then disposes the enumerator. The accepted candidate objects are appended to a separate temporary collection before a later processing phase.
+
+This identifies the collection mechanism but not the semantic owner or ordering guarantee of the source list. Do not infer that it is a global zombie registry, board-local collection, or sorted by distance solely from the generic enumerator type. The source list's static-field owner and the later target-selection phase remain the next tracing targets.
