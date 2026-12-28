@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import unittest
 from export_unity_scene_serialized_objects import (
-    external_reference_for_file_id, external_reference_rows, pointer, primitive
+    external_reference_for_file_id, external_reference_rows, pointer, primitive, raw_payload_fields
 )
 
 
@@ -30,6 +30,14 @@ class SerializedSceneObjectExportTests(unittest.TestCase):
         rows = external_reference_rows([{"path": "resources.assets"}])
         self.assertIsNone(external_reference_for_file_id(0, rows))
         self.assertIsNone(external_reference_for_file_id(2, rows))
+
+    def test_raw_payload_fields_preserve_exact_bytes(self):
+        class RawObject:
+            def get_raw_data(self):
+                return b"\\x01\\x02\\xFE"
+        self.assertEqual(raw_payload_fields(RawObject()), {
+            "raw_size_bytes": 3, "raw_hex": "0102fe"
+        })
 
     def test_primitive_preserves_pointer_marker(self):
         self.assertEqual(primitive({"ref": {"m_FileID": 1, "m_PathID": 7}}),
