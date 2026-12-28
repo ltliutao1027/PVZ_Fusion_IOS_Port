@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering.Universal;
 using PVZFusion.IOSPort.Core;
 
 /// <summary>
@@ -38,7 +39,7 @@ public static class IOSPortSceneShellGenerator
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        CreateEventSystem();
+        CreateEventSystem(new Vector3(-18.59888f, -12.14418f, 23.94501f));
 
         var prelude = new GameObject("Prelude");
         prelude.AddComponent<AudioSource>();
@@ -52,6 +53,7 @@ public static class IOSPortSceneShellGenerator
         camera.orthographic = true;
         cameraObject.AddComponent<AudioListener>();
         cameraObject.AddComponent<AudioSource>();
+        cameraObject.AddComponent<UniversalAdditionalCameraData>();
 
         var shine = new GameObject("ScreenShine");
         shine.transform.SetParent(cameraObject.transform, false);
@@ -65,7 +67,9 @@ public static class IOSPortSceneShellGenerator
         mask.transform.localScale = new Vector3(100f, 100f, 1f);
         mask.AddComponent<SpriteRenderer>();
 
-        new GameObject("GameAPP").AddComponent<AudioSource>().gameObject.AddComponent<Rigidbody2D>();
+        var mainApp = new GameObject("GameAPP");
+        mainApp.AddComponent<AudioSource>();
+        mainApp.AddComponent<Rigidbody2D>();
 
         CreateCanvas("Canvas");
         CreateCanvas("CanvasUp");
@@ -86,8 +90,10 @@ public static class IOSPortSceneShellGenerator
         var camera = cameraObject.AddComponent<Camera>();
         camera.orthographic = true;
         cameraObject.AddComponent<AudioListener>();
+        cameraObject.AddComponent<Animator>();
+        cameraObject.AddComponent<UniversalAdditionalCameraData>();
 
-        CreateEventSystem();
+        CreateEventSystem(Vector3.zero);
         var gameApp = new GameObject("GameAPP");
         gameApp.AddComponent<PVZBoardRuntimeHost>();
         CreateCanvas("Canvas");
@@ -105,7 +111,7 @@ public static class IOSPortSceneShellGenerator
 
     private static void CreateCanvas(string name)
     {
-        var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
         var canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = canvasObject.GetComponent<CanvasScaler>();
