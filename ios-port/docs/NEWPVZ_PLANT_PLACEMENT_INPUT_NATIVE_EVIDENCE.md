@@ -140,3 +140,15 @@ The earlier abbreviated note describing this helper as types 8–15 plus 24, 31,
 PlantType 11 (GraveBuster) is explicitly excluded. Both `PVZPlantPlacementCatalog.IsMushroom` and the standalone `PVZPlantPlacementRules.IsMushroom` now use an explicit switch for this exact set. Editor tests cover the allowed IDs and the GraveBuster exclusion; the placement resolver also has a regression test proving CoffeeBean rejects type 11 even when the raw state bytes otherwise match.
 
 This is a correction to the abbreviated range description above, not a change to the native findings.
+
+
+## Terrain/GridType regression matrix added (2026-12-28)
+
+The existing resolver's recovered terrain branches now have parameterized Editor regression coverage:
+
+- Common plant branch rejects each individual terrain flag independently: `hasGrave`, `hasCrater`, `hasIce`, and `hasVase`.
+- Common plant branch rejects GridType 1 and out-of-range GridType 4.
+- Special GridType-2 plant branch (IDs 16, 19, 24, 43) rejects GridType 0 and 3.
+- The same special branch rejects each of the four terrain flags independently even when GridType is 2.
+
+These tests pin the currently recovered branch predicates and prevent future refactors from accidentally allowing a placement merely because another terrain flag is clear. They do not establish full Unity runtime parity; the model remains a deterministic snapshot resolver pending live per-cell occupancy wiring and native move transaction integration.
