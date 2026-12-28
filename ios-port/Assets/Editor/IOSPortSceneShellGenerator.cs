@@ -89,6 +89,9 @@ public static class IOSPortSceneShellGenerator
         cameraObject.tag = "MainCamera";
         var camera = cameraObject.AddComponent<Camera>();
         camera.orthographic = true;
+        camera.orthographicSize = 4.5f;
+        camera.nearClipPlane = 0.3f;
+        camera.farClipPlane = 1000f;
         cameraObject.AddComponent<AudioListener>();
         cameraObject.AddComponent<Animator>();
         cameraObject.AddComponent<UniversalAdditionalCameraData>();
