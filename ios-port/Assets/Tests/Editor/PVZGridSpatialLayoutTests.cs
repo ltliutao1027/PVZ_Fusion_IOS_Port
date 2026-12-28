@@ -172,13 +172,14 @@ namespace PVZFusion.IOSPort.Tests
                 Camera camera = cameraObject.AddComponent<Camera>();
                 camera.orthographic = true;
                 camera.pixelRect = new Rect(0f, 0f, 100f, 100f);
-                cameraObject.transform.position = new Vector3(0f, 0f, -10f);
+                camera.orthographicSize = 4.5f;
+                cameraObject.transform.position = new Vector3(5f, -2.5f, -10f);
                 cameraObject.transform.rotation = Quaternion.identity;
 
                 Vector2Int grid;
                 Assert.IsTrue(host.TryGetGridFromScreenPoint(
                     camera, new Vector2(50f, 50f), out grid));
-                Assert.AreEqual(new Vector2Int(0, 0), grid);
+                Assert.AreEqual(new Vector2Int(5, 2), grid);
             }
             finally
             {
