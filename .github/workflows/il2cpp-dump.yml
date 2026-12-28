@@ -8,6 +8,8 @@ on:
       - "scripts/test_camera_pointer_disassembly_targets.py"
       - "scripts/extract_il2cpp_method_bodies.py"
       - "scripts/test_extract_il2cpp_method_bodies.py"
+      - "scripts/lookup_il2cpp_rva_references.py"
+      - "scripts/test_lookup_il2cpp_rva_references.py"
       - ".github/workflows/il2cpp-dump.yml"
   workflow_dispatch:
     inputs:
@@ -131,6 +133,12 @@ jobs:
               --rva 0x2DC6BA4 \
               --rva 0x2DC6D40 \
               --rva 0x2DC7108 \
+              --rva 0x3EF7298 \
+              --rva 0x3EF7698 \
+              --rva 0x3EF7834 \
+              --rva 0x3EF78BC \
+              --rva 0x3EF79DC \
+              --rva 0x3EF7A50 \
               --output bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3f18998" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3560af4" bullet-object-pool-method-bodies.txt
@@ -139,6 +147,12 @@ jobs:
             grep -q "METHOD 0x2dc6ba4" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x2dc6d40" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x2dc7108" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef7298" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef7698" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef7834" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef78bc" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef79dc" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3ef7a50" bullet-object-pool-method-bodies.txt
           else
             echo "Android ARM64 binary or dump.cs unavailable; object-pool method extraction skipped." > bullet-object-pool-method-bodies.txt
           fi

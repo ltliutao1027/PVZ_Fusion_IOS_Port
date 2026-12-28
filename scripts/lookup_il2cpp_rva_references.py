@@ -16,6 +16,8 @@ DEFAULT_TARGETS = (
     0x3F23430, 0x3F23864, 0x3F23980,
     # Run #11: BulletType dictionary lookup and CreateBullet pool acquisition.
     0x3560AF4, 0x2DC6604,
+    # Run #12: original BulletPoolManager construction and lifecycle callbacks.
+    0x3EF7298, 0x3EF7698, 0x3EF7834, 0x3EF78BC, 0x3EF79DC, 0x3EF7A50,
 )
 
 

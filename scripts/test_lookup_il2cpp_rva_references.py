@@ -18,6 +18,18 @@ FIXTURE = """namespace Game
         public bool TryGetValue(int key, out object value) { }
         // RVA: 0x02DC6604
         public object Get() { }
+        // RVA: 0x03EF7298
+        public void .ctor(Board board) { }
+        // RVA: 0x03EF7698
+        private BulletEntity CreateBullet(BulletType type) { }
+        // RVA: 0x03EF7834
+        private void GetBullet(BulletEntity obj) { }
+        // RVA: 0x03EF78BC
+        private void ReleaseBullet(BulletEntity obj) { }
+        // RVA: 0x03EF79DC
+        private void DestoryBullet(BulletEntity obj) { }
+        // RVA: 0x03EF7A50
+        internal BulletEntity CreateFromPrefab() { }
     }
     public class Other
     {
@@ -35,6 +47,11 @@ def main():
     assert 0x123456 not in result
     assert 0x3560AF4 in module.lookup(FIXTURE, [0x3560AF4])
     assert 0x2DC6604 in module.lookup(FIXTURE, [0x2DC6604])
+    for target, name in ((0x3EF7298, ".ctor"), (0x3EF7698, "CreateBullet"),
+                         (0x3EF7834, "GetBullet"), (0x3EF78BC, "ReleaseBullet"),
+                         (0x3EF79DC, "DestoryBullet"), (0x3EF7A50, "CreateFromPrefab")):
+        found = module.lookup(FIXTURE, [target])
+        assert target in found and name in found[target][0]["signature"], (target, found)
     unrelated = module.lookup(FIXTURE, [0x123456])
     assert 0x123456 in unrelated, unrelated
     assert "Ignore" in unrelated[0x123456][0]["signature"]
