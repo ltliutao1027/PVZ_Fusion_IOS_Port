@@ -379,6 +379,42 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(1, adapter.RegisteredPlantCount);
             Assert.IsTrue(adapter.TryGetRecord(original.Handle, out lookup));
             Assert.AreSame(original, lookup);
+
+            // A placement analysis consumed by a commit remains consumed even
+            // after rollback; retrying it requires a fresh analysis snapshot.
+            PVZRuntimePlantRecord replayed;
+            Assert.IsFalse(adapter.TryCommitPlacement(
+                new Vector3(2.2f, -1.2f, 0f), analysis, out replayed));
+            Assert.IsNull(replayed);
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            Assert.IsTrue(adapter.TryGetRecord(original.Handle, out lookup));
+            Assert.AreSame(original, lookup);
+        }
+
+        [Test]
+        public void RollbackCommittedPlacement_WithoutReplacementRemovesNewRecord()
+        {
+            PVZBoardPlantRegistry board = new PVZBoardPlantRegistry(5, 9);
+            PVZGridSpatialLayout layout = new PVZGridSpatialLayout(
+                Vector3.zero, Vector3.right, Vector3.down, 9, 5, 1f, 1f);
+            PVZRuntimePlantAdapter adapter = new PVZRuntimePlantAdapter(
+                board, layout, new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig()));
+
+            PVZGridPlacementResult analysis;
+            Assert.IsTrue(adapter.TryAnalyzePlacement(
+                new Vector3(2.2f, -1.2f, 0f), 1, 0,
+                false, false, false, false, null, false, out analysis));
+            PVZRuntimePlantRecord committed;
+            Assert.IsTrue(adapter.TryCommitPlacement(
+                new Vector3(2.2f, -1.2f, 0f), analysis, out committed));
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+
+            Assert.IsTrue(adapter.TryRollbackCommittedPlacement(committed, null));
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+            PVZBoardPlantHandle[] handles;
+            Assert.IsTrue(board.TryGetGridPlants(2, 1, out handles));
+            Assert.AreEqual(0, handles.Length);
+            Assert.IsFalse(adapter.TryRollbackCommittedPlacement(committed, null));
         }
 
         [Test]
