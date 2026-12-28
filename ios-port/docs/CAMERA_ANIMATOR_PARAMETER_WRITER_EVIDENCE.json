@@ -1,0 +1,122 @@
+{
+  "title": "Camera Animator bool-parameter writer evidence",
+  "source": {
+    "binary": "Android ARM64 libil2cpp.so",
+    "metadata": "global-metadata.dat and Il2CppDumper dump.cs",
+    "artifact_id": 18026497026,
+    "artifact_name": "pvz-il2cpp-native-input-pair",
+    "disassembly_artifact_id": 18025683829,
+    "disassembly_run_id": 52237427439,
+    "binary_sha1_build_id": "8ef7749f6af224696b093f8d8cb00fafb332a525",
+    "note": "All RVAs are Android ARM64 evidence locators, not iOS addresses."
+  },
+  "unity_api": {
+    "method": "UnityEngine.Animator.SetBool(string name, bool value)",
+    "rva": "0x494794C",
+    "declaration_confirmed_in_dump": true
+  },
+  "parameter_mapping": {
+    "selecting": {
+      "static_string_cache_slot": "0x4EB70858",
+      "mapped_name": "selecting",
+      "mapping_basis": "CameraControl.Selecting MoveNext writes true to this cached string and Idle MoveNext writes false; the Animator controller's idle-to-idleToSelecting transition is conditioned on selecting."
+    },
+    "idle": {
+      "static_string_cache_slot": "0x4E7D0818",
+      "mapped_name": "idle",
+      "mapping_basis": "CameraControl.Idle MoveNext writes true to this cached string and Selecting MoveNext writes false; the Animator controller's selecting-to-selectingToIdle transition is conditioned on idle."
+    }
+  },
+  "methods": {
+    "selecting_move_next": {
+      "owner": "CameraControl.<Selecting>d__6.MoveNext()",
+      "rva": "0x3F09C94",
+      "writes": [
+        {
+          "callsite": "0x3F09D18",
+          "target": "0x494794C",
+          "parameter": "selecting",
+          "value": true,
+          "string_cache_slot": "0x4EB70858"
+        },
+        {
+          "callsite": "0x3F09D38",
+          "target": "0x494794C",
+          "parameter": "idle",
+          "value": false,
+          "string_cache_slot": "0x4E7D0818"
+        }
+      ]
+    },
+    "idle_move_next": {
+      "owner": "CameraControl.<Idle>d__7.MoveNext()",
+      "rva": "0x3F097D8",
+      "writes": [
+        {
+          "callsite": "0x3F0985C",
+          "target": "0x494794C",
+          "parameter": "selecting",
+          "value": false,
+          "string_cache_slot": "0x4EB70858"
+        },
+        {
+          "callsite": "0x3F0987C",
+          "target": "0x494794C",
+          "parameter": "idle",
+          "value": true,
+          "string_cache_slot": "0x4E7D0818"
+        }
+      ]
+    },
+    "reset_anim": {
+      "owner": "CameraControl.ResetAnim(Board)",
+      "rva": "0x3F09410",
+      "writes": [
+        {
+          "callsite": "0x3F09534",
+          "target": "0x494794C",
+          "parameter": "idle",
+          "value": false,
+          "string_cache_slot": "0x4E7D0818"
+        },
+        {
+          "callsite": "0x3F09560",
+          "target": "0x494794C",
+          "parameter": "selecting",
+          "value": false,
+          "string_cache_slot": "0x4EB70858",
+          "call_kind": "tail branch"
+        }
+      ],
+      "interpretation": "ResetAnim clears both Animator bool parameters. It also contains cancellation-token/task lifecycle operations; those semantics are not fully reconstructed by this parameter-write inventory."
+    }
+  },
+  "caller_order": {
+    "owner": "LevelManager.<LevelStart>d__23.MoveNext()",
+    "rva": "0x3F45BB4",
+    "selecting_callsite": "0x3F461B4",
+    "idle_callsite": "0x3F469C8",
+    "order": "Selecting() is awaited first; Idle() is awaited later in the same level-start state machine."
+  },
+  "porting_contract": {
+    "enter_selecting": {
+      "selecting": true,
+      "idle": false
+    },
+    "enter_idle": {
+      "selecting": false,
+      "idle": true
+    },
+    "reset": {
+      "selecting": false,
+      "idle": false
+    },
+    "preserve_async_await_order": true
+  },
+  "limitations": [
+    "The string-cache slot addresses are native static-data locations; the parameter-name mapping is cross-validated against the serialized Animator transition conditions and the named Selecting/Idle methods, rather than by treating these addresses as string-literal addresses.",
+    "This evidence identifies Animator bool writes but does not resolve the three streamed curve channels to concrete Transform properties.",
+    "CancellationTokenSource creation, cancellation, disposal, and exception paths still require a dedicated state-machine lifecycle analysis.",
+    "Android ARM64 code addresses must never be reused in the iOS build."
+  ]
+}
