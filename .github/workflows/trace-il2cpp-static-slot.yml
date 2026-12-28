@@ -1,0 +1,88 @@
+name: Trace IL2CPP static data slot from preserved inputs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/trace_il2cpp_static_data_slot.py"
+      - ".github/workflows/trace-il2cpp-static-slot.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful workflow run containing pvz-il2cpp-native-input-pair"
+        required: true
+        default: "52214529146"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pvz-il2cpp-static-slot-trace
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    name: Trace static slot from preserved native inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout tracer
+        uses: actions/checkout@v4
+
+      - name: Download preserved IL2CPP inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '52214529146' }}
+        run: |
+          mkdir -p work/il2cpp-input
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name pvz-il2cpp-native-input-pair --dir work/il2cpp-input
+          BINARY="$(find work/il2cpp-input -type f -name libil2cpp.so -print -quit)"
+          METADATA="$(find work/il2cpp-input -type f -name global-metadata.dat -print -quit)"
+          test -s "$BINARY"
+          test -s "$METADATA"
+          echo "IL2CPP_BINARY=$PWD/$BINARY" >> "$GITHUB_ENV"
+          echo "IL2CPP_METADATA=$PWD/$METADATA" >> "$GITHUB_ENV"
+          ls -lh "$BINARY" "$METADATA"
+
+      - name: Download Il2CppDumper and set up .NET
+        run: |
+          curl -fL --retry 3 "https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip" -o /tmp/il2cppdumper.zip
+          mkdir -p tools/il2cppdumper work/il2cpp-dump
+          unzip -q /tmp/il2cppdumper.zip -d tools/il2cppdumper
+          DUMPER="$(find tools/il2cppdumper -type f -name Il2CppDumper.dll -print -quit)"
+          test -n "$DUMPER"
+          echo "IL2CPP_DUMPER=$PWD/$DUMPER" >> "$GITHUB_ENV"
+
+      - name: Set up .NET runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Generate managed method map
+        run: |
+          script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$IL2CPP_BINARY" "$IL2CPP_METADATA" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
+          test -s work/il2cpp-dump/dump.cs
+
+      - name: Install ARM64 decoding dependencies
+        run: python3 -m pip install --disable-pip-version-check capstone pyelftools
+
+      - name: Scan the selected static slot
+        run: |
+          python3 -m py_compile scripts/trace_il2cpp_static_data_slot.py
+          python3 scripts/trace_il2cpp_static_data_slot.py \
+            --binary "$IL2CPP_BINARY" \
+            --dump work/il2cpp-dump/dump.cs \
+            --slot 0x4E7B918 \
+            --output static-slot-xrefs.txt
+          test -s static-slot-xrefs.txt
+          cat static-slot-xrefs.txt
+
+      - name: Upload static slot trace report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-il2cpp-static-slot-trace
+          path: static-slot-xrefs.txt
+          if-no-files-found: error
+          retention-days: 14
