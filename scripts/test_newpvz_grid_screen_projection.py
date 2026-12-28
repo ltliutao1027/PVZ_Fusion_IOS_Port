@@ -14,5 +14,5 @@ for token in ("camera.pixelRect.Contains(screenPoint)", "camera.ScreenPointToRay
 assert "Plane boardPlane" in SOURCE, "plane must be injected, not fabricated"
 assert "gridStart" not in SOURCE and "0.0f" not in SOURCE, "do not hard-code a board plane"
 assert "Mathf.FloorToInt" in SPATIAL, "world-to-cell projection must retain floor semantics"
-assert "Remaining plane-source uncertainty" in DOC and "cached UnityEngine.Plane" in DOC, "document unresolved cached plane ownership"
+normalized_doc = DOC.replace("`", "")\nassert "Remaining plane-source uncertainty" in normalized_doc and "cached UnityEngine.Plane" in normalized_doc, "document unresolved cached plane ownership"
 print("PASS: NewPVZ screen ray -> injected plane -> world grid projection contract")
