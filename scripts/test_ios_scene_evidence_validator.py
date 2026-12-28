@@ -21,7 +21,7 @@ class IOSSceneEvidenceValidatorContracts(unittest.TestCase):
         for token in (
             '"EventSystem"', '"Prelude"', '"Main Camera"', '"ScreenShine"',
             '"BlackMask"', '"CanvasUp"', '"Camera"', '"GameAPP"',
-            "StandaloneInputModule", "PVZBoardRuntimeHost",
+            "StandaloneInputModule", "PVZBoardRuntimeHost", "Animator",\n            "UniversalAdditionalCameraData", "CanvasGroup",
             "new Vector3(5f, -2.5f, -10f)"
         ):
             with self.subTest(token=token):
