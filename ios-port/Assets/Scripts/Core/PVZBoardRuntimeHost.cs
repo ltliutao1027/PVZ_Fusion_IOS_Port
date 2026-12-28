@@ -112,6 +112,8 @@ namespace PVZFusion.IOSPort.Core
         {
             if (plant != null && !_plantRuntimeEntities.Contains(plant))
                 _plantRuntimeEntities.Add(plant);
+            if (plant != null)
+                plant.GridLayout = GridLayout;
         }
 
         public void UnregisterPlantRuntime(PVZPlantEntityRuntimeHost plant)
