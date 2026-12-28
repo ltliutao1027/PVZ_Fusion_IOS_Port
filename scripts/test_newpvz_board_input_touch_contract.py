@@ -9,6 +9,8 @@ PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
 PLACEMENT_EVIDENCE = ROOT / "ios-port/docs/NEWPVZ_PLANT_PLACEMENT_INPUT_NATIVE_EVIDENCE.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
 SCENE_GENERATOR = ROOT / "ios-port/Assets/Editor/IOSPortSceneShellGenerator.cs"
+BOARD_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardRuntimeHost.cs"
+ENTITY_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs"
 DISPATCHER = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardToolInputDispatcher.cs"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
@@ -26,11 +28,18 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         source = DISPATCHER.read_text(encoding="utf-8")
         for token in ("IsPointerOverBlockingUI", "RaycastAll", "hit.layer == 5",
                       "TryGetGridFromScreenPoint", "TargetResolver",
-                      "plant.Board == board", "plant.IsDead", "plant.IsRemoved",
-                      "CanFertilize", "plant.HasHealthComponent",
-                      "CurrentHealth > 0f", "FertilizerUse", "NotifyDeath",
+                      "TryGetPlantAtCell", "plant.Board == board",
+                      "plant.IsDead", "plant.IsRemoved", "CanFertilize",
+                      "plant.HasHealthComponent", "CurrentHealth > 0f",
+                      "FertilizerUse", "NotifyDeath",
                       "PVZBoardInputType.Shovel", "PVZBoardInputType.Fertilizer"):
             self.assertIn(token, source)
+        board = BOARD_HOST.read_text(encoding="utf-8")
+        entity = ENTITY_HOST.read_text(encoding="utf-8")
+        for token in ("RegisterPlantRuntime", "UnregisterPlantRuntime", "TryGetPlantAtCell"):
+            self.assertIn(token, board)
+        self.assertIn("_board.RegisterPlantRuntime(plant)", entity)
+        self.assertIn("_board.UnregisterPlantRuntime(plant)", entity)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
