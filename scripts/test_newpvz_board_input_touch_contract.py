@@ -4,7 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardInputRuntime.cs"
-GRID_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
+GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"\nPLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
