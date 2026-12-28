@@ -114,3 +114,18 @@ These scalar rules are now exact source-level helpers, but they do not by themse
 ### Next reverse-engineering gate
 
 Decode `Grid.GetPlantOnLayer`, `GetNormalPlant`, `GetSupportPlant`, and `OccupiesCell` fully, then trace the per-layer callers in `CanPlaceInCell`. Next decode terrain/flag branches and the Cob Cannon special case. Only after that should the port introduce a board cell occupancy model and a resolved move transaction.
+
+
+## Native occupancy and layer-filter predicates decoded
+
+Further ARM64 inspection recovered the per-plant predicates used by the grid helpers:
+
+- `Grid.OccupiesCell(PlantEntity)` returns true only when the entity exists, `GameEntity.dying` (offset `0x68`) is false, and `PlantEntity.isOffGround` (offset `0x83`) is false.
+- `Grid.GetNormalPlant(ignored, moving)` excludes both supplied entity references, requires `OccupiesCell`, and accepts only plants whose `GetPlaceLayer` result is less than 2 (Land or Water).
+- `Grid.GetPlantOnLayer(layer, ignored, moving)` excludes both supplied entity references, requires `OccupiesCell`, and requires exact `GetPlaceLayer == layer`.
+- `Grid.GetSupportPlant(ignored, moving)` checks LilyPad layer 5 first and then Pot layer 3.
+- The normal/support helpers enumerate the grid's `plants` collection; they do not select from an independent single-plant slot.
+
+These recovered predicates are now represented by pure helpers in `PVZPlantPlacementRules` and have Editor NUnit coverage. They are not yet wired to a real per-cell plant list: the current board host still has an anchor-cell registry, so multi-layer and multi-cell occupancy cannot yet be faithfully evaluated.
+
+The next gate is to finish `CanPlaceInCell` branch semantics (including terrain flags and support combinations), then implement a per-grid plant collection and only afterward wire these predicates into destination resolution.
