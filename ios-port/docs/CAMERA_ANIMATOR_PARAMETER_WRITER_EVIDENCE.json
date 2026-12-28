@@ -144,7 +144,68 @@
   "limitations": [
     "The string-cache slot addresses are native static-data locations; the parameter-name mapping is cross-validated against the serialized Animator transition conditions and the named Selecting/Idle methods, rather than by treating these addresses as string-literal addresses.",
     "This evidence identifies Animator bool writes but does not resolve the three streamed curve channels to concrete Transform properties.",
-    "Android ARM64 code addresses must never be reused in the iOS build.",
-    "The ResetAnim cancellation-source replacement sequence is now decoded; async MoveNext cancellation observation and exception paths remain to be verified."
-  ]
+    "Android ARM64 code addresses must never be reused in the iOS build."
+  ],
+  "async_timing": {
+    "api": {
+      "method": "Cysharp.Threading.Tasks.UniTask.Delay(int millisecondsDelay, bool ignoreTimeScale, PlayerLoopTiming delayTiming, CancellationToken cancellationToken, bool cancelImmediately)",
+      "rva": "0x4500654"
+    },
+    "selecting": {
+      "move_next_rva": "0x3F09C94",
+      "parameter_writes": [
+        {
+          "parameter": "selecting",
+          "value": true,
+          "callsite": "0x3F09D18"
+        },
+        {
+          "parameter": "idle",
+          "value": false,
+          "callsite": "0x3F09D38"
+        }
+      ],
+      "token_source_field_offset": "0x30",
+      "token_getter_rva": "0x3ED0BF8",
+      "delay_callsite": "0x3F09D80",
+      "delay_arguments": {
+        "millisecondsDelay": 1000,
+        "ignoreTimeScale": false,
+        "playerLoopTiming_raw": 8,
+        "cancellationToken": "CameraControl.cancellationTokenSource.Token",
+        "cancelImmediately": false
+      },
+      "completion": "The async state machine completes after the delay; no additional Animator parameter writes are present in the recovered method body."
+    },
+    "idle": {
+      "move_next_rva": "0x3F097D8",
+      "parameter_writes": [
+        {
+          "parameter": "selecting",
+          "value": false,
+          "callsite": "0x3F0985C"
+        },
+        {
+          "parameter": "idle",
+          "value": true,
+          "callsite": "0x3F0987C"
+        }
+      ],
+      "token_source_field_offset": "0x30",
+      "token_getter_rva": "0x3ED0BF8",
+      "delay_callsite": "0x3F098C4",
+      "delay_arguments": {
+        "millisecondsDelay": 1000,
+        "ignoreTimeScale": false,
+        "playerLoopTiming_raw": 8,
+        "cancellationToken": "CameraControl.cancellationTokenSource.Token",
+        "cancelImmediately": false
+      },
+      "completion": "The async state machine completes after the delay; no additional Animator parameter writes are present in the recovered method body."
+    },
+    "interpretation": "Selecting and Idle each wait exactly one second using the linked Board-destruction cancellation token. Their one-second waits match the serialized one-second transition clips; preserve the 1000 ms delay and cancellation behavior in the port.",
+    "limitations": [
+      "PlayerLoopTiming raw enum value 8 is preserved without assigning a symbolic enum name."
+    ]
+  }
 }
