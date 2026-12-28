@@ -106,6 +106,10 @@ public static class IOSPortSceneShellGenerator
         toolInput.Board = boardRuntime;
         toolInput.WorldCamera = camera;
         toolInput.EventSystem = EventSystem.current;
+        var gloveInput = gameApp.AddComponent<PVZGloveInputRuntime>();
+        gloveInput.Board = boardRuntime;
+        gloveInput.WorldCamera = camera;
+        gloveInput.EventSystem = EventSystem.current;
         CreateCanvas("Canvas", false);
         AddReconstructionNotice("Canvas", "Board hierarchy reconstructed from serialized evidence. Original gameplay scripts and asset links pending.");
 
