@@ -21,8 +21,10 @@ public static class IOSPortSceneShellGenerator
         EnsureFolder("Assets/Scenes");
         EnsureFolder("Assets/ANewPVZ");
 
-        CreateShell(MainPath, "PVZ Fusion - Main Menu", "Main menu scene shell\nOriginal scene reconstruction pending.");
-        CreateShell(BoardPath, "PVZ Fusion - Board", "Gameplay board scene shell\nOriginal scene reconstruction pending.");
+        CreateShell(MainPath, "PVZ Fusion - Main Menu", "Main menu scene shell
+Original scene reconstruction pending.");
+        CreateShell(BoardPath, "PVZ Fusion - Board", "Gameplay board scene shell
+Original scene reconstruction pending.");
 
         EditorBuildSettings.scenes = new[]
         {
@@ -68,12 +70,17 @@ public static class IOSPortSceneShellGenerator
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         var text = textObject.GetComponent<Text>();
-        text.text = title + "\n\n" + message;
+        text.text = title + "
+
+" + message;
         text.alignment = TextAnchor.MiddleCenter;
         text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         text.fontSize = 48;
         text.color = Color.white;
 
-        if (path == BoardPath)\n            new GameObject("PVZ Board Runtime Host").AddComponent<PVZBoardRuntimeHost>();\n\n        EditorSceneManager.SaveScene(scene, path);
+        if (path == BoardPath)
+            new GameObject("PVZ Board Runtime Host").AddComponent<PVZBoardRuntimeHost>();
+
+        EditorSceneManager.SaveScene(scene, path);
     }
 }
