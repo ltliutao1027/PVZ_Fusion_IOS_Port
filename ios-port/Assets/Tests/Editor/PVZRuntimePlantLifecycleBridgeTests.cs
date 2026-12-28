@@ -127,6 +127,54 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void ReplacedBridgeRemoval_DoesNotUnregisterCommittedReplacement()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(out board);
+            GameObject oldObject = new GameObject("OldPlantAfterCommit");
+            GameObject replacementObject = new GameObject("NewPlantAfterCommit");
+            PVZRuntimePlantRecord original;
+            try
+            {
+                oldObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                replacementObject.transform.position = new Vector3(2.2f, -1.2f, 0f);
+                PVZRuntimePlantLifecycleBridge oldBridge =
+                    oldObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                PVZRuntimePlantLifecycleBridge replacementBridge =
+                    replacementObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+
+                Assert.IsTrue(oldBridge.Initialize(adapter, 0));
+                original = oldBridge.Record;
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    replacementObject.transform.position, 1, 0,
+                    false, false, false, false, null, false, out analysis));
+
+                PVZRuntimePlantRecord committed;
+                Assert.IsTrue(adapter.TryCommitPlacement(
+                    replacementObject.transform.position, analysis, out committed));
+                Assert.IsTrue(replacementBridge.BindCommittedRecord(adapter, committed));
+
+                // The coordinator retires the old bridge after the replacement
+                // record has already taken the same Board cell.
+                oldBridge.NotifyRemoved();
+
+                PVZRuntimePlantRecord registered;
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+                Assert.IsTrue(adapter.TryGetRecord(committed.Handle, out registered));
+                Assert.AreSame(committed, registered);
+                Assert.IsFalse(adapter.TryGetRecord(original.Handle, out registered));
+                Assert.AreSame(committed, replacementBridge.Record);
+            }
+            finally
+            {
+                Object.DestroyImmediate(oldObject);
+                Object.DestroyImmediate(replacementObject);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
         public void BindCommittedRecord_RejectsPrefabAtDifferentCell()
         {
             PVZBoardPlantRegistry board;
