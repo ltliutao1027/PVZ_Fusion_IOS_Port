@@ -69,9 +69,8 @@ namespace PVZFusion.IOSPort.Core
 
         public bool HandlePointerClick(Vector2 screenPosition)
         {
-            if (board == null || board.BoardInput == null ||
-                (TargetResolver == null && board == null) ||
-                worldCamera == null || IsPointerOverBlockingUI(screenPosition))
+            if (board == null || board.BoardInput == null || worldCamera == null ||
+                IsPointerOverBlockingUI(screenPosition))
                 return false;
 
             PVZBoardInputType mode = board.BoardInput.CurrentInputType;
