@@ -227,12 +227,13 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(source.SetRuntimeState(true, false, true, false,
                     true, false, true, true, 75f, 100f));
 
-                Assert.IsTrue(source.TryCopyResolvedRuntimeSnapshotTo(target));
+                Assert.IsTrue(source.TryCopyResolvedRuntimeSnapshotTo(
+                    target, 1000, 4, 3));
 
-                Assert.AreEqual(47, target.PlantType);
+                Assert.AreEqual(1000, target.PlantType);
                 Assert.AreSame(_board, target.Board);
-                Assert.AreEqual(3, target.TheColumn);
-                Assert.AreEqual(2, target.TheRow);
+                Assert.AreEqual(4, target.TheColumn);
+                Assert.AreEqual(3, target.TheRow);
                 Assert.IsTrue(target.IsAsleep);
                 Assert.IsFalse(target.IsWakingUp);
                 Assert.IsFalse(target.IsBeingGrabbed);
