@@ -41,6 +41,17 @@ class CameraAnimatorParameterWriterTests(unittest.TestCase):
     def test_android_rvas_are_not_ios_addresses(self):
         self.assertIn("not iOS addresses", self.data["source"]["note"])
 
+    def test_selecting_and_idle_wait_one_second_with_linked_token(self):
+        timing = self.data["async_timing"]
+        self.assertEqual(timing["api"]["rva"], "0x4500654")
+        for method in ("selecting", "idle"):
+            delay = timing[method]["delay_arguments"]
+            self.assertEqual(delay["millisecondsDelay"], 1000)
+            self.assertFalse(delay["ignoreTimeScale"])
+            self.assertEqual(delay["playerLoopTiming_raw"], 8)
+            self.assertEqual(delay["cancellationToken"], "CameraControl.cancellationTokenSource.Token")
+            self.assertFalse(delay["cancelImmediately"])
+
     def test_reset_anim_replaces_linked_cancellation_source(self):
         lifecycle = self.data["methods"]["reset_anim"]["cancellation_lifecycle"]
         self.assertEqual(lifecycle["old_source_cancel"]["rva"], "0x3ED0E10")
