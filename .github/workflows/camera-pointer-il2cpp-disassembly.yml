@@ -94,6 +94,15 @@ jobs:
             --output camera-pointer-native-disassembly.txt \
             --max-bytes 8192
 
+      - name: Trace all native references to NewPVZ grid geometry static slot
+        run: |
+          python3 -m py_compile scripts/trace_il2cpp_static_data_slot.py
+          python3 scripts/trace_il2cpp_static_data_slot.py \
+            --binary work/il2cpp-input/libil2cpp.so \
+            --dump work/il2cpp-dump/dump.cs \
+            --slot 0x4E7B918 \
+            --output static-slot-xrefs.txt
+
       - name: Preserve exact native inputs for static data-slot ownership analysis
         uses: actions/upload-artifact@v4
         with:
