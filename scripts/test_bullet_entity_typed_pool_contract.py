@@ -1,0 +1,24 @@
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+backend=(ROOT/"ios-port/Assets/Scripts/Core/PVZBulletEntityTypedPoolBackend.cs").read_text()
+host=(ROOT/"ios-port/Assets/Scripts/Core/PVZBulletEntityRuntimeHost.cs").read_text()
+factory=(ROOT/"ios-port/Assets/Scripts/Core/PVZBulletEntityFactory.cs").read_text()
+checks={
+"factory backend":"IPVZBulletEntityFactoryBackend" in backend,
+"per-type pools":"Dictionary<int, Stack<PVZBulletEntityRuntimeHost>>" in backend,
+"prefab mappings":"PrefabEntry[] prefabEntries" in backend,
+"capacity 10":"defaultCapacity = 10" in backend,
+"max size 10000":"maxSize = 10000" in backend,
+"collection check":"collectionCheck = true" in backend,
+"typed release handle":"owner.ReleaseTyped(bulletType, bullet)" in backend,
+"type guard":"bullet.BulletType != bulletType" in backend,
+"double release guard":"Double release or wrong typed-pool handle" in backend,
+"velocity reset":"body.velocity = Vector2.zero" in backend,
+"angular reset":"body.angularVelocity = 0f" in backend,
+"bounded stack":"stack.Count >= maxSize" in backend,
+"host BulletType property":"public int BulletType { get { return bulletType; } }" in host,
+"host setter":"public void SetBulletType(int type)" in host,
+"factory acquire":"backend.TryAcquire(request.BulletType" in factory}
+failed=[k for k,v in checks.items() if not v]
+if failed: raise SystemExit("FAIL: "+", ".join(failed))
+print("PASS: typed BulletEntity pool static contract (%d checks)"%len(checks))
