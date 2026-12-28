@@ -36,6 +36,38 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Copies only explicitly recovered plant runtime fields into a staged
+        /// replacement entity. This is not a clone of native CreateResolvedPlant:
+        /// component instances, animation state, prefab data and unknown native
+        /// bytes are intentionally not guessed or copied.
+        /// </summary>
+        public bool TryCopyResolvedRuntimeSnapshotTo(PVZPlantEntityRuntimeHost target)
+        {
+            if (target == null || target == this || IsRemoved || IsDead ||
+                target.IsRemoved || target.IsDead || Board == null ||
+                (target.Board != null && target.Board != Board) ||
+                PlantType < 0 || target.IsBeingGrabbed)
+                return false;
+
+            if (!IsFinite(CurrentHealth) || !IsFinite(MaxHealth) ||
+                CurrentHealth < 0f || MaxHealth < 0f ||
+                (HasHealthComponent && (MaxHealth <= 0f || CurrentHealth > MaxHealth)))
+                return false;
+
+            if (!target.SetPlantType(PlantType))
+                return false;
+
+            target.Board = Board;
+            if (!target.SetGridPosition(TheColumn, TheRow))
+                return false;
+
+            return target.SetRuntimeState(
+                IsAsleep, IsWakingUp, false, IsOffGround,
+                NativeState80, NativeState81, NativeState82,
+                HasHealthComponent, CurrentHealth, MaxHealth);
+        }
+
         public override bool SetHealthSnapshot(bool hasHealthComponent, float currentHealth, float maxHealth)
         {
             if (!base.SetHealthSnapshot(hasHealthComponent, currentHealth, maxHealth))
