@@ -1,0 +1,80 @@
+name: Trace NewPVZ GridManager serialized scene payload
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/export_unity_scene_serialized_objects.py"
+      - "scripts/test_export_unity_scene_serialized_objects.py"
+      - ".github/workflows/trace-gridmanager-scene-payload.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag containing the Android APK"
+        required: true
+        default: "v0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-gridmanager-scene-payload
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extract raw level1 GridManager payload
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate exporter and focused tests
+        run: |
+          python3 -m py_compile scripts/analyze_unity_assets.py scripts/export_unity_scene_serialized_objects.py
+          PYTHONPATH=scripts python3 -m unittest scripts/test_export_unity_scene_serialized_objects.py -v
+
+      - name: Download Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1' }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "PVZ_Fusion_4.2_AZ.apk"
+          test -s PVZ_Fusion_4.2_AZ.apk
+
+      - name: Extract Unity data archive
+        run: |
+          python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk
+          test -s work/unity-input/data.unity3d
+          rm -f PVZ_Fusion_4.2_AZ.apk
+
+      - name: Install UnityPy
+        run: python3 -m pip install --disable-pip-version-check UnityPy
+
+      - name: Export exact GridManager and InputManager raw payloads
+        env:
+          PVZ_EXPORT_RAW_MONOBEHAVIOURS: "1"
+        run: |
+          python3 scripts/export_unity_scene_serialized_objects.py
+          python3 - <<'PY'
+          import json
+          report = json.load(open("unity-scene-serialized-object-report.json", encoding="utf-8"))
+          rows = report["scenes"]["level1"]["objects"]
+          targets = {row["path_id"]: row for row in rows if row.get("path_id") in (23, 24)}
+          for path_id, name in ((23, "InputManager"), (24, "GridManager")):
+              row = targets.get(path_id)
+              if not row:
+                  raise SystemExit(f"Missing level1 {name} component path_id={path_id}")
+              if "raw_hex" not in row:
+                  raise SystemExit(f"No raw payload captured for {name}: {row.get('raw_data_error')}")
+              print(f"{name}: read_status={row.get('read_status')} raw_size={row['raw_size_bytes']} bytes")
+          PY
+
+      - name: Upload focused raw scene payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-gridmanager-scene-payload
+          path: unity-scene-serialized-object-report.json
+          if-no-files-found: error
+          retention-days: 14
