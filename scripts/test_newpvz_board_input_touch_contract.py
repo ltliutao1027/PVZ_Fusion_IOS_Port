@@ -5,7 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardInputRuntime.cs"
 GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"
-PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
+PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"\nPLACEMENT_EVIDENCE = ROOT / "ios-port/docs/NEWPVZ_PLANT_PLACEMENT_INPUT_NATIVE_EVIDENCE.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
@@ -24,6 +24,14 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
             self.assertIn(phrase, grid_source)
         for phrase in ("EntityManager.CreatePlant", "OnPointerDown"):
             self.assertIn(phrase, grid_source + plant_source)
+
+    def test_preview_native_evidence_preserves_ui_and_context_gates(self):
+        source = PLACEMENT_EVIDENCE.read_text(encoding="utf-8")
+        for phrase in ("CanPick()", "CanPlantOn(Grid)", "IsPointerOverUI",
+                       "EventSystem.RaycastAll", "layer index 5",
+                       "TryResolvePlantMove", "TryResolvePlantPlacement",
+                       "worldCamera", "cached plane"):
+            self.assertIn(phrase, source)
 
     def test_touch_contract_preserves_independent_modes_and_plane_uncertainty(self):
         source = CONTRACT.read_text(encoding="utf-8")
