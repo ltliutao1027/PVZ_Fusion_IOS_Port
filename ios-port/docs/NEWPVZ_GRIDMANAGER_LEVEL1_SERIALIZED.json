@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "source": {
+    "apk_release_tag": "v0.1",
+    "workflow": ".github/workflows/trace-gridmanager-scene-payload.yml",
+    "workflow_run_id": 52217867465,
+    "workflow_run_number": 1,
+    "workflow_commit": "004bb51133b2b17a857af4ed34c2bbe098842fca",
+    "artifact_id": 18017664834,
+    "artifact_name": "pvz-gridmanager-scene-payload",
+    "serialized_file": "level1",
+    "gameobject": "GameAPP",
+    "component_path_id": 24,
+    "script_assembly": "NewPVZ",
+    "script_namespace": "NewPVZ",
+    "script_class": "GridManager",
+    "type_def_index": 14218,
+    "raw_size_bytes": 196,
+    "note": "Raw MonoBehaviour payload was exported directly from UnityPy get_raw_data(). The normal typetree read was marked read_check_disabled, but the complete 196-byte payload was present and decoded against the matched IL2CPP field schema."
+  },
+  "serialized_header": {
+    "m_GameObject": {"file_id": 0, "path_id": 4},
+    "m_Enabled": 1,
+    "m_Script": {"file_id": 1, "path_id": 3994},
+    "m_Name": ""
+  },
+  "fields": {
+    "groundView": {"type": "Material", "raw_offset": 32, "pointer": {"file_id": 4, "path_id": 51}},
+    "gridStart": {"type": "Vector3", "raw_offset": 44, "value": [0.0, 0.0, 0.0]},
+    "columnDirection": {"type": "Vector3", "raw_offset": 56, "value": [1.0, 0.0, 0.0]},
+    "rowDirection": {"type": "Vector3", "raw_offset": 68, "value": [0.0, -1.0, 0.0]},
+    "gridSize": {"type": "Vector2Int", "raw_offset": 80, "value": [10, 5]},
+    "columnWidth": {"type": "float", "raw_offset": 88, "value": 1.0},
+    "rowWidth": {"type": "float", "raw_offset": 92, "value": 1.2},
+    "mapPrefab": {"type": "GameObject", "raw_offset": 96, "pointer": {"file_id": 4, "path_id": 54526}},
+    "showGrid": {"type": "bool", "raw_offset": 108, "value": true},
+    "grassColorA": {"type": "Color", "raw_offset": 112, "value": [0.69324654, 0.96078432, 0.30980396, 0.22745098]},
+    "grassColorB": {"type": "Color", "raw_offset": 128, "value": [0.14, 0.348, 0.07, 0.35686275]},
+    "grassBlendWidth": {"type": "float", "raw_offset": 144, "value": 0.09},
+    "gridLineColor": {"type": "Color", "raw_offset": 148, "value": [0.12, 0.28, 0.075, 0.26]},
+    "gridLineWidth": {"type": "float", "raw_offset": 164, "value": 0.0},
+    "highlightColor": {"type": "Color", "raw_offset": 168, "value": [1.0, 0.85, 0.28, 1.0]},
+    "highlightWidth": {"type": "float", "raw_offset": 184, "value": 0.05},
+    "highlightFill": {"type": "float", "raw_offset": 188, "value": 0.12},
+    "gridSortingOrder": {"type": "int", "raw_offset": 192, "value": -30000}
+  },
+  "derived_projection": {
+    "plane_point": [0.0, 0.0, 0.0],
+    "plane_normal": [0.0, 0.0, 1.0],
+    "grid_extent_cells": [10, 5],
+    "cell_size": [1.0, 1.2],
+    "first_cell_center": [0.5, -0.6, 0.0],
+    "last_cell_center": [9.5, -5.4, 0.0]
+  }
+}
