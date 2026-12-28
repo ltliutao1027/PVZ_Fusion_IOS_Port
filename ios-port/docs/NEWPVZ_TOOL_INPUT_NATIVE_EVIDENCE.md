@@ -162,3 +162,5 @@ The preview object stores the board, optional card, moving plant, fusion shortcu
 - Tests now cover default adapter-free move commit and transform synchronization.
 
 The port still does not implement the native movement animation, full component-state/type eligibility, full `PlacementPreview` UI/camera/occupancy rules, `EntityManager.MoveEntity` side effects, or cooldown. Static source checks are not Unity Editor/device execution.
+
+- Glove teardown now releases the grabbed flag and preview, and clears BoardInput only when the active mode/context is still owned by this glove instance. A regression test verifies that cancellation does not erase a newer unrelated input context. This is a safe port lifecycle guard; exact native `OnExit` side effects remain under investigation.
