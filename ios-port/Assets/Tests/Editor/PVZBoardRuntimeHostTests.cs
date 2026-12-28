@@ -139,6 +139,78 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void MovePlantToGrid_ClearsGrabbedStateAndPublishesCommitOnlyAfterSuccess()
+        {
+            GameObject plantObject = new GameObject("plant-move-commit-state-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(plant.SetPlantType(0));
+                plant.Board = _board;
+                Assert.IsTrue(plant.SetGridPosition(1, 2));
+                Assert.IsTrue(plant.SetRuntimeState(false, false, true, false,
+                    false, false, true, true, 100f, 100f));
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                int committed = 0;
+                PVZPlantEntityRuntimeHost committedPlant = null;
+                _board.PlantMoveCommitted += delegate(PVZBoardRuntimeHost board,
+                    PVZPlantEntityRuntimeHost moved)
+                {
+                    Assert.AreSame(_board, board);
+                    committed++;
+                    committedPlant = moved;
+                };
+
+                Assert.IsTrue(_board.TryMovePlantToGrid(plant, new Vector2Int(2, 2)));
+
+                Assert.IsFalse(plant.IsBeingGrabbed);
+                Assert.IsFalse(plant.NativeState82);
+                Assert.AreEqual(1, committed);
+                Assert.AreSame(plant, committedPlant);
+            }
+            finally
+            {
+                Object.DestroyImmediate(plantObject);
+            }
+        }
+
+        [Test]
+        public void MovePlantToGrid_FailedMoveKeepsGrabbedStateAndDoesNotPublishCommit()
+        {
+            GameObject movingObject = new GameObject("plant-move-failed-state-test");
+            GameObject blockerObject = new GameObject("plant-move-failed-blocker-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost moving = movingObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost blocker = blockerObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(moving.SetPlantType(0));
+                Assert.IsTrue(blocker.SetPlantType(0));
+                moving.Board = _board;
+                blocker.Board = _board;
+                Assert.IsTrue(moving.SetGridPosition(1, 2));
+                Assert.IsTrue(blocker.SetGridPosition(2, 2));
+                Assert.IsTrue(moving.SetRuntimeState(false, false, true, false,
+                    false, false, true, true, 100f, 100f));
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                int committed = 0;
+                _board.PlantMoveCommitted += delegate { committed++; };
+
+                Assert.IsFalse(_board.TryMovePlantToGrid(moving, new Vector2Int(2, 2)));
+                Assert.IsTrue(moving.IsBeingGrabbed);
+                Assert.IsTrue(moving.NativeState82);
+                Assert.AreEqual(0, committed);
+                Assert.AreEqual(1, moving.TheColumn);
+            }
+            finally
+            {
+                Object.DestroyImmediate(blockerObject);
+                Object.DestroyImmediate(movingObject);
+            }
+        }
+
+        [Test]
         public void PlantLookup_UnknownPlantTypeKeepsAnchorOnlyCompatibility()
         {
             GameObject plantObject = new GameObject("unknown-plant-footprint-test");
