@@ -42,7 +42,7 @@ Methods recovered: Awake, ResetAnim(Board), Selecting(), Idle(), Update(), Shake
 ## Porting boundary
 
 - Keep NewPVZ camera animation separate from legacy `Mouse` / `CamaraFollowMouse` behavior.
-- The Animator transition condition names are confirmed, but the exact managed statements that write those parameters and any cancellation/reset behavior are not yet recovered. Do not implement guessed parameter resets or timing.
+- The exact Animator bool writes are now recovered from Android ARM64 CameraControl async-state-machine instructions and recorded in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json: Selecting() writes selecting=true, idle=false; Idle() writes selecting=false, idle=true; ResetAnim(Board) clears both. These names are cross-validated against the serialized transition conditions. Preserve these values and the recovered await order; do not invent additional timing.
 - Camera shake evidence confirms a duration countdown, force-scaled offset, and restoration to the stored origin after expiry. Exact update ordering and cancellation interactions still need method-body verification.
 - Android ARM64 RVAs are evidence locators only; never copy them as iOS addresses.
 - The NewPVZ `InputManager` chain is pointer-to-highlight. Plant placement is a separate `BoardInput` active-input dispatch through `Input_Planting.MouseLeftDown` and `PlacementPreview.GetPlacementGrid`. Do not treat hover/highlight as placement confirmation.
@@ -70,3 +70,15 @@ The full Unity asset-analysis workflow completed successfully in run #327 (`5228
 1. Identify the exact meaning of GenericBinding attribute 1 and map the transition clips' three streamed curves to concrete Transform properties.
 2. Recover the managed `CameraControl.Selecting/Idle/ResetAnim` parameter-write callsites and cancellation-token lifecycle.
 3. Reconstruct/import the controller and clips in Unity, then verify sampled transforms and transitions in the Editor before wiring the iOS runtime.
+
+
+## Extracted Camera Animator parameter-writer evidence
+
+The Android ARM64 native disassembly and matching dump.cs declaration resolve the writer to UnityEngine.Animator.SetBool(string, bool) at RVA 0x494794C.
+
+- CameraControl.<Selecting>d__6.MoveNext() sets selecting=true and idle=false.
+- CameraControl.<Idle>d__7.MoveNext() sets selecting=false and idle=true.
+- CameraControl.ResetAnim(Board) clears both bools.
+- LevelManager.<LevelStart>d__23.MoveNext() awaits Selecting() before Idle().
+
+The exact native callsites, static string-cache slots, evidence provenance, and limitations are in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json. The cancellation-token lifecycle and streamed-curve property mapping remain unresolved. All RVAs are Android-only evidence locators.
