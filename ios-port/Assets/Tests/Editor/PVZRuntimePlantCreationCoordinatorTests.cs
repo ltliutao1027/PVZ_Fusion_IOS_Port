@@ -236,9 +236,18 @@ namespace PVZFusion.IOSPort.Tests
             {
                 Vector3 position = new Vector3(2.2f, -1.2f, 0f);
                 oldObject.transform.position = position;
+                PVZPlantEntityRuntimeHost oldHost =
+                    oldObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(oldHost.SetPlantType(0));
+                Assert.IsTrue(oldHost.SetGridPosition(2, 1));
+                Assert.IsTrue(oldHost.SetRuntimeState(
+                    true, false, false, true,
+                    true, false, true,
+                    true, 72f, 100f));
                 PVZRuntimePlantLifecycleBridge oldBridge =
                     oldObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
                 Assert.IsTrue(oldBridge.Initialize(adapter, 0));
+                Assert.IsTrue(oldBridge.BindEntityLifecycle(oldHost));
                 PVZRuntimePlantRecord previousRecord = oldBridge.Record;
 
                 PVZGridPlacementResult analysis;
@@ -259,6 +268,18 @@ namespace PVZFusion.IOSPort.Tests
                 StringAssert.Contains("Lifecycle detach failed", error);
                 Assert.IsTrue(oldBridge.IsRegistered);
                 Assert.AreSame(previousRecord, oldBridge.Record);
+                Assert.AreSame(oldHost, oldBridge.EntityHost);
+                Assert.IsFalse(oldHost.IsRemoved);
+                Assert.AreEqual(0, oldHost.PlantType);
+                Assert.AreEqual(2, oldHost.TheColumn);
+                Assert.AreEqual(1, oldHost.TheRow);
+                Assert.IsTrue(oldHost.IsAsleep);
+                Assert.IsTrue(oldHost.IsOffGround);
+                Assert.IsTrue(oldHost.NativeState80);
+                Assert.IsFalse(oldHost.NativeState81);
+                Assert.IsTrue(oldHost.NativeState82);
+                Assert.AreEqual(72f, oldHost.CurrentHealth);
+                Assert.AreEqual(100f, oldHost.MaxHealth);
                 Assert.AreSame(previousRecord,
                     GetOnlyRecord(adapter, previousRecord.Handle));
                 Assert.AreEqual(1, adapter.RegisteredPlantCount);
