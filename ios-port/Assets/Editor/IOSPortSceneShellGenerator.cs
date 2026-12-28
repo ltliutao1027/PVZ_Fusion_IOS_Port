@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using PVZFusion.IOSPort.Core;
 
 /// <summary>
 /// Creates temporary, clearly-labeled scene shells required by the iOS port preflight.
@@ -73,6 +74,6 @@ public static class IOSPortSceneShellGenerator
         text.fontSize = 48;
         text.color = Color.white;
 
-        EditorSceneManager.SaveScene(scene, path);
+        if (path == BoardPath)\n            new GameObject("PVZ Board Runtime Host").AddComponent<PVZBoardRuntimeHost>();\n\n        EditorSceneManager.SaveScene(scene, path);
     }
 }
