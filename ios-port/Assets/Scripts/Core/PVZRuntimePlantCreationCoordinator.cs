@@ -3,6 +3,34 @@ using PVZFusion.IOSPort.Data;
 
 namespace PVZFusion.IOSPort.Core
 {
+    public interface IPVZPlantLifecycleBinding
+    {
+        bool TryBind(
+            PVZRuntimePlantLifecycleBridge bridge,
+            PVZRuntimePlantAdapter adapter,
+            PVZRuntimePlantRecord record,
+            PVZPlantEntityRuntimeHost entityHost);
+        void Detach(PVZRuntimePlantLifecycleBridge bridge);
+    }
+
+    internal sealed class PVZPlantLifecycleBinding : IPVZPlantLifecycleBinding
+    {
+        public bool TryBind(
+            PVZRuntimePlantLifecycleBridge bridge,
+            PVZRuntimePlantAdapter adapter,
+            PVZRuntimePlantRecord record,
+            PVZPlantEntityRuntimeHost entityHost)
+        {
+            return bridge.BindCommittedRecord(adapter, record) &&
+                   bridge.BindEntityLifecycle(entityHost);
+        }
+
+        public void Detach(PVZRuntimePlantLifecycleBridge bridge)
+        {
+            bridge.DetachWithoutUnregister();
+        }
+    }
+
     /// <summary>
     /// Coordinates validated placement with Unity prefab creation. The prefab
     /// is staged before Board mutation; binding failures restore the prior
@@ -13,17 +41,29 @@ namespace PVZFusion.IOSPort.Core
     {
         private readonly IPVZPlantPrefabProvider _prefabFactory;
         private readonly PVZRuntimePlantAdapter _adapter;
+        private readonly IPVZPlantLifecycleBinding _lifecycleBinding;
 
         public PVZRuntimePlantCreationCoordinator(
             IPVZPlantPrefabProvider prefabFactory,
             PVZRuntimePlantAdapter adapter)
+            : this(prefabFactory, adapter, new PVZPlantLifecycleBinding())
+        {
+        }
+
+        public PVZRuntimePlantCreationCoordinator(
+            IPVZPlantPrefabProvider prefabFactory,
+            PVZRuntimePlantAdapter adapter,
+            IPVZPlantLifecycleBinding lifecycleBinding)
         {
             if (prefabFactory == null)
                 throw new System.ArgumentNullException("prefabFactory");
             if (adapter == null)
                 throw new System.ArgumentNullException("adapter");
+            if (lifecycleBinding == null)
+                throw new System.ArgumentNullException("lifecycleBinding");
             _prefabFactory = prefabFactory;
             _adapter = adapter;
+            _lifecycleBinding = lifecycleBinding;
         }
 
         public bool TryCommitAndInstantiate(
@@ -120,10 +160,10 @@ namespace PVZFusion.IOSPort.Core
                 if (newBridge == null)
                     newBridge = created.AddComponent<PVZRuntimePlantLifecycleBridge>();
 
-                if (!newBridge.BindCommittedRecord(_adapter, committedRecord) ||
-                    !newBridge.BindEntityLifecycle(entityHost))
+                if (!_lifecycleBinding.TryBind(
+                    newBridge, _adapter, committedRecord, entityHost))
                 {
-                    newBridge.DetachWithoutUnregister();
+                    _lifecycleBinding.Detach(newBridge);
                     bool rolledBack = _adapter.TryRollbackCommittedPlacement(
                         committedRecord, previousRecord);
                     Object.Destroy(created);
@@ -175,7 +215,7 @@ namespace PVZFusion.IOSPort.Core
                 if (committedRecord != null && !oldBridgeReleased)
                 {
                     if (newBridge != null)
-                        newBridge.DetachWithoutUnregister();
+                        _lifecycleBinding.Detach(newBridge);
                     _adapter.TryRollbackCommittedPlacement(
                         committedRecord, previousRecord);
                 }
