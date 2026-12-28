@@ -170,7 +170,7 @@ namespace PVZFusion.IOSPort.Core
         {
             if (!TryResolvePlantMove(plant) || !plant.IsBeingGrabbed ||
                 (destination.x == plant.TheColumn && destination.y == plant.TheRow) ||
-                !GridLayout.ContainsGrid(destination.x, destination.y))
+                !CanOccupyPlantFootprint(plant, destination))
                 return false;
 
             Vector3 oldPosition = plant.transform.position;
@@ -181,6 +181,33 @@ namespace PVZFusion.IOSPort.Core
             plant.transform.position = newPosition;
             plant.GridLayout = GridLayout;
             plant.NotifyMoved(newPosition - oldPosition);
+            return true;
+        }
+
+        private bool CanOccupyPlantFootprint(
+            PVZPlantEntityRuntimeHost movingPlant, Vector2Int anchor)
+        {
+            if (movingPlant == null || GridLayout == null)
+                return false;
+
+            int span = movingPlant.PlantType < 0
+                ? 1
+                : PVZPlantPlacementCatalog.GetColumnSpan(movingPlant.PlantType);
+            if (span <= 0)
+                return false;
+
+            for (int offset = 0; offset < span; offset++)
+            {
+                int column = anchor.x + offset;
+                if (!GridLayout.ContainsGrid(column, anchor.y))
+                    return false;
+
+                PVZPlantEntityRuntimeHost occupant;
+                if (TryGetPlantAtCell(column, anchor.y, out occupant) &&
+                    occupant != movingPlant)
+                    return false;
+            }
+
             return true;
         }
 
