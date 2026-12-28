@@ -58,8 +58,7 @@ namespace PVZFusion.IOSPort.Core
         public bool Activate()
         {
             if (board == null || board.BoardInput == null || worldCamera == null ||
-                CanResolvePlantMove == null || CreatePlacementPreview == null ||
-                UpdatePlacementPreview == null || CommitPlantMove == null)
+                board.GridLayout == null)
                 return false;
             if (State != GloveState.Idle)
                 Cancel();
@@ -94,7 +93,9 @@ namespace PVZFusion.IOSPort.Core
                 return false;
             }
 
-            HasValidPreview = UpdatePlacementPreview(_preview, grid);
+            HasValidPreview = UpdatePlacementPreview != null
+                ? UpdatePlacementPreview(_preview, grid)
+                : UpdateDefaultPlacementPreview(_preview, grid);
             if (HasValidPreview)
             {
                 PreviewGrid = grid;
@@ -162,10 +163,12 @@ namespace PVZFusion.IOSPort.Core
             if (!board.TryGetPlantAtCell(cell.x, cell.y, out plant) ||
                 plant == null || plant.IsDead || plant.IsRemoved ||
                 plant.Board != board || plant.IsBeingGrabbed ||
-                !CanResolvePlantMove(plant))
+                !CanResolvePlantMoveDefault(plant))
                 return false;
 
-            GameObject preview = CreatePlacementPreview(plant);
+            GameObject preview = CreatePlacementPreview != null
+                ? CreatePlacementPreview(plant)
+                : new GameObject("PVZ Glove Placement Preview");
             if (preview == null || !plant.SetBeingGrabbed(true))
             {
                 if (preview != null)
@@ -193,16 +196,37 @@ namespace PVZFusion.IOSPort.Core
 
             if (!HandlePointerMove(screenPosition) || !HasValidPreview)
                 return false;
-            if (!CommitPlantMove(GrabbedPlant, PreviewGrid))
+            bool moved = CommitPlantMove != null
+                ? CommitPlantMove(GrabbedPlant, PreviewGrid)
+                : board.TryMovePlantToGrid(GrabbedPlant, PreviewGrid);
+            if (!moved)
                 return false;
 
-            GrabbedPlant.SetGridPosition(PreviewGrid.x, PreviewGrid.y);
+            if (CommitPlantMove != null)
+                GrabbedPlant.SetGridPosition(PreviewGrid.x, PreviewGrid.y);
             GrabbedPlant.SetBeingGrabbed(false);
             DisposePreview();
             GrabbedPlant = null;
             HasValidPreview = false;
             State = GloveState.Idle;
             return board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
+        }
+
+        private bool CanResolvePlantMoveDefault(PVZPlantEntityRuntimeHost plant)
+        {
+            return CanResolvePlantMove != null
+                ? CanResolvePlantMove(plant)
+                : board != null && board.TryResolvePlantMove(plant);
+        }
+
+        private bool UpdateDefaultPlacementPreview(GameObject preview, Vector2Int grid)
+        {
+            if (preview == null || board == null || board.GridLayout == null ||
+                !board.GridLayout.ContainsGrid(grid.x, grid.y))
+                return false;
+
+            preview.transform.position = board.GridLayout.GetCellCenter(grid.x, grid.y);
+            return true;
         }
 
         private bool IsGloveActive()
