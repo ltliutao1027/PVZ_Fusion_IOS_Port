@@ -164,6 +164,7 @@ namespace PVZFusion.IOSPort.Core
         public bool TryMovePlantToGrid(PVZPlantEntityRuntimeHost plant, Vector2Int destination)
         {
             if (!TryResolvePlantMove(plant) || !plant.IsBeingGrabbed ||
+                (destination.x == plant.TheColumn && destination.y == plant.TheRow) ||
                 !GridLayout.ContainsGrid(destination.x, destination.y))
                 return false;
 
