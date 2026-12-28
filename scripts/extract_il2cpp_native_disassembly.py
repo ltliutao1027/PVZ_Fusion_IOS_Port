@@ -7,6 +7,7 @@ from pathlib import Path
 TARGET_TYPES = {
     "ParticleManager", "ParticlePoolManager", "Particle",
     "DamageSpriteComponent", "DamageSpriteStage", "Board",
+    "ShootComponent", "Shooter", "Bullet", "BulletHelper",
     "Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager", "InputManager",
     "BoardInput", "InputItem", "Input_Planting", "Input_Planting_zombie",
     "Input_FusionShortcut", "FusionShortcut", "Input_Tool", "Input_Glove",

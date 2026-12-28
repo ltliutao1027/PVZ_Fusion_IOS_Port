@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/extract_il2cpp_native_disassembly.py"
       - "scripts/test_camera_pointer_disassembly_targets.py"
+      - "scripts/analyze_il2cpp_gameplay_system_map.py"
+      - "scripts/analyze_il2cpp_combat_core_method_inventory.py"
       - ".github/workflows/camera-pointer-il2cpp-disassembly.yml"
   workflow_dispatch:
     inputs:
@@ -83,6 +85,23 @@ jobs:
           script -q -e -c 'dotnet "$IL2CPP_DUMPER" "$PWD/work/il2cpp-input/libil2cpp.so" "$PWD/work/il2cpp-input/global-metadata.dat" "$PWD/work/il2cpp-dump"' /dev/null <<< ""
           test -s work/il2cpp-dump/dump.cs
 
+      - name: Generate ShootComponent declaration and method inventory
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_gameplay_system_map.py scripts/analyze_il2cpp_combat_core_method_inventory.py
+          IL2CPP_DUMP_CS=work/il2cpp-dump/dump.cs python3 scripts/analyze_il2cpp_gameplay_system_map.py
+          python3 scripts/analyze_il2cpp_combat_core_method_inventory.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("il2cpp-combat-core-method-inventory-report.json").read_text(encoding="utf-8"))
+          shoot = next((x for x in report["core_types"] if x["type_name"] == "ShootComponent"), None)
+          if shoot is None:
+              raise SystemExit("ShootComponent inventory entry is missing")
+          print(json.dumps(shoot, indent=2, ensure_ascii=False))
+          if not shoot["present_in_source"]:
+              print("NOTICE: ShootComponent is absent from this dump; preserve as a negative finding.")
+          PY
+
       - name: Install ARM64 disassembly dependencies
         run: python3 -m pip install --disable-pip-version-check capstone pyelftools
 
@@ -123,5 +142,7 @@ jobs:
             static-slot-xrefs.txt
             work/il2cpp-dump/dump.cs
             work/il2cpp-dump/stringliteral.json
+            il2cpp-gameplay-system-map-report.json
+            il2cpp-combat-core-method-inventory-report.json
           if-no-files-found: error
           retention-days: 7

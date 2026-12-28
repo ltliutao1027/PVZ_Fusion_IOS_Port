@@ -50,6 +50,11 @@ private void LoadPlant() { }
 // RVA: 0x244A598 Offset: 0x244A598 VA: 0x244A598
 private void LoadPlant(PlantType thePlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview") { }
 }
+public class ShootComponent : EntityComponent
+{
+// RVA: 0x3F0C000 Offset: 0x3F08000 VA: 0x3F0C000
+public override void InitComponent() { }
+}
 public class AnimComponent : EntityComponent
 {
 // RVA: 0x3F0AAF4 Offset: 0x3F06AF4 VA: 0x3F0AAF4
