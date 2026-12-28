@@ -1,6 +1,12 @@
 name: IL2CPP structure analysis
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/extract_il2cpp_native_disassembly.py"
+      - "scripts/test_camera_pointer_disassembly_targets.py"
+      - ".github/workflows/il2cpp-dump.yml"
   workflow_dispatch:
     inputs:
       release_tag:
