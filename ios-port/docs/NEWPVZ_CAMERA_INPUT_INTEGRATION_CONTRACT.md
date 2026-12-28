@@ -64,11 +64,11 @@ The full Unity asset-analysis workflow completed successfully in run #327 (`5228
 - Each clip has exactly one GenericBinding: path hash `0`, attribute `1`, type ID `4` (Transform), custom type `0`; none is a PPtr or integer curve.
 - No CRC32 hierarchy-path candidate was found for these bindings. The root/empty path is indicated by hash zero, but the exact animated Transform property is not established.
 - The two stable clips have no streamed keys in the extracted curve report. Each transition clip has three streamed curve indices and nine keys over its one-second duration. The decoded value-array deltas are recorded in the evidence JSON.
-- Do not infer that the three streamed values are local position, rotation, or scale axes. Their exact mapping still requires Unity muscle/stream curve interpretation or a Unity Editor import/sample check.
+- The three streamed values now have a high-confidence localPosition candidate: the root Transform binding has three channels; idle is (5, -2.5, -10), selecting is (9, -2.5, -10), and the serialized Camera/Main Camera local position matches idle exactly. The transition clips change only X (5 to 9 and back). This remains a candidate, not a confirmed mapping, until Unity Editor sampling verifies it. See CAMERA_ANIMATION_BINDING_INVENTORY.json.
 
 ## Remaining Camera-specific evidence
 
-1. Identify the exact meaning of GenericBinding attribute 1 and map the transition clips' three streamed curves to concrete Transform properties.
+1. Verify the high-confidence root Transform.localPosition x/y/z candidate by importing and sampling the clips in Unity Editor.
 2. Recover the managed `CameraControl.Selecting/Idle/ResetAnim` parameter-write callsites and cancellation-token lifecycle.
 3. Reconstruct/import the controller and clips in Unity, then verify sampled transforms and transitions in the Editor before wiring the iOS runtime.
 
@@ -93,3 +93,8 @@ Native call targets in the Android ARM64 body resolve to `CancellationTokenSourc
 ## Async Camera transition timing
 
 Both generated async state machines are now decoded. `CameraControl.<Selecting>d__6.MoveNext()` (RVA 0x3F09C94) writes selecting=true / idle=false and calls `UniTask.Delay` at 0x3F09D80. `CameraControl.<Idle>d__7.MoveNext()` (RVA 0x3F097D8) writes selecting=false / idle=true and calls `UniTask.Delay` at 0x3F098C4. Both delays use 1000 milliseconds, ignoreTimeScale=false, raw PlayerLoopTiming value 8, the current CancellationTokenSource.Token (getter RVA 0x3ED0BF8), and cancelImmediately=false. The one-second waits agree with the one-second serialized transition clips. The raw PlayerLoopTiming value is intentionally not assigned an enum name. See CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json for the full callsite inventory.
+
+
+## Camera root Transform curve candidate
+
+The serialized evidence now supports a high-confidence `Transform.localPosition` candidate: the four clips bind one root Transform (path hash 0, type ID 4, attribute 1), expose a three-component value array, and the stable clips match the serialized Camera/Main Camera local position exactly: idle (5, -2.5, -10), selecting (9, -2.5, -10). The two transition clips move only X between those values. Curve indices 0/1/2 are therefore candidate localPosition.x/y/z channels. This is not promoted to confirmed until Unity Editor import and sampled Transform values validate it.
