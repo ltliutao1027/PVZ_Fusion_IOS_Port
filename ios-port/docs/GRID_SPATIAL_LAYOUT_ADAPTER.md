@@ -220,3 +220,14 @@ The serialized `groundView` and `mapPrefab` PPtrs are also preserved in the deco
 The port now carries these settings into `PVZBoardRuntimeHost` as serialized configuration. The host builds `PVZGridSpatialLayout` during Awake and exposes `TryGetGridFromScreenPoint`; the evidence-based scene shell generator configures the same 10×5, 1×1.2 layout. Editor tests now cover the recovered first/last cell centers, edge rejection, camera ray projection onto Z=0, and the board-host integration. Static repository validation is being run for these changes.
 
 This resolves the prior scene-data blocker: constructor defaults are no longer being substituted for the original scene's actual grid settings.
+
+
+### NewPVZ level1 camera projection values recovered (2026-12-28)
+
+The same serialized scene report confirms the camera used by the NewPVZ board:
+- Root `Camera` transform is identity.
+- Child `Main Camera` local position is `(5, -2.5, -10)`, local rotation is identity.
+- Camera is orthographic with size `4.5`, near clip `0.3`, far clip `1000`, full normalized viewport.
+- The evidence-based scene generator now sets these camera values instead of relying on Unity's default orthographic size.
+
+With the recovered `gridStart=(0,0,0)` plane, the screen-center ray intersects at world `(5,-2.5,0)`, which maps to grid cell `(5,2)`. The BoardRuntimeHost Editor test now exercises that exact camera pose and expected cell.
