@@ -43,13 +43,14 @@ Methods recovered: Awake, ResetAnim(Board), Selecting(), Idle(), Update(), Shake
 
 - Keep NewPVZ camera animation separate from legacy `Mouse` / `CamaraFollowMouse` behavior.
 - The exact Animator bool writes are now recovered from Android ARM64 CameraControl async-state-machine instructions and recorded in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json: Selecting() writes selecting=true, idle=false; Idle() writes selecting=false, idle=true; ResetAnim(Board) clears both. These names are cross-validated against the serialized transition conditions. Preserve these values and the recovered await order; do not invent additional timing.
+- ResetAnim cancellation lifecycle is now decoded: cancel and dispose the previous CancellationTokenSource, obtain Board.GetCancellationTokenOnDestroy(), create a linked CancellationTokenSource, and store it in CameraControl.cancellationTokenSource. The exact cancellation observation and exception paths inside async MoveNext still need direct verification.
 - Camera shake evidence confirms a duration countdown, force-scaled offset, and restoration to the stored origin after expiry. Exact update ordering and cancellation interactions still need method-body verification.
 - Android ARM64 RVAs are evidence locators only; never copy them as iOS addresses.
 - The NewPVZ `InputManager` chain is pointer-to-highlight. Plant placement is a separate `BoardInput` active-input dispatch through `Input_Planting.MouseLeftDown` and `PlacementPreview.GetPlacementGrid`. Do not treat hover/highlight as placement confirmation.
 
 ## Next evidence needed
 
-1. Recover exact `CameraControl.Selecting/Idle/ResetAnim` method bodies, parameter writes, and cancellation-token lifecycle.
+1. Decode cancellation observation, await completion, and exception paths inside `CameraControl.<Selecting>d__6.MoveNext()` and `CameraControl.<Idle>d__7.MoveNext()`.
 2. Resolve level1 Animator external fileID 2 through the serialized externals table and inspect clip binding paths.
 3. Recover the NewPVZ board-plane source used by `GridManager.TryGetGridFromScreenPoint`; do not substitute legacy `Board.GetPlane()`.
 4. Map serialized `GridManager` / `InputManager` fields and their scene PPtrs before wiring Unity components.
@@ -82,3 +83,8 @@ The Android ARM64 native disassembly and matching dump.cs declaration resolve th
 - LevelManager.<LevelStart>d__23.MoveNext() awaits Selecting() before Idle().
 
 The exact native callsites, static string-cache slots, evidence provenance, and limitations are in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json. The cancellation-token lifecycle and streamed-curve property mapping remain unresolved. All RVAs are Android-only evidence locators.
+
+
+## ResetAnim cancellation-source lifecycle
+
+Native call targets in the Android ARM64 body resolve to `CancellationTokenSource.Cancel()` (RVA 0x3ED0E10), `Dispose()` (0x3ED1204), `MonoBehaviour.GetCancellationTokenOnDestroy(Board)` (0x44FED30), and `CancellationTokenSource.CreateLinkedTokenSource(CancellationToken[])` (0x3ED1F54). The old source is cancelled and disposed before a new source linked to the Board destruction token is stored at CameraControl field offset 0x30. The full call sequence is preserved in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json. Async MoveNext cancellation handling remains to be decoded.
