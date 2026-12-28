@@ -48,9 +48,50 @@ namespace PVZFusion.IOSPort.Core
                 AttachComponent(attached[i]);
         }
 
+        protected virtual void Update()
+        {
+            DispatchUpdate(Time.deltaTime);
+        }
+
         protected virtual void FixedUpdate()
         {
             DispatchFixedUpdate(Time.fixedDeltaTime);
+        }
+
+        /// <summary>
+        /// Dispatches variable-step updates in component registration order.
+        /// A snapshot permits components to detach themselves or peers safely.
+        /// </summary>
+        public void DispatchUpdate(float deltaTime)
+        {
+            if (IsRemoved || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime < 0f)
+                return;
+
+            PVZEntityComponentRuntime[] snapshot = _components.ToArray();
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                PVZEntityComponentRuntime component = snapshot[i];
+                if (IsRemoved) return;
+                if (component != null && component.Entity == this)
+                    component.TickUpdate(deltaTime);
+            }
+        }
+
+        /// <summary>
+        /// Dispatches a raw native notice value to currently attached components.
+        /// Symbolic notice constants remain owned by evidence-backed adapters.
+        /// </summary>
+        public void DispatchNotice(int noticeType)
+        {
+            if (IsRemoved) return;
+            PVZEntityComponentRuntime[] snapshot = _components.ToArray();
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                PVZEntityComponentRuntime component = snapshot[i];
+                if (IsRemoved) return;
+                if (component != null && component.Entity == this)
+                    component.DispatchNotice(noticeType);
+            }
         }
 
         /// <summary>

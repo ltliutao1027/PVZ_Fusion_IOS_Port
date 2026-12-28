@@ -25,9 +25,19 @@ namespace PVZFusion.IOSPort.Core
             OnAttached();
         }
 
+        internal void TickUpdate(float deltaTime)
+        {
+            OnUpdate(deltaTime);
+        }
+
         internal void TickFixedUpdate(float deltaTime)
         {
             OnFixedUpdate(deltaTime);
+        }
+
+        internal void DispatchNotice(int noticeType)
+        {
+            OnNotice(noticeType);
         }
 
         internal void DetachFrom(PVZGameEntityRuntimeHost entity)
@@ -47,7 +57,9 @@ namespace PVZFusion.IOSPort.Core
 
         protected virtual void OnAttached() { }
         protected virtual void OnDetached() { }
+        protected virtual void OnUpdate(float deltaTime) { }
         protected virtual void OnFixedUpdate(float deltaTime) { }
+        protected virtual void OnNotice(int noticeType) { }
 
         protected virtual void OnDestroy()
         {
