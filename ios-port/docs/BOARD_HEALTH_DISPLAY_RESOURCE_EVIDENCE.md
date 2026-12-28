@@ -127,3 +127,43 @@ This proves there are two different visual paths: plants use the serialized `Pla
 The accompanying `stringliteral.json` contains 21,787 decoded IL2CPP string literals. Searching it for health/armor/shield labels and numeric format placeholders did not identify a literal that can be safely attributed to the six-value `Target.UpdateHealthText` call sites. The assembly calls several TMP formatting overloads through resolved method pointers, and the exact strings appear to be supplied through static references / generic TMP formatting paths rather than a plainly identifiable health-label literal in the dump. Therefore the user-facing separator, ordering, and localized template remain unconfirmed. Do not borrow unrelated literals such as the UI label `生命 {0}/{1}` or `敌方护甲：{0:F0}` as a substitute.
 
 The static literal search is negative evidence only: it does not prove that no runtime-generated or asset-backed text exists. Resolving the exact TMP formatting templates requires mapping the static metadata references used by the four TMP call sites and/or locating the actual serialized font/text prefab assets.
+
+
+## Prefab and pool contract: exact serialized fields and native rent behavior
+
+The IL2CPP declaration for `PlantHealthView` (TypeDefIndex 14380) identifies its serialized component contract exactly:
+
+| Field | Offset | Serialized type |
+|---|---:|---|
+| `fillObject` | +0x20 | GameObject |
+| `healthFill` | +0x28 | Unity UI Image |
+| `fillText` | +0x30 | TextMeshProUGUI |
+| `healthText` | +0x38 | TextMeshProUGUI |
+
+The `BoardHealthDisplay` declaration (TypeDefIndex 14258) separately owns:
+- `plantPool` at +0x28: Stack<PlantHealthView>
+- `zombiePool` at +0x30: Stack<TextMeshPro>
+- `plantPrefab` at +0x38: PlantHealthView
+- `zombieFont` at +0x40: TMP_FontAsset
+- `uiParent` at +0x48: Transform
+- `canvasMatrix` at +0x50: Matrix4x4
+
+This is the concrete serialized/runtime contract required for a future resource reconstruction. It does not identify the asset GUID or prove that the current exported resource set contains the prefab/font object.
+
+### RentPlantView (RVA 0x3F0541C)
+
+The native body first checks the plant pool stack. If an item is available, it pops and returns a pooled PlantHealthView. If the pool is empty, it resolves the configured `plantPrefab`, instantiates it, and initializes the new view's transform/parent relationship and visual state before returning it. The method also contains explicit null/validity failure branches; a missing prefab is not silently replaced with a generic view.
+
+The instantiation path initializes the view's RectTransform-like layout values and child visual objects through Unity native calls. Some of those calls are indirect engine methods and cannot be named from this stripped ARM64 listing alone. We therefore record the lifecycle and dependency, but do not infer unverified anchors, pivot, scale, or sorting settings from those calls.
+
+### RentZombieText (RVA 0x3F05838)
+
+The zombie path is not a PlantHealthView clone. It first pops a pooled TextMeshPro instance when available. When no pooled object exists, it creates a TextMeshPro object through the native creation path, configures its transform/renderer state, and assigns the configured `zombieFont` through the TMP font property. The method then configures text/renderer presentation properties and its parent/anchor relationship using the target's stored references. Several numeric setter arguments are visible in the ARM64 body, but their managed property names are not recoverable from the stripped call targets alone; they are deliberately not relabeled as font size, sorting order, or offsets without resolving those call targets.
+
+### Implementation boundary now explicit
+
+A correct resource-backed implementation needs two independently injectable resource contracts:
+1. A PlantHealthView prefab containing the four serialized child references above, plus the board's UI parent and a plant-view pool.
+2. A zombie TextMeshPro creation/pool factory with the actual TMP_FontAsset, target anchor binding, and the native text/renderer settings.
+
+The current port owner uses `Stack<object>` placeholders and its refresh consumer remains an injected seam. That is lifecycle scaffolding only; it is not yet equivalent to either native rent method. Do not implement a generic fallback prefab or invent a TMP font to make the queue appear functional.
