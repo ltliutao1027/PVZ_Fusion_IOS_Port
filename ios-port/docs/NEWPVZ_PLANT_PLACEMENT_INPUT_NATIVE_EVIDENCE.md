@@ -63,3 +63,23 @@ The current port still does not implement the six native input handlers or this 
 3. Implement a platform-neutral touch dispatcher only after those contracts are recovered. Keep card selection, pointer movement, touch-down, touch-up, and placement confirmation distinct.
 4. Add deterministic tests for UI-blocked touches, invalid projection, valid placement, moving-plant placement, fusion shortcut, and cancellation/mode reset.
 5. Unity Editor compilation and scene/device validation remain separate from static CI.
+
+## Recovered preview acceptance gates (focused ARM64 branch decode)
+
+The focused native body for `PlacementPreview.GetPlacementGrid(Vector2, out PlantType)` (RVA `0x3F3FC54`) and its helper `IsPointerOverUI(Vector2)` (RVA `0x3F3FF54`) now establishes the following additional facts:
+
+1. The preview path uses the configured `board` and `card` references and invokes the card's native `CanPick()` gate (RVA `0x3F3CCD8`). A coordinate hit alone is insufficient.
+2. The path checks `IsPointerOverUI(screenPosition)`; a positive UI-hit result branches to the no-grid return. UI-blocked touches therefore must not place a plant.
+3. For world projection, it passes the preview's `worldCamera` field (offset `0x40`) and the supplied screen point to `GridManager.TryGetGridFromScreenPoint` (RVA `0x3EF8958`). It does not reuse `InputManager.theMouseGrid`.
+4. The returned grid then enters one of the contextual placement paths. The moving-plant path calls `EntityManager.TryResolvePlantMove` (RVA `0x3F1BAD8`); the ordinary plant path calls `Grid.TryResolvePlantPlacement` (RVA `0x3EF9F64`). The shortcut path uses the shortcut's plant type and its own placement checks. These paths must remain distinct in the port.
+5. The regular card path also calls `Card.CanPlantOn(Grid)` (RVA `0x3F3CECC`), confirming that card/plant compatibility is a separate gate after a candidate grid is found.
+
+### UI raycast behavior
+
+`IsPointerOverUI` reads the configured `EventSystem`, `PointerEventData`, and `List<RaycastResult>` fields (offsets `0x78`, `0x80`, and `0x88`). It writes the requested screen position into the pointer event data, clears the reusable result list, calls `EventSystem.RaycastAll`, then examines the resulting hit objects. The native branch returns a blocking UI result when a raycast hit belongs to layer index 5 (the Unity UI layer used by this build); no matching UI-layer hit is not treated as blocked. A missing EventSystem takes the non-blocking false return path. The pointer and result-list fields are expected to be initialized by the preview lifecycle; do not silently manufacture substitutes in the adapter.
+
+This is static Android ARM64 evidence. The layer index is a serialized/runtime project convention to verify against the recovered Unity project settings before encoding as an iOS constant. The native implementation also uses a reusable PointerEventData and raycast-results list rather than allocating a new list for every touch.
+
+### Remaining boundary
+
+These findings recover the principal acceptance gates, but they do not identify the cached plane object's owner/initializer. They also do not prove the exact runtime initialization order for the preview's EventSystem, pointer data, and raycast list in the reconstructed iOS scene. Keep plane ownership and scene lifecycle wiring unresolved until serialized component references and initialization methods are mapped.
