@@ -28,19 +28,21 @@ namespace PVZFusion.IOSPort.Editor
         public static void RunMenuCheck()
         {
             List<string> missing = FindMissingFiles();
+            missing.AddRange(FindBuildSettingsIssues());
             if (missing.Count == 0)
             {
-                Debug.Log("[PVZ iOS] Preflight passed: required source and scene paths exist.");
+                Debug.Log("[PVZ iOS] Preflight passed: required source, scene paths, and build order exist.");
                 return;
             }
 
-            Debug.LogWarning("[PVZ iOS] Preflight incomplete. Missing:\n - " +
+            Debug.LogWarning("[PVZ iOS] Preflight incomplete. Issues:\n - " +
                 string.Join("\n - ", missing.ToArray()));
         }
 
         public void OnPreprocessBuild(BuildReport report)
         {
             List<string> missing = FindMissingFiles();
+            missing.AddRange(FindBuildSettingsIssues());
             if (missing.Count > 0)
             {
                 throw new BuildFailedException(
@@ -50,6 +52,23 @@ namespace PVZFusion.IOSPort.Editor
 
             if (report.summary.platform != BuildTarget.iOS)
                 Debug.LogWarning("[PVZ iOS] This preflight ran for a non-iOS target.");
+        }
+
+        private static List<string> FindBuildSettingsIssues()
+        {
+            List<string> issues = new List<string>();
+            EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
+            if (scenes == null || scenes.Length < 2)
+            {
+                issues.Add("Build Settings must contain Main at index 0 and NewPVZ at index 1.");
+                return issues;
+            }
+
+            if (!scenes[0].enabled || scenes[0].path != "Assets/Scenes/Main.unity")
+                issues.Add("Build Settings index 0 must be enabled Assets/Scenes/Main.unity.");
+            if (!scenes[1].enabled || scenes[1].path != "Assets/ANewPVZ/NewPVZ.unity")
+                issues.Add("Build Settings index 1 must be enabled Assets/ANewPVZ/NewPVZ.unity.");
+            return issues;
         }
 
         private static List<string> FindMissingFiles()
