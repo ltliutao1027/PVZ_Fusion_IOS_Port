@@ -30,6 +30,12 @@ class IOSSceneEvidenceValidatorContracts(unittest.TestCase):
             'RequireFloat(serialized, "rowWidth", 1.2f',
             "PVZBoardToolInputDispatcher",
             "PVZGloveInputRuntime",
+            "RequireRootNames(scene, issues, \"EventSystem\", \"Prelude\"",
+            "ParticleSystemRenderer",
+            "ScreenShine local position differs from serialized evidence.",
+            "BlackMask local scale differs from serialized evidence.",
+            "RequireComponent<Rigidbody2D>(mainApp, \"GameAPP\"",
+            "Unexpected scene root:",
             'RequireSerializedReference(toolInput, "board", board',
             'RequireSerializedReference(gloveInput, "worldCamera"'
         ):
