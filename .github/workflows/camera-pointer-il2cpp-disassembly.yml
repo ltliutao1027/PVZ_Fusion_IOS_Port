@@ -120,6 +120,7 @@ jobs:
           name: pvz-gameplay-plant-runtime-native-disassembly
           path: |
             camera-pointer-native-disassembly.txt
+            static-slot-xrefs.txt
             work/il2cpp-dump/dump.cs
             work/il2cpp-dump/stringliteral.json
           if-no-files-found: error
