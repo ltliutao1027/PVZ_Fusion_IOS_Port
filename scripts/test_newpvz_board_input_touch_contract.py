@@ -60,12 +60,14 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         self.assertIn("gloveInput.WorldCamera = camera", scene)
         self.assertIn("boardRuntime.SetRuntimeState(PVZBoardStatus.InGame, false)", scene)
         board = BOARD_HOST.read_text(encoding="utf-8")
-        for token in ("TryResolvePlantMove", "TryMovePlantToGrid",
+        for token in ("TryResolvePlantMove", "TryMovePlantToGrid", "(destination.x == plant.TheColumn && destination.y == plant.TheRow)",
                       "plant.IsBeingGrabbed", "plant.IsOffGround", "Status != PVZBoardStatus.InGame", "GridLayout.GetCellCenter",
                       "plant.NotifyMoved"):
             self.assertIn(token, board)
         self.assertIn("UpdateDefaultPlacementPreview", source)
         self.assertIn("board.TryMovePlantToGrid(GrabbedPlant, PreviewGrid)", source)
+        self.assertIn("(grid.x == GrabbedPlant.TheColumn && grid.y == GrabbedPlant.TheRow)", source)
+        self.assertIn("board.BoardInput.CurrentContext == this", source)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
