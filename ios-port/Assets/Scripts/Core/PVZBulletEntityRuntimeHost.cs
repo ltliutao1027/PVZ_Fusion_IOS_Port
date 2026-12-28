@@ -27,6 +27,7 @@ namespace PVZFusion.IOSPort.Core
     public sealed class PVZBulletEntityRuntimeHost : MonoBehaviour
     {
         [SerializeField] private Rigidbody2D body;
+        [SerializeField, Min(0)] private int bulletType;
         [SerializeField] private PVZEntityTeam ownerTeam = PVZEntityTeam.Player;
         [SerializeField] private int row;
         [SerializeField, Min(0)] private int maxHitCount = 1;
@@ -45,6 +46,7 @@ namespace PVZFusion.IOSPort.Core
         private bool isDying;
         private bool isInitialized;
 
+        public int BulletType { get { return bulletType; } }
         public PVZBoardRuntimeHost Board { get { return board; } }
         public Rigidbody2D Body { get { return body; } }
         public PVZEntityTeam OwnerTeam { get { return ownerTeam; } }
@@ -57,6 +59,12 @@ namespace PVZFusion.IOSPort.Core
         public Vector2 LaunchVector { get { return launchVector; } }
         public Vector2 AccelerationVector { get { return acceleration; } }
         public int HitTargetCount { get { return hitTargets.Count; } }
+
+        public void SetBulletType(int type)
+        {
+            if (type < 0) throw new ArgumentOutOfRangeException("type");
+            bulletType = type;
+        }
 
         private void Awake()
         {
