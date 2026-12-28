@@ -79,7 +79,7 @@ The combat-core inventory also recovered `Shooter` with `Tick`, `FixedUpdate`, `
 3. Keep primary and secondary shot paths separate; the secondary damage multiplier is explicitly evidenced.
 4. Do not claim cooldown parity until `ProximityFireRateComponent` and the helper at `0x3F17C04` are analyzed.
 5. Do not claim projectile creation parity until helper RVA `0x3F18998` is disassembled and its dependencies are mapped.
-6. The current port entity host dispatches fixed updates but does not yet expose a verified native-style component notice bus or normal component `OnUpdate(dt)` dispatch. Those integration points must be designed and tested before enabling the adapter.
+6. The port entity host now exposes variable-step `OnUpdate(dt)` and raw notice dispatch, with component-scoped subscriptions, stable snapshots, and detach-safe iteration. This is a port-side contract; native event-bridge parity remains a separate task.
 7. The original serialized PlantDataAsset component configurations are still unavailable; actual values for each plant remain unknown.
 
 ## Next evidence and implementation steps
@@ -87,7 +87,7 @@ The combat-core inventory also recovered `Shooter` with `Tick`, `FixedUpdate`, `
 1. Extend focused disassembly to include helper RVAs `0x3F18998` and `0x3F17C04`, plus the relevant `ProximityFireRateComponent` methods.
 2. Recover symbolic names for notice values `2`, `4`, and `17` from the enum dump.
 3. Recover the bullet creation and spawn dependency chain before writing the port-side projectile adapter.
-4. Add normal-update and notice dispatch contracts to the entity host with tests, preserving registration order and safe detach behavior.
+4. Trace the remaining helper calls in `GetCooldownRate` and recover the target-selection and interpolation data flow before implementing its runtime adapter.
 5. Implement `PVZShootComponentRuntime` only after the above contracts and serialized configuration source are explicit.
 
 
@@ -127,3 +127,29 @@ This establishes the API and return type. Its body allocates/configures a pooled
 The previous summary phrase that the two shot paths simply assign speed from `bulletSpeed` and board configuration was too broad. The instructions show several intermediate helpers, null checks, and virtual calls; only the direct field reads and explicit data flow should be encoded until those helpers are mapped. Keep `shootSound`, sound playback, target acquisition, and projectile speed behavior behind explicit unresolved interfaces rather than guessing them.
 
 Before implementing the ShootComponent adapter, the port entity host needs both variable-step `OnUpdate(dt)` dispatch and notice dispatch, because it currently exposes only fixed-step dispatch. These must use a stable component snapshot and skip detached/removed components, matching the existing fixed-step safety pattern.
+
+
+## Follow-up: focused ARM64 control-flow pass for GetCooldownRate
+
+A direct disassembly of RVA `0x3F17C04` was performed against the matching original `libil2cpp.so` (ARM64). This pass narrows the candidate scan and rate calculation, but intentionally does not assign semantic names to unresolved helper calls.
+
+### Candidate scan and guards
+
+- The method initializes a floating-point comparison sentinel to positive infinity before entering the candidate iteration path.
+- The iteration path walks a collection of candidate entity references and checks each candidate for null before reading its runtime class metadata.
+- A runtime type/class compatibility check is performed before the candidate is considered further.
+- A candidate state byte at object offset `0x68` is checked; nonzero candidates are skipped.
+- A virtual/helper predicate is called on the candidate; a false result skips it.
+- Another helper is invoked using the candidate's component/entity reference and the stored mine reference. A true result skips the candidate.
+- The method compares candidate integer fields at offsets `0x38` and `0x2C` against the corresponding fields on the component's associated entity. The branch conditions require the first pair to differ and the second pair to match before the candidate continues. The precise symbolic meanings of those offsets must be tied back to the concrete candidate type declaration before naming them as row/column in port code.
+- A further candidate accessor is called and its floating-point result is compared against the current input/selection value. Only candidates passing the range comparisons are retained in the temporary selection collection.
+
+### Spatial and rate calculation path
+
+- After candidate iteration, the method obtains an associated board/reference and invokes helper RVA `0x3EF8908` with two integer coordinates and an output buffer. The helper writes a three-component vector-like result; its exact managed method identity is not yet mapped.
+- The final arithmetic reads the three serialized proximity fields from offsets `0x18`, `0x1C`, and `0x20`, performs subtraction/division, clamps a normalized intermediate into the inclusive range [0, 1], applies lower/upper bounds to the fastest-interval operand, blends two interval operands, and returns the base interval divided by that blended interval.
+- The final instruction sequence therefore confirms a bounded interpolation and reciprocal interval ratio, not a direct constant multiplier. The semantic identity of the vector component feeding the interpolation and the precise helper outputs remain unresolved; no port formula should be shipped until those are mapped.
+
+### Implementation boundary after this pass
+
+The scan establishes several concrete candidate rejection branches and the final clamp/blend shape. It does not yet prove the names or semantics of every predicate, the exact coordinate-to-vector mapping, or all boundary behavior. Keep these as explicit unresolved dependencies; do not replace them with guessed `ZombieEntity` flags, Euclidean distance, or arbitrary row/column rules. The next native pass should map helper RVAs `0x497FCE8`, `0x49833F0`, `0x4980798`, `0x498CC50`, and `0x3EF8908` to managed declarations and field layouts, then confirm the interpolation input.
