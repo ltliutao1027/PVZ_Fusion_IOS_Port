@@ -101,8 +101,8 @@ namespace PVZFusion.IOSPort.Editor
                 if ((eventSystem.transform.position - new Vector3(-18.59888f, -12.14418f, 23.94501f)).sqrMagnitude > 0.0001f)
                     issues.Add("Main EventSystem position differs from serialized evidence.");
             }
-            ValidateCanvas(scene, "Canvas", issues);
-            ValidateCanvas(scene, "CanvasUp", issues);
+            ValidateCanvas(scene, "Canvas", issues, true);
+            ValidateCanvas(scene, "CanvasUp", issues, true);
         }
 
         private static void ValidateBoardScene(List<string> issues)
@@ -141,10 +141,10 @@ namespace PVZFusion.IOSPort.Editor
             GameObject gameApp = RequireRoot(scene, "GameAPP", issues);
             if (gameApp != null)
                 RequireComponent<PVZBoardRuntimeHost>(gameApp, "GameAPP", issues);
-            ValidateCanvas(scene, "Canvas", issues);
+            ValidateCanvas(scene, "Canvas", issues, false);
         }
 
-        private static void ValidateCanvas(Scene scene, string name, List<string> issues)
+        private static void ValidateCanvas(Scene scene, string name, List<string> issues, bool expectCanvasGroup)
         {
             GameObject canvas = FindRoot(scene, name);
             if (canvas == null)
@@ -155,7 +155,8 @@ namespace PVZFusion.IOSPort.Editor
             RequireComponent<Canvas>(canvas, name, issues);
             RequireComponent<CanvasScaler>(canvas, name, issues);
             RequireComponent<GraphicRaycaster>(canvas, name, issues);
-            RequireComponent<CanvasGroup>(canvas, name, issues);
+            if (expectCanvasGroup) RequireComponent<CanvasGroup>(canvas, name, issues);
+            else if (canvas.GetComponent<CanvasGroup>() != null) issues.Add(name + " has an unexpected CanvasGroup component.");
         }
 
         private static GameObject RequireRoot(Scene scene, string name, List<string> issues)
