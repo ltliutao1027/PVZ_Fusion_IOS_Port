@@ -104,12 +104,29 @@
     }
   ],
   "interpretation": {
-    "binding_path_hash": "0 for all four clips; root/empty hierarchy path is indicated, but no readable Transform property path is recovered.",
+    "binding_path_hash": "0 for all four clips; root/empty hierarchy path is indicated.",
     "type_id": "4 (Unity Transform class ID)",
-    "attribute": "1; exact serialized property mapping is not established by this report.",
-    "curve_semantics": "Transition clips expose three streamed curve indices and three value deltas; do not assign them to position/rotation/scale axes without decoding Unity's muscle/stream mapping.",
-    "parameter_writers": "Animator bool/trigger parameter write callsites remain unverified.",
-    "safety": "CRC32 hierarchy matches are not available for these four bindings and must not be guessed.",
-    "method_rva_note": "Method RVAs identify ARM64 native method bodies in the Android IL2CPP binary only; they do not reveal the managed parameter-write statements by themselves and are not iOS addresses."
+    "attribute": "1; likely the root Transform localPosition vector based on three-component stream and exact match to the serialized camera local position, but not yet Editor verified.",
+    "curve_semantics": "High-confidence candidate is localPosition x/y/z, with X moving 5 to 9 and back while Y/Z remain fixed. Treat as candidate pending Unity Editor sampling.",
+    "parameter_writers": "Exact Animator bool writes and one-second async delays are recorded in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json.",
+    "safety": "Do not upgrade the property candidate to confirmed until Unity Editor import/sample validation.",
+    "method_rva_note": "Method RVAs identify ARM64 native method bodies in the Android IL2CPP binary only; they are not iOS addresses."
+  },
+  "curve_property_candidate": {
+    "property": "Transform.localPosition (x, y, z)",
+    "confidence": "high-confidence candidate; not yet Unity Editor verified",
+    "basis": [
+      "All four clips have one GenericBinding with path hash 0 (root Transform), type ID 4, attribute 1.",
+      "All four clips expose three value-array components, with the stable clips holding (5, -2.5, -10) for idle and (9, -2.5, -10) for selecting.",
+      "The serialized level1 Camera/Main Camera local position is (5, -2.5, -10), matching the idle clip's three-component value exactly.",
+      "idleToSelecting changes only the first component from 5 to 9; selectingToIdle reverses it from 9 to 5. The other two components remain -2.5 and -10.",
+      "The transition clips each contain three streamed curve indices (0, 1, 2), consistent with a three-component vector binding."
+    ],
+    "mapping_candidate": {
+      "curve_index_0": "localPosition.x",
+      "curve_index_1": "localPosition.y",
+      "curve_index_2": "localPosition.z"
+    },
+    "validation_required": "Import the original clips/controller into a matching Unity Editor version and sample the root Transform at t=0, 0.5, and 1.0. Keep this as a candidate until sampled localPosition confirms the mapping."
   }
 }
