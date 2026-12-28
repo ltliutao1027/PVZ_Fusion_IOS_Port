@@ -185,7 +185,7 @@ namespace PVZFusion.IOSPort.Core
 
         public bool MarkDirty(IPVZBoardHealthDisplayTargetRuntime target)
         {
-            if (_disposed || target == null) return false;
+            if (_disposed || target == null || !_targets.ContainsValue(target)) return false;
             if (!_dirty.Contains(target)) _dirty.Add(target);
             return true;
         }

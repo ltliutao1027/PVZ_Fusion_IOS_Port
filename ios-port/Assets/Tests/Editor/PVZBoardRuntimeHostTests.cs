@@ -402,11 +402,16 @@ namespace PVZFusion.IOSPort.Tests
             public int Calls;
             public bool Accept = true;
             public IPVZBoardHealthDisplayTargetRuntime LastTarget;
+            public PVZBoardHealthDisplayRuntime Owner;
+            public object Entity;
+            public bool UnregisterDuringRefresh;
 
             public bool Refresh(IPVZBoardHealthDisplayTargetRuntime target)
             {
                 Calls++;
                 LastTarget = target;
+                if (UnregisterDuringRefresh && Owner != null)
+                    Owner.UnregisterTarget(Entity);
                 return Accept;
             }
         }
@@ -431,6 +436,41 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(1, consumer.Calls);
                 Assert.AreSame(target, consumer.LastTarget);
                 Assert.AreEqual(0, owner.DirtyCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ownerObject);
+                Object.DestroyImmediate(consumerObject);
+            }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_DoesNotRequeueTargetUnregisteredDuringRefresh()
+        {
+            GameObject ownerObject = new GameObject("health-display-unregister-during-refresh-owner");
+            GameObject consumerObject = new GameObject("health-display-unregister-during-refresh-consumer");
+            RecordingHealthTarget target = new RecordingHealthTarget();
+            object entity = new object();
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                RecordingRefreshConsumer consumer =
+                    consumerObject.AddComponent<RecordingRefreshConsumer>();
+                consumer.Owner = owner;
+                consumer.Entity = entity;
+                consumer.UnregisterDuringRefresh = true;
+                consumer.Accept = false;
+                owner.ConfigureRefreshConsumer(consumer, 8);
+                Assert.IsTrue(owner.RegisterTarget(entity, target));
+                Assert.IsTrue(owner.MarkDirty(target));
+
+                Assert.AreEqual(0, owner.ProcessDirtyQueue(8));
+                Assert.AreEqual(0, owner.TargetCount);
+                Assert.AreEqual(0, owner.DirtyCount);
+                Assert.AreEqual(1, target.DetachCalls);
+                Assert.AreEqual(1, target.HideCalls);
+                Assert.IsFalse(owner.MarkDirty(target));
             }
             finally
             {
