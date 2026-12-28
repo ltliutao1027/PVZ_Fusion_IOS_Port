@@ -1,7 +1,9 @@
 using NUnit.Framework;
+using System.Text.RegularExpressions;
 using PVZFusion.IOSPort.Core;
 using PVZFusion.IOSPort.Data;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace PVZFusion.IOSPort.Tests
 {
@@ -183,6 +185,12 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(oldBridge.Initialize(adapter, 0));
                 Assert.IsTrue(oldBridge.BindEntityLifecycle(oldHost));
 
+                oldHost.Removed += delegate(PVZPlantEntityRuntimeHost ignored)
+                {
+                    throw new System.InvalidOperationException(
+                        "Intentional replaced host observer failure.");
+                };
+
                 PVZGridPlacementResult analysis;
                 Assert.IsTrue(adapter.TryAnalyzePlacement(
                     position, 1, 0, false, false, false, false,
@@ -191,6 +199,8 @@ namespace PVZFusion.IOSPort.Tests
                     new PVZRuntimePlantCreationCoordinator(
                         new TestPrefabProvider(prefab, true), adapter);
                 string error;
+                LogAssert.Expect(LogType.Exception,
+                    new Regex("Intentional replaced host observer failure"));
                 Assert.IsTrue(coordinator.TryCommitAndInstantiate(
                     position, Quaternion.identity, null, analysis, oldBridge,
                     out instance, out error), error);
