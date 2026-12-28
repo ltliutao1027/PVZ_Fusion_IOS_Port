@@ -198,17 +198,21 @@ namespace PVZFusion.IOSPort.Tests
                 PVZBoardHealthDisplayTargetRuntime target =
                     targetObject.AddComponent<PVZBoardHealthDisplayTargetRuntime>();
                 PVZBoardHealthDisplayRuntime owner = targetObject.AddComponent<PVZBoardHealthDisplayRuntime>();
-                owner.RegisterTarget(plant, target, view, textObject);
+                Assert.IsTrue(owner.RegisterTarget(plant, target, view, textObject));
+                Assert.AreEqual(1, owner.TargetCount);
+                Assert.IsTrue(target.IsRegistered);
 
                 plant.NotifyMoved(Vector3.right);
-                Assert.AreEqual(1, owner.DirtyCount);
+                plant.NotifyMoved(Vector3.left);
+                Assert.AreEqual(1, owner.DirtyCount, "Repeated movement notifications must be coalesced.");
                 IPVZBoardHealthDisplayTargetRuntime dirty;
                 Assert.IsTrue(owner.TryDequeueDirty(out dirty));
                 Assert.AreSame(target, dirty);
                 Assert.AreEqual(0, owner.DirtyCount);
 
                 health.ApplyDamage(5f);
-                Assert.AreEqual(1, owner.DirtyCount);
+                health.ApplyDamage(5f);
+                Assert.AreEqual(1, owner.DirtyCount, "Health and armor changes must coalesce to one pending target.");
                 owner.Dispose();
                 Assert.IsFalse(target.IsRegistered);
                 Assert.AreEqual(1, view.HideCalls);
