@@ -147,7 +147,7 @@ namespace PVZFusion.IOSPort.Core
         public bool TryResolvePlantMove(PVZPlantEntityRuntimeHost plant)
         {
             if (plant == null || plant.IsRemoved || plant.IsDead ||
-                plant.Board != this || !plant.IsBeingGrabbed ||
+                plant.Board != this ||
                 GridLayout == null || !GridLayout.ContainsGrid(plant.TheColumn, plant.TheRow))
                 return false;
 
