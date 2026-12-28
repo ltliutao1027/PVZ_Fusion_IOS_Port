@@ -125,12 +125,20 @@ jobs:
               --binary work/extracted/android-arm64-libil2cpp.so \
               --dump work/dump/android-arm64/dump.cs \
               --rva 0x3F18998 \
+              --rva 0x3560AF4 \
+              --rva 0x2DC6604 \
               --rva 0x2DC6AB4 \
               --rva 0x2DC6BA4 \
+              --rva 0x2DC6D40 \
+              --rva 0x2DC7108 \
               --output bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x3f18998" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3560af4" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc6604" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x2dc6ab4" bullet-object-pool-method-bodies.txt
             grep -q "METHOD 0x2dc6ba4" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc6d40" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc7108" bullet-object-pool-method-bodies.txt
           else
             echo "Android ARM64 binary or dump.cs unavailable; object-pool method extraction skipped." > bullet-object-pool-method-bodies.txt
           fi
