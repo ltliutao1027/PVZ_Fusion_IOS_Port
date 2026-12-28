@@ -222,3 +222,41 @@ The method reads the supplied anchor Transform.position, applies the selected mu
 ### Porting boundary
 
 Do not approximate Pumpkin placement with a guessed plant-name list: use the recovered `GetPlaceLayer` semantic when implementing the adapter. Do not hardcode either static offset value until it is extracted from the correct binary data segment. For zombie TMP, preserve sizeDelta (5,1), sorting order 100, and sortAtRoot=true, while keeping the sorting-layer name unresolved.
+
+
+## Instruction-level refinement: health view and zombie TMP anchoring
+
+A register/dataflow pass over the complete method bodies refines the coordinate and parenting contract.
+
+### PlantHealthView.Follow coordinate axis
+
+In `PlantHealthView.Follow` (RVA `0x3F390C8`), the anchor position is read through `Transform.get_position` and later written through `Transform.set_position`. The SIMD register flow shows:
+- anchor X is copied unchanged;
+- anchor Z is copied unchanged;
+- only anchor Y receives an additive offset;
+- the additive offset is the static float loaded from native data address `0xCF3BBC`, multiplied by the previously selected factor;
+- the factor is the static float at `0xCF3F98` only when `PlantType.GetPlaceLayer(type) == PlaceLayer.Pumpkin`, otherwise exactly 1.0.
+
+Thus the native placement rule is a **world-position Y offset only**, with a Pumpkin-specific multiplier. Neither static float's numeric value is present in the disassembly text because both are loaded from the ELF data segment; they remain unresolved pending the matching binary data bytes. This rules out changing X/Z or applying a generic vector scale.
+
+### Zombie TMP anchor parenting and Y offset
+
+The tail of `RentZombieText` (RVA `0x3F05838`) resolves further:
+- `TMP_Text.get_transform()` is called on the created TMP object.
+- The target's Anchor Transform is read from Target +0x60.
+- The TMP Transform is parented to that Anchor using `Transform.SetParent(parent, worldPositionStays: true)` (RVA `0x498D668`).
+- The anchor's world position is read, and the TMP Transform receives a world position with X and Z unchanged and Y increased by the static float loaded from `0xCF3E58`.
+- The final world-position write is `Transform.set_position(Vector3)` (RVA `0x498CCF0`).
+
+This is a separate zombie-label anchor offset from the PlantHealthView offset at `0xCF3BBC`; do not reuse one for the other. The numeric value at `0xCF3E58` remains unavailable without the ELF data segment.
+
+### Updated unresolved constants
+
+| Native data address | Use | State |
+|---|---|---|
+| `0xCF3F98` | Pumpkin-only multiplier in PlantHealthView.Follow | address confirmed; float value unresolved |
+| `0xCF3BBC` | PlantHealthView world Y offset before multiplier | address and Y axis confirmed; float value unresolved |
+| `0xCF3E58` | Zombie TMP world Y offset from target Anchor | address and Y axis confirmed; float value unresolved |
+| static reference loaded at `0x4E7D828` | SortingGroup sorting-layer name | object reference path observed; actual string unresolved |
+
+The current disassembly archive contains method instructions and IL2CPP metadata, but not the ELF data segment bytes needed to decode these static floats or the referenced managed string object. No numeric substitutes are introduced.
