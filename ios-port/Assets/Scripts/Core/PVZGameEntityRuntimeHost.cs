@@ -89,7 +89,7 @@ namespace PVZFusion.IOSPort.Core
             {
                 PVZEntityComponentRuntime component = snapshot[i];
                 if (IsRemoved) return;
-                if (component != null && component.Entity == this)
+                if (component != null && component.Entity == this && component.HandlesNotice(noticeType))
                     component.DispatchNotice(noticeType);
             }
         }

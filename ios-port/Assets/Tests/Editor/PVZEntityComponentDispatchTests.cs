@@ -11,6 +11,11 @@ namespace PVZFusion.IOSPort.Tests
         public string key;
         public PVZEntityComponentRuntime detachOnUpdate;
 
+        protected override void OnAttached()
+        {
+            RegisterNotice(17);
+        }
+
         protected override void OnUpdate(float deltaTime)
         {
             Calls.Add(key + ":update:" + deltaTime);
@@ -70,9 +75,28 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(entity.AttachComponent(second));
 
                 entity.DispatchNotice(17);
+                entity.DispatchNotice(4);
 
                 CollectionAssert.AreEqual(new[] { "first:notice:17", "second:notice:17" },
                     PVZDispatchProbeComponent.Calls);
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
+        [Test]
+        public void DispatchNotice_DetachedComponentLosesSubscription()
+        {
+            GameObject owner = new GameObject("NoticeDetachOwner");
+            owner.SetActive(false);
+            try
+            {
+                PVZGameEntityRuntimeHost entity = owner.AddComponent<PVZGameEntityRuntimeHost>();
+                PVZDispatchProbeComponent component = owner.AddComponent<PVZDispatchProbeComponent>();
+                component.key = "probe";
+                Assert.IsTrue(entity.AttachComponent(component));
+                Assert.IsTrue(entity.DetachComponent(component));
+                entity.DispatchNotice(17);
+                Assert.IsEmpty(PVZDispatchProbeComponent.Calls);
             }
             finally { Object.DestroyImmediate(owner); }
         }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PVZFusion.IOSPort.Core
@@ -9,6 +10,8 @@ namespace PVZFusion.IOSPort.Core
     public abstract class PVZEntityComponentRuntime : MonoBehaviour
     {
         public PVZGameEntityRuntimeHost Entity { get; private set; }
+
+        private readonly HashSet<int> _noticeSubscriptions = new HashSet<int>();
 
         internal bool CanAttachTo(PVZGameEntityRuntimeHost entity)
         {
@@ -35,9 +38,28 @@ namespace PVZFusion.IOSPort.Core
             OnFixedUpdate(deltaTime);
         }
 
+        internal bool HandlesNotice(int noticeType)
+        {
+            return _noticeSubscriptions.Contains(noticeType);
+        }
+
         internal void DispatchNotice(int noticeType)
         {
-            OnNotice(noticeType);
+            if (HandlesNotice(noticeType))
+                OnNotice(noticeType);
+        }
+
+        /// <summary>Subscribes this attached component to one recovered raw notice value.</summary>
+        protected bool RegisterNotice(int noticeType)
+        {
+            if (Entity == null) return false;
+            return _noticeSubscriptions.Add(noticeType);
+        }
+
+        /// <summary>Removes one notice subscription; duplicate removals are harmless.</summary>
+        protected bool UnregisterNotice(int noticeType)
+        {
+            return _noticeSubscriptions.Remove(noticeType);
         }
 
         internal void DetachFrom(PVZGameEntityRuntimeHost entity)
@@ -50,7 +72,8 @@ namespace PVZFusion.IOSPort.Core
             }
             finally
             {
-                // Ownership must be cleared even when a component's cleanup hook fails.
+                // Subscriptions cannot outlive ownership, even when cleanup fails.
+                _noticeSubscriptions.Clear();
                 Entity = null;
             }
         }
