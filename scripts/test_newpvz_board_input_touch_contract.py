@@ -8,14 +8,28 @@ GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"
 PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
 PLACEMENT_EVIDENCE = ROOT / "ios-port/docs/NEWPVZ_PLANT_PLACEMENT_INPUT_NATIVE_EVIDENCE.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
+DISPATCHER = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardToolInputDispatcher.cs"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
     def test_port_runtime_does_not_claim_unimplemented_modes(self):
         source = RUNTIME.read_text(encoding="utf-8")
         self.assertIn("Planting = 1", source)
         self.assertIn("FusionShortcut = 6", source)
-        self.assertIn("if (inputType != PVZBoardInputType.None)", source)
-        self.assertIn("Only the native None transition", source)
+        self.assertIn("CurrentContext", source)
+        self.assertIn("System.Enum.IsDefined", source)
+        for mode in ("Planting = 1", "Planting_zombie = 2", "Shovel = 3",
+                     "Glove = 4", "Fertilizer = 5", "FusionShortcut = 6"):
+            self.assertIn(mode, source)
+
+    def test_shared_tool_dispatcher_preserves_native_target_gates(self):
+        source = DISPATCHER.read_text(encoding="utf-8")
+        for token in ("IsPointerOverBlockingUI", "RaycastAll", "hit.layer == 5",
+                      "TryGetGridFromScreenPoint", "TargetResolver",
+                      "plant.Board == board", "plant.IsDead", "plant.IsRemoved",
+                      "CanFertilize", "plant.HasHealthComponent",
+                      "CurrentHealth > 0f", "FertilizerUse", "NotifyDeath",
+                      "PVZBoardInputType.Shovel", "PVZBoardInputType.Fertilizer"):
+            self.assertIn(token, source)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
