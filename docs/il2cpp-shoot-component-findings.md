@@ -183,3 +183,15 @@ The returned `Bounds` is written through the ARM64 structure-return buffer. `Get
 ### Corrected certainty boundary
 
 The following are now directly established: candidate is a live/enabled `ZombieEntity`, not dying, on the same Board, on the opposing Team, and in the same row; candidate world position is read; owner cell Bounds are retrieved; Bounds `extents.x` is used in the subsequent rate calculation. The exact target-list source/order, the meaning of the scalar compared with candidate world X, and the final interpolation numerator remain open. Do not label the chosen target as nearest or assume Euclidean distance until those are proven.
+
+
+## Follow-up: forward-facing candidate filter in GetCooldownRate
+
+A second instruction-by-instruction pass over RVA `0x3F17C04` confirms an additional candidate constraint in the scan loop:
+
+- The owner-side world position is obtained from its Transform before candidate iteration. Its X component is retained in a callee-saved SIMD register.
+- Each candidate that passes the board/team/row/lifecycle filters has its Transform and world position read.
+- The code computes `candidate.position.x - owner.position.x` and skips the candidate when that delta is negative.
+- Candidates that pass the nonnegative-X-delta check are appended to the temporary managed collection. The collection is processed in a separate subsequent phase.
+
+This establishes a forward-facing horizontal half-plane filter in addition to the same-board, opposing-team, same-row, active/enabled, and not-dying filters. It does not yet prove which candidate is ultimately selected from the temporary collection, whether list order is preserved, or the final distance scalar used by the interpolation. In particular, do not describe the selection as nearest-target selection without evidence from the subsequent collection-processing phase.
