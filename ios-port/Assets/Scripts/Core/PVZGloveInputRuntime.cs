@@ -125,8 +125,7 @@ namespace PVZFusion.IOSPort.Core
             GrabbedPlant = null;
             HasValidPreview = false;
             State = GloveState.Idle;
-            return board != null && board.BoardInput != null &&
-                board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
+            return ExitInputModeIfOwned();
         }
 
         public bool IsPointerOverBlockingUI(Vector2 screenPosition)
@@ -209,7 +208,7 @@ namespace PVZFusion.IOSPort.Core
             GrabbedPlant = null;
             HasValidPreview = false;
             State = GloveState.Idle;
-            return board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
+            return ExitInputModeIfOwned();
         }
 
         private bool CanResolvePlantMoveDefault(PVZPlantEntityRuntimeHost plant)
@@ -227,6 +226,16 @@ namespace PVZFusion.IOSPort.Core
 
             preview.transform.position = board.GridLayout.GetCellCenter(grid.x, grid.y);
             return true;
+        }
+
+        private bool ExitInputModeIfOwned()
+        {
+            if (board == null || board.BoardInput == null)
+                return false;
+            if (board.BoardInput.CurrentInputType != PVZBoardInputType.Glove ||
+                board.BoardInput.CurrentContext != this)
+                return true;
+            return board.BoardInput.ChangeInputType(PVZBoardInputType.None, null);
         }
 
         private bool IsGloveActive()
@@ -252,8 +261,7 @@ namespace PVZFusion.IOSPort.Core
 
         private void OnDestroy()
         {
-            if (GrabbedPlant != null && !GrabbedPlant.IsRemoved)
-                GrabbedPlant.SetBeingGrabbed(false);
+            Cancel();
             DisposePreview();
             _uiHits.Clear();
             _pointerData = null;
