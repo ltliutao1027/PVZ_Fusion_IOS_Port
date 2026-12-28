@@ -4,8 +4,8 @@ import argparse
 import re
 from pathlib import Path
 
-RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
-TYPE_RE = re.compile(r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*(?:class|struct|enum|interface)\\s+([^\\s:{<]+)")
+RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
+TYPE_RE = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*(?:class|struct|enum|interface)\s+([^\s:{<]+)")
 
 def methods_from_dump(path):
     rows, owner, pending = [], None, None
@@ -63,7 +63,7 @@ def main():
             for ins in md.disasm(code, start):
                 output.append(f"  {ins.address:#010x}: {ins.mnemonic} {ins.op_str}")
             output.append("")
-    Path(args.output).write_text("\\n".join(output) + "\\n", encoding="utf-8")
+    Path(args.output).write_text("\n".join(output) + "\n", encoding="utf-8")
 
 if __name__ == "__main__":
     main()
