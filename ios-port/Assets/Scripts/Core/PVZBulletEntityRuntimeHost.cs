@@ -98,6 +98,27 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+        /// <summary>
+        /// Returns a newly acquired object when initialization rejects its request.
+        /// Die/OnDeath intentionally only handles objects that completed Initialize
+        /// and were registered with a Board.
+        /// </summary>
+        public bool ReleaseAfterFailedInitialization(IPVZBulletEntityPool typedPool)
+        {
+            if (typedPool == null || isInitialized || board != null || pool != null)
+                return false;
+
+            hitTargets.Clear();
+            damageHandler = null;
+            hitEffects = new IPVZBulletHitEffect[0];
+            launchVector = Vector2.zero;
+            acceleration = Vector2.zero;
+            hitCount = 0;
+            isDying = false;
+            typedPool.Release(this);
+            return true;
+        }
+
         public void ResetHits()
         {
             hitCount = 0;

@@ -79,14 +79,22 @@ namespace PVZFusion.IOSPort.Core
             acquired.transform.position = request.Position;
             if (!acquired.Initialize(request.Board, typedPool, request.DamageHandler,
                 request.OwnerTeam, request.Row, request.MaxHitCount, request.Damage,
-                request.ApplyDirectDamage, request.HitEffects) ||
-                !acquired.Launch(request.LaunchVector) ||
+                request.ApplyDirectDamage, request.HitEffects))
+            {
+                // An uninitialized object is not eligible for Die/OnDeath; return
+                // it directly through the exact typed-pool handle supplied at acquire.
+                acquired.ReleaseAfterFailedInitialization(typedPool);
+                error = "Acquired BulletEntity rejected its initialization configuration.";
+                return false;
+            }
+
+            if (!acquired.Launch(request.LaunchVector) ||
                 !acquired.SetAcceleration(request.Acceleration))
             {
-                // Initialize may have registered the bullet. Die performs the
-                // same Board removal + typed-pool return path as native OnDeath.
+                // Initialize registered the bullet, so normal Die removes it from
+                // the Board registry and returns it through its typed pool.
                 acquired.Die();
-                error = "Acquired BulletEntity rejected its spawn configuration.";
+                error = "Acquired BulletEntity rejected its launch configuration.";
                 return false;
             }
 

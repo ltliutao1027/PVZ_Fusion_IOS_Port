@@ -18,7 +18,12 @@ checks={
 "bounded stack":"stack.Count >= maxSize" in backend,
 "host BulletType property":"public int BulletType { get { return bulletType; } }" in host,
 "host setter":"public void SetBulletType(int type)" in host,
-"factory acquire":"backend.TryAcquire(request.BulletType" in factory}
+"factory acquire":"backend.TryAcquire(request.BulletType" in factory,
+"failed initialization has dedicated return path":"public bool ReleaseAfterFailedInitialization(IPVZBulletEntityPool typedPool)" in host,
+"failed init returns through supplied typed pool":"typedPool.Release(this);" in host,
+"factory handles initialization rejection separately":"acquired.ReleaseAfterFailedInitialization(typedPool);" in factory,
+"launch rejection uses normal death path":"acquired.Die();" in factory,
+"separate initialization and launch branches":"rejected its initialization configuration" in factory and "rejected its launch configuration" in factory}
 failed=[k for k,v in checks.items() if not v]
 if failed: raise SystemExit("FAIL: "+", ".join(failed))
 print("PASS: typed BulletEntity pool static contract (%d checks)"%len(checks))
