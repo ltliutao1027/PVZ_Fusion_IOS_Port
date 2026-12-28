@@ -207,3 +207,18 @@ The generic helper calls around the candidate loop were resolved against `dump.c
 The candidate traversal therefore uses the managed `List<object>` enumerator pattern rather than a direct array walk. The method initializes an enumerator, calls `MoveNext`, reads the current object, applies the entity filters, and repeats until enumeration ends; it then disposes the enumerator. The accepted candidate objects are appended to a separate temporary collection before a later processing phase.
 
 This identifies the collection mechanism but not the semantic owner or ordering guarantee of the source list. Do not infer that it is a global zombie registry, board-local collection, or sorted by distance solely from the generic enumerator type. The source list's static-field owner and the later target-selection phase remain the next tracing targets.
+
+
+## Follow-up: exact forward-target winner and distance register
+
+A complete control-flow review of `GetCooldownRate` RVA `0x3F17C04..0x3F17FCC` resolves the previously open `s11` question:
+
+- The owner Transform world position is retained in `v10`; its X component is `s10`.
+- For each candidate passing type, lifecycle, active/enabled, same-Board, opposing-Team, and same-row checks, the candidate Transform world position is read.
+- `fsub s12, s0, s10` computes `candidateWorldX - ownerWorldX`.
+- Negative deltas are rejected (`b.lt`). Deltas greater than or equal to the current best are rejected (`b.pl` after `fcmp s12, s11`).
+- `s11` is initialized to positive infinity before enumeration and, critically, updated to the accepted delta with `mov v0.16b, v12.16b` / `mov v11.16b, v0.16b` on the next loop pass. The selected object is stored in the component's `target` field, and the candidate is added to the temporary collection.
+
+Therefore the winner is the valid same-row candidate with the smallest strictly nonnegative world-X delta: the nearest eligible target in the forward horizontal direction, measured only on X. This is not Euclidean distance. Equal-X candidates do not replace the first accepted candidate because the comparison rejects `delta >= currentBest`.
+
+The subsequent code also enumerates the accepted temporary collection to find the winner; the `s11` update is the running minimum. The owner list's semantic source still needs independent confirmation. `Board` exposes `zombieArray` at offset `0x70`, but the native static-root address used by this method has not yet been conclusively mapped to that field, so do not equate the source list with `Board.zombieArray` yet.
