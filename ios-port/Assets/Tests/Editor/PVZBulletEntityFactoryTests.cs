@@ -43,6 +43,7 @@ namespace PVZFusion.IOSPort.Tests
             bulletObject.AddComponent<Rigidbody2D>();
             backend = new FakeBackend();
             backend.Bullet = bulletObject.AddComponent<PVZBulletEntityRuntimeHost>();
+            bulletObject.SetActive(false); // Awake caches Rigidbody2D first; acquisition must remain inactive.
             factory = new PVZBulletEntityFactory(backend);
         }
 
@@ -75,6 +76,7 @@ namespace PVZFusion.IOSPort.Tests
         {
             PVZBulletEntityRuntimeHost bullet;
             string error;
+            Assert.IsFalse(bulletObject.activeSelf, "Fake pool must hand the bullet off inactive.");
             Assert.IsTrue(factory.TryCreate(Request(), out bullet, out error), error);
             Assert.AreSame(backend.Bullet, bullet);
             Assert.AreEqual(12, backend.RequestedType);
