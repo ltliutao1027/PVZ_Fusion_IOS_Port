@@ -34,6 +34,9 @@ for token in (
 for token in (
     "new Vector2Int(10, 5), 1f, 1.2f",
     "Vector3.zero, Vector3.right, Vector3.down",
+    "camera.orthographicSize = 4.5f",
+    "camera.nearClipPlane = 0.3f",
+    "camera.farClipPlane = 1000f",
 ):
     assert token in SCENE, f"reconstructed level1 grid configuration missing: {token}"
 
