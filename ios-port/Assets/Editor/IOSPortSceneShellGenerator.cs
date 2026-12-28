@@ -71,8 +71,8 @@ public static class IOSPortSceneShellGenerator
         mainApp.AddComponent<AudioSource>();
         mainApp.AddComponent<Rigidbody2D>();
 
-        CreateCanvas("Canvas");
-        CreateCanvas("CanvasUp");
+        CreateCanvas("Canvas", true);
+        CreateCanvas("CanvasUp", true);
         AddReconstructionNotice("Canvas", "Main menu hierarchy reconstructed from serialized evidence. Original scripts and visual links pending.");
 
         EditorSceneManager.SaveScene(scene, MainPath);
@@ -96,7 +96,7 @@ public static class IOSPortSceneShellGenerator
         CreateEventSystem(Vector3.zero);
         var gameApp = new GameObject("GameAPP");
         gameApp.AddComponent<PVZBoardRuntimeHost>();
-        CreateCanvas("Canvas");
+        CreateCanvas("Canvas", false);
         AddReconstructionNotice("Canvas", "Board hierarchy reconstructed from serialized evidence. Original gameplay scripts and asset links pending.");
 
         EditorSceneManager.SaveScene(scene, BoardPath);
@@ -110,9 +110,12 @@ public static class IOSPortSceneShellGenerator
         eventSystem.AddComponent<StandaloneInputModule>();
     }
 
-    private static void CreateCanvas(string name)
+    private static void CreateCanvas(string name, bool includeCanvasGroup)
     {
-        var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
+        var components = includeCanvasGroup
+            ? new[] { typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup) }
+            : new[] { typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster) };
+        var canvasObject = new GameObject(name, components);
         var canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = canvasObject.GetComponent<CanvasScaler>();
