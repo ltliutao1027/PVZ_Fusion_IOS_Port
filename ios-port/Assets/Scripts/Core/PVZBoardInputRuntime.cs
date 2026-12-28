@@ -13,20 +13,22 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
-    /// Board-owned input mode state. Only the native None transition used by
-    /// Board defeat is implemented until the six concrete input items are ported.
+    /// Board-owned active input mode and context. This is a state boundary only;
+    /// concrete mode behavior is implemented by dedicated dispatchers.
     /// </summary>
     [System.Serializable]
     public sealed class PVZBoardInputRuntime
     {
         public PVZBoardInputType CurrentInputType { get; private set; }
+        public object CurrentContext { get; private set; }
 
         public bool ChangeInputType(PVZBoardInputType inputType, object context)
         {
-            if (inputType != PVZBoardInputType.None)
+            if (!System.Enum.IsDefined(typeof(PVZBoardInputType), inputType))
                 return false;
 
-            CurrentInputType = PVZBoardInputType.None;
+            CurrentInputType = inputType;
+            CurrentContext = inputType == PVZBoardInputType.None ? null : context;
             return true;
         }
     }
