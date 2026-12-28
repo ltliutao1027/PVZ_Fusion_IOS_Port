@@ -172,6 +172,59 @@ namespace PVZFusion.IOSPort.Tests
             public void Detach() { DetachCalls++; CallOrder = (CallOrder == null ? "" : CallOrder + ",") + "Detach"; }
         }
 
+
+        private sealed class RecordingPlantHealthView : MonoBehaviour, IPVZPlantHealthViewRuntime
+        {
+            public int HideCalls;
+            public void Hide() { HideCalls++; }
+        }
+
+        [Test]
+        public void BoardHealthDisplayTarget_DetachesNativeSourcesThenHidesViews()
+        {
+            GameObject entityObject = new GameObject("health-target-entity");
+            GameObject targetObject = new GameObject("health-target-runtime");
+            GameObject viewObject = new GameObject("health-target-view");
+            GameObject textObject = new GameObject("health-target-zombie-text");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = entityObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health = entityObject.AddComponent<PVZHealthComponentRuntime>();
+                PVZFirstArmorComponentRuntime armor = entityObject.AddComponent<PVZFirstArmorComponentRuntime>();
+                PVZSecondArmorComponentRuntime shield = entityObject.AddComponent<PVZSecondArmorComponentRuntime>();
+                Assert.IsTrue(health.RefreshArmor());
+
+                RecordingPlantHealthView view = viewObject.AddComponent<RecordingPlantHealthView>();
+                PVZBoardHealthDisplayTargetRuntime target =
+                    targetObject.AddComponent<PVZBoardHealthDisplayTargetRuntime>();
+                Assert.IsTrue(target.Bind(health, armor, shield, plant, view, textObject));
+
+                int refreshes = 0;
+                target.RefreshRequested += delegate { refreshes++; };
+                plant.NotifyMoved(Vector3.right);
+                health.ApplyDamage(5f);
+                Assert.Greater(refreshes, 0);
+                int beforeDetach = refreshes;
+
+                target.Detach();
+                Assert.IsFalse(target.IsRegistered);
+                plant.NotifyMoved(Vector3.right);
+                health.ApplyDamage(5f);
+                Assert.AreEqual(beforeDetach, refreshes);
+
+                target.Hide();
+                Assert.AreEqual(1, view.HideCalls);
+                Assert.IsFalse(textObject.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(targetObject);
+                Object.DestroyImmediate(viewObject);
+                Object.DestroyImmediate(textObject);
+                Object.DestroyImmediate(entityObject);
+            }
+        }
+
         [Test]
         public void BoardHealthDisplayRuntime_DisposesTargetsPoolsAndUiParentOnce()
         {

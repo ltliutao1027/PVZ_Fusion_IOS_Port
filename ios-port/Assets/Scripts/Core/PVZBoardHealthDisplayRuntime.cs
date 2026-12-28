@@ -51,6 +51,30 @@ namespace PVZFusion.IOSPort.Core
             return true;
         }
 
+
+        public bool RegisterTarget(
+            PVZGameEntityRuntimeHost entity,
+            PVZBoardHealthDisplayTargetRuntime target,
+            MonoBehaviour plantViewAdapter,
+            GameObject zombieText)
+        {
+            if (entity == null || target == null) return false;
+            PVZHealthComponentRuntime health = entity.GetEntityComponent<PVZHealthComponentRuntime>();
+            if (health == null) return false;
+            if (!target.Bind(
+                health,
+                health.FirstArmor,
+                health.SecondArmor,
+                entity as PVZPlantEntityRuntimeHost,
+                plantViewAdapter,
+                zombieText))
+                return false;
+            if (RegisterTarget(entity, (IPVZBoardHealthDisplayTargetRuntime)target))
+                return true;
+            target.Detach();
+            return false;
+        }
+
         public bool MarkDirty(IPVZBoardHealthDisplayTargetRuntime target)
         {
             if (_disposed || target == null) return false;

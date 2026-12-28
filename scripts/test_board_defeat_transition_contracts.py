@@ -53,6 +53,15 @@ require("owner.SetActive(false);" in health_runtime and "DestroyOwnedObject(owne
         "Health display UI parent must be deactivated before destruction")
 require("BindHealthDisplayRuntime" in board and "runtime.Dispose()" in board,
         "Board must bind the concrete HealthDisplay disposal runtime")
+target_runtime = (CORE / "PVZBoardHealthDisplayTargetRuntime.cs").read_text(encoding="utf-8")
+require("_health.Changed += OnSourceChanged" in target_runtime and "_health.Changed -= OnSourceChanged" in target_runtime,
+        "Health target must subscribe and unsubscribe the Health Changed event")
+require("_armor.Changed -= OnSourceChanged" in target_runtime and "_shield.Changed -= OnSourceChanged" in target_runtime and "_plant.Moved -= OnPlantMoved" in target_runtime,
+        "Health target must detach armor, shield, and plant movement events")
+require("target.Detach();" in target_runtime and "target.Hide();" in health_runtime,
+        "Target teardown must detach event sources before hiding visuals")
+require("BoardHealthDisplayTarget_DetachesNativeSourcesThenHidesViews" in tests,
+        "Concrete health target event teardown integration test is missing")
 require("BoardDefeatTransition_DisposesBoundHealthDisplayRuntime" in tests,
         "Board defeat must exercise the bound HealthDisplay disposal runtime")
 require(board.index("BindDefeatServiceAdapter(defeatServiceAdapter)") < board.index("BindHealthDisplayRuntime(healthDisplayRuntime)"),
