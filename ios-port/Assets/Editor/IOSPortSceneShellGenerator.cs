@@ -70,9 +70,7 @@ Original scene reconstruction pending.");
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         var text = textObject.GetComponent<Text>();
-        text.text = title + "
-
-" + message;
+        text.text = title + "\\n\\n" + message;
         text.alignment = TextAnchor.MiddleCenter;
         text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         text.fontSize = 48;
