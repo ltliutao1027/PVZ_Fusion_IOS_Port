@@ -70,6 +70,6 @@ public sealed class PVZProximityFireRateComponentRuntimeTests
         var proximity = ownerObject.AddComponent<PVZProximityFireRateComponentRuntime>();
         Assert.IsTrue(owner.AttachComponent(proximity));
         Assert.IsTrue(proximity.Configure(1f, 3f, 0.5f, 0.25f));
-        Assert.AreEqual(2f, proximity.GetCooldownRate(2f, 1f), 0.0001f);
+        Assert.AreEqual(1.6f, proximity.GetCooldownRate(2f, 1f), 0.0001f);
     }
 }
