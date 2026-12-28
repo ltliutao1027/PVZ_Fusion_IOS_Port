@@ -237,3 +237,34 @@ Movement invokes this raw-coordinate path after direct Move and fixed-step synch
 ## Direct Movement boundary path correction
 
 The direct `PVZMovementComponentRuntime.TryMove` path now invokes `TryProcessRawGridPosition`, matching the fixed-step path. Previously, direct Move still called the valid-cell-only `TryUpdateGridPosition`, which rejected negative columns before the Board policy could run. A regression test now drives a direct move across the left boundary and asserts that the raw column is published and the non-zombie entity is removed by policy.
+
+
+## ShootComponent: recovered fields and native firing paths
+
+The IL2CPP dump and ARM64 disassembly artifact from native-analysis run 16 now provide direct evidence for the original `ShootComponent` (TypeDefIndex 14308). Its instance layout is:
+
+- `shoot` (`Transform`, +0x18): firing transform; `get_Shoot` at RVA `0x3F1841C` returns this field.
+- `proximity` (`ProximityFireRateComponent`, +0x20).
+- `shootSound` (`SoundType`, +0x28).
+- `bulletType` (`BulletType`, +0x2C).
+- `shootDamage` (float, +0x30).
+- `speedMultiplier` (float, +0x34).
+- `shootInterval` (float, +0x38).
+- `shootTimer` (float, +0x3C).
+- `bulletSpeed` (float, +0x40).
+- `manualCooldown` (bool, +0x44).
+- `bulletType2` (`BulletType`, +0x48).
+- `damageMultiplier` (float, +0x4C).
+
+Recovered method RVAs: `InitComponent` `0x3F18464`; `OnUpdate` `0x3F18548`; `HandleNotice` `0x3F185DC`; `AnimShoot` `0x3F185F8`; `AnimShoot2` `0x3F187C4`; constructor `0x3F18C24`.
+
+The native control-flow evidence establishes:
+
+- `InitComponent` registers notice values 4 and 17 through the base component notice-registration path.
+- `HandleNotice` dispatches notice 4 to `AnimShoot`, notice 17 to `AnimShoot2`, and returns for other values.
+- `OnUpdate` skips timer work when `manualCooldown` is true. Otherwise it uses the proximity component's fire-rate value when available, or the component's speed multiplier fallback, to decrement `shootTimer`. When the timer reaches/passes zero it clamps/reloads the timer and emits notice value 2 through the native entity notice path.
+- `AnimShoot` reads `bulletType`; `AnimShoot2` reads `bulletType2`. Both obtain the board/row and firing position from the owning entity/context and call `EntityManager.CreateBullet(Board, BulletType, int, Vector3)` at RVA `0x3F18998`.
+- After successful bullet creation, the two paths assign damage using `shootDamage` or `shootDamage * damageMultiplier`, then apply speed-related values from `bulletSpeed` and the referenced board/game configuration. The two paths are similar but not interchangeable because their bullet-type and damage handling differ.
+- The constructor's observed defaults include `shootSound = 6`, `shootInterval = 1.5`, `bulletSpeed = 6.0`, and `damageMultiplier = 1.0`. These are native constructor defaults, not a substitute for plant-specific serialized component configuration.
+
+This evidence is sufficient to design a field/configuration model and separate notice-to-projectile paths. It is not yet sufficient to claim complete parity: the exact semantic names and full behavior of all indirect helpers, target selection, sound playback, projectile lifetime/collision, and plant-specific serialized values still require separate tracing. Do not hardcode generic target selection or infer every plant's firing configuration from constructor defaults.
