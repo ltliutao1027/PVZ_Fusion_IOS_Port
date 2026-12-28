@@ -86,3 +86,44 @@ Implemented in `PVZBoardToolInputDispatcher` and wired into the reconstructed Ne
 Editor tests cover shovel death/mode reset, fertilizer handler requirement and success, UI-blocked input, cross-board target rejection, missing health state, and cancellation. Static CI contract checks verify the native gates and scene wiring. These are source-level tests; a Unity Editor execution and device input test are still outstanding.
 
 - The board now owns a live `PVZPlantEntityRuntimeHost` registry. Assigning a plant's `Board` registers it; changing boards or removing/destroying the plant unregisters it. The dispatcher uses an injected resolver when supplied, otherwise it queries this registry by the projected cell. This provides a real default target path in the reconstructed scene, but currently indexes each plant's anchor cell only; native multi-cell occupancy and overlap ordering still need parity work.
+
+
+## Glove native flow and port state machine (2026-12-28)
+
+### Native evidence recovered from ARM64 method bodies
+
+- `Input_Glove` fields:
+  - `grabbedPlant`: `0x68`
+  - `preview`: `0x70`
+  - `applyingMove`: `0x78`
+- `Input_Glove.CanTarget` RVA `0x3F3D64C`:
+  - rejects a plant whose grabbed flag at `PlantEntity+0x82` is already set;
+  - calls `EntityManager.TryResolvePlantMove` (RVA `0x3F1B7E8`);
+  - requires the entity manager/board movement resolution path to succeed.
+- `Input_Glove.UseOn` RVA `0x3F3D740`:
+  - creates a `PlacementPreview` from the grabbed plant and board context;
+  - stores preview at `0x70`, grabbed plant at `0x68`;
+  - sets the plant grabbed flag at `0x82`;
+  - begins the preview and plays `SoundType.SeedLift` (enum value 3) at volume `0.5`.
+- `Input_Glove.UpdatePointer` RVA `0x3F3DAC8`:
+  - while a preview exists, asks `PlacementPreview.GetPlacementGrid` (RVA `0x3F3FC54`) for the candidate grid;
+  - checks the preview's placement validity;
+  - routes invalid/UI-blocked pointer positions through the highlighted-target reset path.
+- `Input_Glove.ClickAt` RVA `0x3F3DD08`:
+  - asks the preview for a candidate grid;
+  - marks `applyingMove` while resolving and applying the move;
+  - calls `EntityManager.MoveEntity` (RVA `0x3F1BBA8`) with the grabbed plant and destination grid;
+  - clears the applying flag and performs move completion/cooldown cleanup.
+- `Input_Glove.OnExit` RVA `0x3F3DFB0`; the complete teardown details are still being traced.
+
+### Port implementation boundary
+
+`PVZGloveInputRuntime` is now a distinct state machine, not a subclass/branch of the Shovel/Fertilizer click path:
+- `Idle` -> `HoldingPlant` -> `PlacementReady` -> commit or cancel.
+- Grab eligibility, preview creation/validation, and EntityManager move are explicit adapters (`CanResolvePlantMove`, `CreatePlacementPreview`, `UpdatePlacementPreview`, `CommitPlantMove`). This preserves the native responsibility boundaries without inventing the missing EntityManager or PlacementPreview implementation.
+- It rejects UI-layer-5 pointer events before target/preview work, uses the recovered camera-to-grid projection, and uses the board-owned live plant registry for the initial grab.
+- The plant host now exposes a guarded `SetBeingGrabbed` transition.
+- The reconstructed scene generator creates and binds the glove runtime to the board, Main Camera, and EventSystem.
+- Deterministic Editor tests cover grab, preview movement, successful move callback, cancellation, already-grabbed rejection, UI blocking, and required adapter presence.
+
+Important limitation: the port state machine is implemented and source-contract checked, but the native `TryResolvePlantMove`, `PlacementPreview`, `EntityManager.MoveEntity`, SeedLift sound/cooldown, and exact `OnExit` teardown are not yet backed by reconstructed runtime services. No Unity Editor/device execution is claimed.
