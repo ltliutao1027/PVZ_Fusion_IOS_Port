@@ -39,7 +39,7 @@ class NewPVZCameraInputContractTests(unittest.TestCase):
     def test_contract_documents_unknown_parameter_writer(self):
         text = CONTRACT.read_text(encoding="utf-8")
         self.assertIn("exact managed statements", text)
-        self.assertIn("do not implement guessed parameter resets", text)
+        self.assertIn("Do not implement guessed parameter resets", text)
         self.assertIn("pointer-to-highlight", text)
         self.assertIn("placement is a separate", text)
 
