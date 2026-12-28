@@ -8,6 +8,7 @@ GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"
 PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
 PLACEMENT_EVIDENCE = ROOT / "ios-port/docs/NEWPVZ_PLANT_PLACEMENT_INPUT_NATIVE_EVIDENCE.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
+SCENE_GENERATOR = ROOT / "ios-port/Assets/Editor/IOSPortSceneShellGenerator.cs"
 DISPATCHER = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardToolInputDispatcher.cs"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
