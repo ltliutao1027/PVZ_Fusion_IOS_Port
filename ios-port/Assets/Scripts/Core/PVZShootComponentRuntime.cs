@@ -151,7 +151,11 @@ namespace PVZFusion.IOSPort.Core
 
         private void SpawnFromAnimationNotice(bool secondary)
         {
-            if (shoot == null || requestProvider == null || bulletFactory == null)
+            // Native CreateBullet receives the owning Board, component row and
+            // Shoot transform position. Do not let a per-plant config provider
+            // accidentally route a projectile to a different board or lane.
+            if (shoot == null || requestProvider == null || bulletFactory == null ||
+                Entity == null || Entity.Board == null || Entity.IsDead || Entity.IsRemoved)
                 return;
 
             PVZBulletEntitySpawnRequest request;
@@ -163,9 +167,14 @@ namespace PVZFusion.IOSPort.Core
                 return;
             }
 
-            // Preserve the distinct native secondary damage path. The request
-            // provider supplies the verified base damage and the adapter applies
-            // the recovered damageMultiplier exactly once here.
+            request.Board = Entity.Board;
+            request.Row = Entity.TheRow;
+            request.Position = shoot.position;
+            request.OwnerTeam = Entity.Team;
+
+            // Primary AnimShoot assigns ShootComponent.shootDamage after
+            // CreateBullet. Secondary retains its separately recovered damage
+            // configuration and applies damageMultiplier once.
             if (secondary)
             {
                 request.BulletType = bulletType2;
@@ -174,6 +183,7 @@ namespace PVZFusion.IOSPort.Core
             else
             {
                 request.BulletType = bulletType;
+                request.Damage = shootDamage;
             }
 
             PVZBulletEntityRuntimeHost spawned;
