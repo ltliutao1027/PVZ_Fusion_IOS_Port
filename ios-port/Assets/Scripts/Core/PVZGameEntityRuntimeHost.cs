@@ -76,7 +76,21 @@ namespace PVZFusion.IOSPort.Core
         /// Must be supplied by the owning board; no global board singleton is guessed.
         /// </summary>
         public PVZGridSpatialLayout GridLayout { get; set; }
-        public PVZBoardRuntimeHost Board { get; set; }
+        private PVZBoardRuntimeHost _board;
+        public PVZBoardRuntimeHost Board
+        {
+            get { return _board; }
+            set
+            {
+                if (_board == value) return;
+                PVZPlantEntityRuntimeHost plant = this as PVZPlantEntityRuntimeHost;
+                if (_board != null && plant != null)
+                    _board.UnregisterPlantRuntime(plant);
+                _board = value;
+                if (_board != null && plant != null && !IsRemoved)
+                    _board.RegisterPlantRuntime(plant);
+            }
+        }
         public System.Func<PVZGameEntityRuntimeHost, bool> RowUpdateSuppressedPredicate { get; set; }
         public bool HasNullBoardRightBoundaryFallback { get; private set; }
         public int NullBoardRightBoundaryFallback { get; private set; }
@@ -366,6 +380,9 @@ namespace PVZFusion.IOSPort.Core
             if (IsRemoved)
                 return false;
             IsRemoved = true;
+            PVZPlantEntityRuntimeHost plant = this as PVZPlantEntityRuntimeHost;
+            if (_board != null && plant != null)
+                _board.UnregisterPlantRuntime(plant);
             PVZEntityComponentRuntime[] detached = _components.ToArray();
             _components.Clear();
             _componentCache.Clear();
