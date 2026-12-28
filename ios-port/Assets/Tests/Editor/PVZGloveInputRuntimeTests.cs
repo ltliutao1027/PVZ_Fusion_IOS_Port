@@ -107,6 +107,20 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void Cancel_DoesNotClearAnotherInputContext()
+        {
+            Assert.IsTrue(_glove.Activate());
+            Assert.IsTrue(_glove.HandlePointerDown(new Vector2(50f, 50f)));
+            object otherContext = new object();
+            Assert.IsTrue(_board.BoardInput.ChangeInputType(PVZBoardInputType.Planting, otherContext));
+
+            Assert.IsTrue(_glove.Cancel());
+            Assert.IsFalse(_plant.IsBeingGrabbed);
+            Assert.AreEqual(PVZBoardInputType.Planting, _board.BoardInput.CurrentInputType);
+            Assert.AreSame(otherContext, _board.BoardInput.CurrentContext);
+        }
+
+        [Test]
         public void AlreadyGrabbedPlant_IsNotGrabbedAgain()
         {
             _plant.SetBeingGrabbed(true);
