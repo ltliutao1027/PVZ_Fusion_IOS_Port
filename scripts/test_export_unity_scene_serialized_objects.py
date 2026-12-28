@@ -34,7 +34,7 @@ class SerializedSceneObjectExportTests(unittest.TestCase):
     def test_raw_payload_fields_preserve_exact_bytes(self):
         class RawObject:
             def get_raw_data(self):
-                return b"\\x01\\x02\\xFE"
+                return b"\x01\x02\xFE"
         self.assertEqual(raw_payload_fields(RawObject()), {
             "raw_size_bytes": 3, "raw_hex": "0102fe"
         })
