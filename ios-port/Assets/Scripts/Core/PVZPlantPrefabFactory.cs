@@ -84,11 +84,21 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
+    /// Supplies a verified plant prefab. Kept separate from Resources lookup so
+    /// the creation coordinator can be integration-tested with controlled
+    /// runtime prefabs without inventing production resource paths.
+    /// </summary>
+    public interface IPVZPlantPrefabProvider
+    {
+        bool TryLoadPrefab(int plantType, out GameObject prefab, out string error);
+    }
+
+    /// <summary>
     /// Loads and instantiates plant resources using the exact key construction
     /// recovered from ResourcesManager.LoadPlant: path + suffix. This is a
     /// port-side factory; it does not claim original PlantEntity parity.
     /// </summary>
-    public sealed class PVZPlantPrefabFactory
+    public sealed class PVZPlantPrefabFactory : IPVZPlantPrefabProvider
     {
         private readonly PVZPlantPrefabResourceCatalog _catalog;
 
