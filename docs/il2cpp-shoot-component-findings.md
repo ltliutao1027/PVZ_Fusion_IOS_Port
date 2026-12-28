@@ -222,3 +222,19 @@ A complete control-flow review of `GetCooldownRate` RVA `0x3F17C04..0x3F17FCC` r
 Therefore the winner is the valid same-row candidate with the smallest strictly nonnegative world-X delta: the nearest eligible target in the forward horizontal direction, measured only on X. This is not Euclidean distance. Equal-X candidates do not replace the first accepted candidate because the comparison rejects `delta >= currentBest`.
 
 The subsequent code also enumerates the accepted temporary collection to find the winner; the `s11` update is the running minimum. The owner list's semantic source still needs independent confirmation. `Board` exposes `zombieArray` at offset `0x70`, but the native static-root address used by this method has not yet been conclusively mapped to that field, so do not equate the source list with `Board.zombieArray` yet.
+
+
+## Correction and confirmation: candidate source is Board.zombies
+
+The complete prologue and loop disassembly resolves the source collection identity. The owner Board is loaded from the mine component's owner entity (`owner` at component offset `0x10`, then Board at entity offset `0x20`). The method reads the list at `[ownerBoard + 0x38]` and calls its `GetEnumerator` helper at RVA `0x3AF9240`. In `Board` TypeDefIndex 14255, offset `0x38` is explicitly `List<GameEntity> zombies`. The enumerator's `MoveNext` is RVA `0x368F1E4`; its current value is checked against the `ZombieEntity` runtime type and then filtered.
+
+Important correction to earlier notes: the accepted candidates are NOT accumulated into a second temporary collection. At RVA `0x3F17E74`, the code writes the current best candidate directly to the component's `target` field at offset `0x30`, then calls the IL2CPP reference write-barrier helper at `0x205CAD8`. The same-row forward-X scan maintains a running minimum and updates the cached target immediately. The enumerator is disposed at `0x3F17E9C`/`0x368F1E0` after the scan.
+
+The exact source is therefore the owning Board's `zombies` list (`Board.zombies`, offset `0x38`), not an unresolved global zombie registry. Iteration order matters only for equal-X ties: because a candidate is accepted only when its nonnegative X delta is strictly less than the running minimum, the first eligible candidate at a tied minimum remains selected.
+
+
+## Cooldown interpolation evidence: remaining caution
+
+After the scan, the method checks the cached target and owner Board state, obtains the grid Bounds for the owner entity's column/row through `Board.GetBoundsFromGrid` RVA `0x3EF8908`, and uses `Bounds.extents.x * 2` as the horizontal cell width. The floating-point path uses `accelerationStartCells` and `fullSpeedCells` to form a clamped interpolation fraction from the selected forward X delta normalized by cell width. `fastestInterval` is bounded below by the native global minimum interval at RVA-backed static address `0xCF3F5C`; the chosen interval is bounded against the supplied base interval, then linearly interpolated. The final return is `baseInterval / effectiveInterval`.
+
+The current static-address symbol/name for the global minimum interval has not yet been recovered from managed metadata, so the runtime implementation must expose this as an injected native-profile value rather than hardcode an assumed constant. The exact arithmetic sequence is visible at `0x3F17F44..0x3F17FA0`; preserve the native branch for `fullSpeedCells == accelerationStartCells` (fraction remains zero) and the native clamping behavior.
