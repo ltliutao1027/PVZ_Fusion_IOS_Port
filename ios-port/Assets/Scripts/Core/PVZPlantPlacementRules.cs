@@ -92,14 +92,27 @@ namespace PVZFusion.IOSPort.Core
         public static int GetSecondSupportLayer() { return 3; }
 
         /// <summary>
-        /// Native IsMushroom: 8-15, plus 24, 31 and 42.
+        /// Native IsMushroom exact ID set: 8, 9, 10, 12-15, 24, 31, 42.
+        /// GraveBuster (11) is explicitly excluded.
         /// </summary>
         public static bool IsMushroom(int plantType)
         {
-            if (plantType >= 8 && plantType <= 15)
-                return true;
-
-            return plantType == 24 || plantType == 31 || plantType == 42;
+            switch (plantType)
+            {
+                case 8:
+                case 9:
+                case 10:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                case 24:
+                case 31:
+                case 42:
+                    return true;
+                default:
+                    return false;
+            }
         }
     }
 }
