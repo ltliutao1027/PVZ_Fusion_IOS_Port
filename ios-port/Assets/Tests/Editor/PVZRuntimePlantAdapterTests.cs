@@ -367,6 +367,18 @@ namespace PVZFusion.IOSPort.Tests
             Assert.IsTrue(adapter.TryGetRecord(original.Handle, out lookup));
             Assert.AreSame(original, lookup);
             Assert.IsFalse(adapter.TryGetRecord(committed.Handle, out lookup));
+
+            PVZBoardPlantHandle[] restoredHandles;
+            Assert.IsTrue(board.TryGetGridPlants(2, 1, out restoredHandles));
+            Assert.AreEqual(1, restoredHandles.Length);
+            Assert.AreSame(original.Handle, restoredHandles[0]);
+
+            // A rollback is a one-shot transaction reversal. Replaying it must
+            // not unregister or otherwise mutate the restored original plant.
+            Assert.IsFalse(adapter.TryRollbackCommittedPlacement(committed, original));
+            Assert.AreEqual(1, adapter.RegisteredPlantCount);
+            Assert.IsTrue(adapter.TryGetRecord(original.Handle, out lookup));
+            Assert.AreSame(original, lookup);
         }
 
         [Test]
