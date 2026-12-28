@@ -83,6 +83,9 @@ jobs:
       - name: Verify recovered board coordinate and camera input evidence
         run: python3 scripts/test_board_coordinate_camera_input_evidence.py
 
+      - name: Verify NewPVZ camera and input integration contract
+        run: python3 scripts/test_newpvz_camera_input_contract.py
+
       - name: Verify legacy board coordinate mapper contract
         run: python3 scripts/test_legacy_board_coordinate_mapper.py
 
