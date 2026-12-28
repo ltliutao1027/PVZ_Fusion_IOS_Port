@@ -29,12 +29,17 @@ class NewPVZCameraInputContractTests(unittest.TestCase):
         self.assertEqual(conditions, {"selecting": "If", "idle": "If"})
         self.assertTrue(all(item["duration"] == 0.0 for item in transitions))
 
-    def test_scene_reference_is_still_explicitly_candidate(self):
+    def test_scene_controller_reference_is_resolved_from_external_file_id(self):
         data = json.loads(INVENTORY.read_text(encoding="utf-8"))
         dependency = data["scene_animator_dependency"]
+        controller = dependency["controller_candidate"]
         self.assertEqual(dependency["animator"]["game_object"], "Main Camera")
-        self.assertIn("strong candidate, not a definitive resolved link",
-                      dependency["controller_candidate"]["resolution_basis"])
+        self.assertEqual(controller["resolution_status"], "resolved")
+        self.assertEqual(controller["serialized_file"], "sharedassets1.assets")
+        self.assertEqual(controller["path_id"], 6)
+        self.assertEqual(controller["name"], "Camera")
+        self.assertEqual(dependency["animator"]["controller_pointer"]["file_id"], 2)
+        self.assertIn("fileID=2 is one-based", controller["resolution_basis"])
 
     def test_contract_documents_unknown_parameter_writer(self):
         text = CONTRACT.read_text(encoding="utf-8")
