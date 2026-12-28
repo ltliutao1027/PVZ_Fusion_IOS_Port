@@ -34,7 +34,8 @@ def main():
         raise SystemExit("usage: test_bullet_pool_native_contract.py METHOD_BODY_REPORT")
     methods = sections(Path(sys.argv[1]).read_text(encoding="utf-8"))
     targets = (0x3EF7298, 0x3EF7698, 0x3EF7834, 0x3EF78BC, 0x3EF79DC,
-               0x3EF7A50, 0x2DC6604, 0x2DC6BA4)
+               0x3EF7A50, 0x2DC643C, 0x2DC6604, 0x2DC6BA4,
+               0x355E690, 0x355F064, 0x355F49C, 0x36D3804, 0x3891660, 0x352E300)
     missing = [hex(target) for target in targets if target not in methods]
     if missing:
         raise AssertionError("missing expected native method sections: " + ", ".join(missing))
@@ -45,6 +46,22 @@ def main():
         r"mov w5, #1", r"mov w6, #0xa", r"mov w7, #0x2710",
         r"bl #0x2dc643c", r"bl #0x355f064",
     ], "BulletPoolManager constructor")
+
+    # Manager constructor traverses the type dictionary and binds callback delegates.
+    manager_ctor = methods[0x3EF7298]
+    require(manager_ctor, [
+        r"bl #0x355e690", r"bl #0x355f49c", r"bl #0x36d3804",
+        r"bl #0x3891660", r"bl #0x352e300",
+    ], "BulletPoolManager callback binding")
+    if len(re.findall(r"bl #0x352e300", manager_ctor)) != 3:
+        raise AssertionError("BulletPoolManager constructor: expected three Action delegate bindings")
+
+    # Generic ObjectPool<T> constructor stores callback delegates and limit fields.
+    require(methods[0x2DC643C], [
+        r"str x25,", r"str x23,", r"str x22,", r"str x21,",
+        r"#0x18", r"#0x20", r"#0x28", r"#0x30", r"#0x38", r"#0xc",
+        r"bl #0x3af8080",
+    ], "ObjectPool constructor")
 
     # The per-type factory retrieves a prefab entry by BulletType, instantiates
     # it, writes BulletType into BulletEntity and invokes two initialization helpers.
@@ -75,7 +92,7 @@ def main():
                                  r"ldr x0, \[x21, #0x10\]", r"b #0x2f08d68"],
             "ObjectPool.Release")
 
-    print("PASS: native BulletPoolManager/ObjectPool lifecycle contract evidence")
+    print("PASS: native BulletPoolManager/ObjectPool lifecycle and callback-binding evidence")
 
 
 if __name__ == "__main__":
