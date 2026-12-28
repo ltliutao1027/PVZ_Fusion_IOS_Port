@@ -13,7 +13,7 @@ required = {
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
     "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
     "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
-    "AnimComponent", "MovementComponent",
+    "AnimComponent", "MovementComponent", "ProximityFireRateComponent",
     "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",
     "UIManager", "LoseMenu", "HealthComponent", "FirstArmorComponent",
     "SecondArmorComponent", "ArmorComponent",
@@ -55,6 +55,11 @@ public class ShootComponent : EntityComponent
 // RVA: 0x3F0C000 Offset: 0x3F08000 VA: 0x3F0C000
 public override void InitComponent() { }
 }
+public sealed class ProximityFireRateComponent : EntityComponent
+{
+// RVA: 0x3F17C04 Offset: 0x3F13C04 VA: 0x3F17C04
+internal float GetCooldownRate(float baseInterval) { }
+}
 public class AnimComponent : EntityComponent
 {
 // RVA: 0x3F0AAF4 Offset: 0x3F06AF4 VA: 0x3F0AAF4
@@ -80,6 +85,11 @@ public override void OnFixedUpdate(float dt) { }
 public void Move(Vector2 position) { }
 // RVA: 0x3F12E6C Offset: 0x3F0EE6C VA: 0x3F0EE6C
 private void UpdateGridPosition() { }
+}
+public class EntityManager // TypeDefIndex: 14314
+{
+// RVA: 0x3F18998 Offset: 0x3F14998 VA: 0x3F18998
+public BulletEntity CreateBullet(Board board, BulletType bulletType, int theRow, Vector3 position) { }
 }
 public class PlantDataAsset // TypeDefIndex: 14245
 {

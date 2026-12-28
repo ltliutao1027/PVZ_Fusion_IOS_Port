@@ -14,7 +14,7 @@ TARGET_TYPES = {
     "PlacementPreview", "Card", "EntityManager", "Grid", "PlantEntity",
     "PlantDataAsset", "GameEntity", "EntityComponent",
     "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
-    "AnimComponent", "MovementComponent",
+    "AnimComponent", "MovementComponent", "ProximityFireRateComponent",
     "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",
     "UIManager", "LoseMenu", "HealthComponent", "FirstArmorComponent",
     "SecondArmorComponent", "ArmorComponent",
