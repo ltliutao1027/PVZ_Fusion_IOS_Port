@@ -7,6 +7,39 @@ using UnityEngine.TestTools;
 
 namespace PVZFusion.IOSPort.Tests
 {
+    public sealed class PVZCoordinatorFailingInitComponent : PVZEntityComponentRuntime
+    {
+        protected override void OnAttached()
+        {
+            throw new System.InvalidOperationException(
+                "Intentional component initialization failure.");
+        }
+    }
+
+    public sealed class PVZCoordinatorComponentProfileProvider :
+        IPVZPlantRuntimeComponentProfileProvider
+    {
+        private readonly PVZPlantRuntimeComponentProfile _profile;
+        private readonly bool _succeed;
+
+        public PVZCoordinatorComponentProfileProvider(
+            PVZPlantRuntimeComponentProfile profile, bool succeed)
+        {
+            _profile = profile;
+            _succeed = succeed;
+        }
+
+        public bool TryGetProfile(
+            int plantType,
+            out PVZPlantRuntimeComponentProfile profile,
+            out string error)
+        {
+            profile = _succeed ? _profile : null;
+            error = _succeed ? null : "Intentional component profile lookup failure.";
+            return _succeed && profile != null;
+        }
+    }
+
     public sealed class PVZRuntimePlantCreationCoordinatorTests
     {
         private sealed class TestPrefabProvider : IPVZPlantPrefabProvider
@@ -320,6 +353,88 @@ namespace PVZFusion.IOSPort.Tests
                 Object.DestroyImmediate(prefab);
             }
             Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
+        public void TryCommitAndInstantiate_ComponentInitializationFailureLeavesBoardUncommitted()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(null, out board);
+            GameObject prefab = new GameObject("PrefabForComponentInitFailure");
+            GameObject templates = new GameObject("FailingComponentTemplates");
+            templates.SetActive(false);
+            PVZPlantRuntimeComponentProfile profile =
+                ScriptableObject.CreateInstance<PVZPlantRuntimeComponentProfile>();
+            try
+            {
+                PVZCoordinatorFailingInitComponent template =
+                    templates.AddComponent<PVZCoordinatorFailingInitComponent>();
+                profile.componentTemplates = new PVZEntityComponentRuntime[] { template };
+
+                Vector3 position = new Vector3(2.2f, -1.2f, 0f);
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    position, 0, 0, false, false, false, false,
+                    null, false, out analysis));
+                PVZRuntimePlantCreationCoordinator coordinator =
+                    new PVZRuntimePlantCreationCoordinator(
+                        new TestPrefabProvider(prefab, true), adapter,
+                        new PVZPlantLifecycleBinding(),
+                        new PVZCoordinatorComponentProfileProvider(profile, true));
+
+                GameObject instance;
+                string error;
+                LogAssert.Expect(LogType.Exception,
+                    new Regex("Intentional component initialization failure"));
+                Assert.IsFalse(coordinator.TryCommitAndInstantiate(
+                    position, Quaternion.identity, null, analysis, null,
+                    out instance, out error));
+                Assert.IsNull(instance);
+                Assert.IsNotEmpty(error);
+                Assert.AreEqual(0, adapter.RegisteredPlantCount);
+                Assert.IsFalse(analysis.IsCommitted);
+            }
+            finally
+            {
+                Object.DestroyImmediate(profile);
+                Object.DestroyImmediate(templates);
+                Object.DestroyImmediate(prefab);
+            }
+        }
+
+        [Test]
+        public void TryCommitAndInstantiate_ComponentProfileLookupFailureLeavesBoardUncommitted()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(null, out board);
+            GameObject prefab = new GameObject("PrefabForMissingComponentProfile");
+            try
+            {
+                Vector3 position = new Vector3(2.2f, -1.2f, 0f);
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    position, 0, 0, false, false, false, false,
+                    null, false, out analysis));
+                PVZRuntimePlantCreationCoordinator coordinator =
+                    new PVZRuntimePlantCreationCoordinator(
+                        new TestPrefabProvider(prefab, true), adapter,
+                        new PVZPlantLifecycleBinding(),
+                        new PVZCoordinatorComponentProfileProvider(null, false));
+
+                GameObject instance;
+                string error;
+                Assert.IsFalse(coordinator.TryCommitAndInstantiate(
+                    position, Quaternion.identity, null, analysis, null,
+                    out instance, out error));
+                Assert.IsNull(instance);
+                StringAssert.Contains("component profile lookup failure", error);
+                Assert.AreEqual(0, adapter.RegisteredPlantCount);
+                Assert.IsFalse(analysis.IsCommitted);
+            }
+            finally
+            {
+                Object.DestroyImmediate(prefab);
+            }
         }
 
         [Test]
