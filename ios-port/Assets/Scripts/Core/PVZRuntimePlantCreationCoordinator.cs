@@ -13,6 +13,14 @@ namespace PVZFusion.IOSPort.Core
         void Detach(PVZRuntimePlantLifecycleBridge bridge);
     }
 
+    public interface IPVZPlantRuntimeComponentProfileProvider
+    {
+        bool TryGetProfile(
+            int plantType,
+            out PVZPlantRuntimeComponentProfile profile,
+            out string error);
+    }
+
     internal sealed class PVZPlantLifecycleBinding : IPVZPlantLifecycleBinding
     {
         public bool TryBind(
@@ -42,11 +50,12 @@ namespace PVZFusion.IOSPort.Core
         private readonly IPVZPlantPrefabProvider _prefabFactory;
         private readonly PVZRuntimePlantAdapter _adapter;
         private readonly IPVZPlantLifecycleBinding _lifecycleBinding;
+        private readonly IPVZPlantRuntimeComponentProfileProvider _componentProfiles;
 
         public PVZRuntimePlantCreationCoordinator(
             IPVZPlantPrefabProvider prefabFactory,
             PVZRuntimePlantAdapter adapter)
-            : this(prefabFactory, adapter, new PVZPlantLifecycleBinding())
+            : this(prefabFactory, adapter, new PVZPlantLifecycleBinding(), null)
         {
         }
 
@@ -54,6 +63,15 @@ namespace PVZFusion.IOSPort.Core
             IPVZPlantPrefabProvider prefabFactory,
             PVZRuntimePlantAdapter adapter,
             IPVZPlantLifecycleBinding lifecycleBinding)
+            : this(prefabFactory, adapter, lifecycleBinding, null)
+        {
+        }
+
+        public PVZRuntimePlantCreationCoordinator(
+            IPVZPlantPrefabProvider prefabFactory,
+            PVZRuntimePlantAdapter adapter,
+            IPVZPlantLifecycleBinding lifecycleBinding,
+            IPVZPlantRuntimeComponentProfileProvider componentProfiles)
         {
             if (prefabFactory == null)
                 throw new System.ArgumentNullException("prefabFactory");
@@ -64,6 +82,7 @@ namespace PVZFusion.IOSPort.Core
             _prefabFactory = prefabFactory;
             _adapter = adapter;
             _lifecycleBinding = lifecycleBinding;
+            _componentProfiles = componentProfiles;
         }
 
         public bool TryCommitAndInstantiate(
@@ -146,6 +165,26 @@ namespace PVZFusion.IOSPort.Core
                     error = "Recovered state could not be transferred to the staged replacement.";
                     Object.Destroy(created);
                     return false;
+                }
+
+                // Component profiles are optional until verified PlantDataAsset
+                // mappings are recovered. When supplied, initialize while staged
+                // and inactive, before committing Board/Grid membership.
+                if (_componentProfiles != null)
+                {
+                    PVZPlantRuntimeComponentProfile profile;
+                    if (!_componentProfiles.TryGetProfile(
+                        analysis.ResolvedPlantType, out profile, out error))
+                    {
+                        Object.Destroy(created);
+                        return false;
+                    }
+                    if (!PVZPlantRuntimeComponentInitializer.TryInitialize(
+                        entityHost, profile, out error))
+                    {
+                        Object.Destroy(created);
+                        return false;
+                    }
                 }
 
                 if (!_adapter.TryCommitPlacement(
