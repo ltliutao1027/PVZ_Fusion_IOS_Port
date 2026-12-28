@@ -65,8 +65,11 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [TestCase(8)]
-        [TestCase(11)]
+        [TestCase(9)]
+        [TestCase(10)]
         [TestCase(12)]
+        [TestCase(13)]
+        [TestCase(14)]
         [TestCase(15)]
         [TestCase(24)]
         [TestCase(31)]
@@ -77,6 +80,7 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [TestCase(7)]
+        [TestCase(11)]
         [TestCase(16)]
         [TestCase(23)]
         [TestCase(25)]
