@@ -14,6 +14,7 @@ ENTITY_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs"
 DISPATCHER = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardToolInputDispatcher.cs"
 GLOVE = ROOT / "ios-port/Assets/Scripts/Core/PVZGloveInputRuntime.cs"
 PLANT_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs"
+PLACEMENT_RULES = ROOT / "ios-port/Assets/Scripts/Core/PVZPlantPlacementRules.cs"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
     def test_port_runtime_does_not_claim_unimplemented_modes(self):
@@ -68,6 +69,16 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         self.assertIn("board.TryMovePlantToGrid(GrabbedPlant, PreviewGrid)", source)
         self.assertIn("(grid.x == GrabbedPlant.TheColumn && grid.y == GrabbedPlant.TheRow)", source)
         self.assertIn("board.BoardInput.CurrentContext == this", source)
+
+    def test_native_scalar_plant_placement_rules_are_ported(self):
+        source = PLACEMENT_RULES.read_text(encoding="utf-8")
+        for token in ("GetColumnSpan", "plantType == 47 ? 2 : 1",
+                      "PlaceLayer.LilyPad", "PlaceLayer.Water",
+                      "PlaceLayer.Pumpkin", "PlaceLayer.Pot",
+                      "PlaceLayer.Fly", "IsMushroom",
+                      "plantType >= 8 && plantType <= 15",
+                      "plantType == 24 || plantType == 31 || plantType == 42"):
+            self.assertIn(token, source)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
