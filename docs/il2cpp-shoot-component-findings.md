@@ -316,3 +316,13 @@ The metadata identifies the global `BulletPoolManager` (TypeDefIndex 2419) as `D
 ### Implementation implications and remaining evidence
 
 The native lifecycle contract is now sufficiently clear to design a pooled bullet runtime around: reset hit state on acquisition; store velocity and acceleration as Vector2; enforce same-Board/opposing-Team/row-compatible target filtering; track unique hit targets and max hit count; dispatch regular damage, optional direct damage, and hit effects; remove from Board and release through the entity's own pool on death. However, the precise ShootComponent velocity calculation and `OnHitLimitReached` base behavior remain unresolved. Those must be recovered before implementing the full Shoot adapter; do not guess the launch vector or assume every projectile dies immediately at the hit limit.
+
+
+### Follow-up: Shoot launch-vector construction and hit-limit override
+
+A second pass over the same run-18 artifact also resolved more of the firing path:
+
+- Both `AnimShoot` and `AnimShoot2` load a two-component vector from the runtime configuration object reached through the shoot component's owner/config reference (the vector is read at object offset `0x28`), multiply both components by `bulletSpeed` at ShootComponent offset `0x40`, and dispatch through the created `BulletEntity` virtual method table. The native sequence loads adjacent virtual slots at vtable offset `0x1C8` and performs an indirect branch through the selected slot. This confirms the launch input is a configured 2D vector scaled by bulletSpeed, not a hard-coded horizontal scalar. The precise semantic name of the configuration object's vector and which adjacent slot is the final dispatch still need a method-table cross-check before freezing the port API.
+- `BulletEntity.OnHitLimitReached` (RVA `0x3F0AA38`) is a short trampoline to RVA `0x3F1F0F0`, passing a null second argument. It is therefore not safe to assume the base implementation directly destroys the projectile; the target method at `0x3F1F0F0` must be identified in the next disassembly pass.
+
+This narrows the remaining uncertainty to the exact config-vector identity / virtual dispatch mapping and the shared hit-limit handler at `0x3F1F0F0`. Preserve the native two-component vector scaling in the future Shoot runtime and keep the dispatch injectable until the method table is confirmed.
