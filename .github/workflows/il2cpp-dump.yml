@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/extract_il2cpp_native_disassembly.py"
       - "scripts/test_camera_pointer_disassembly_targets.py"
+      - "scripts/extract_il2cpp_method_bodies.py"
+      - "scripts/test_extract_il2cpp_method_bodies.py"
       - ".github/workflows/il2cpp-dump.yml"
   workflow_dispatch:
     inputs:
@@ -113,6 +115,26 @@ jobs:
             echo "Android ARM64 binary or dump.cs unavailable; native disassembly skipped." > native-disassembly-report.txt
           fi
 
+      - name: Extract CreateBullet and generic ObjectPool native bodies
+        if: always()
+        run: |
+          python3 -m py_compile scripts/extract_il2cpp_method_bodies.py scripts/test_extract_il2cpp_method_bodies.py
+          python3 scripts/test_extract_il2cpp_method_bodies.py
+          if [ -s work/dump/android-arm64/dump.cs ] && [ -s work/extracted/android-arm64-libil2cpp.so ]; then
+            python3 scripts/extract_il2cpp_method_bodies.py \\
+              --binary work/extracted/android-arm64-libil2cpp.so \\
+              --dump work/dump/android-arm64/dump.cs \\
+              --rva 0x3F18998 \\
+              --rva 0x2DC6AB4 \\
+              --rva 0x2DC6BA4 \\
+              --output bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x3f18998" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc6ab4" bullet-object-pool-method-bodies.txt
+            grep -q "METHOD 0x2dc6ba4" bullet-object-pool-method-bodies.txt
+          else
+            echo "Android ARM64 binary or dump.cs unavailable; object-pool method extraction skipped." > bullet-object-pool-method-bodies.txt
+          fi
+
       - name: Resolve focused native call-target RVAs
         if: always()
         run: |
@@ -167,6 +189,7 @@ jobs:
             analysis-summary.txt
             il2cpp-gameplay-system-map-report.json
             native-disassembly-report.txt
+            bullet-object-pool-method-bodies.txt
             rva-reference-report.txt
             focused-particle-declarations.txt
             work/dump/**/dumper.log
