@@ -287,6 +287,49 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void Analyze_MovingOccupantCannotBecomeItsOwnFusionTarget()
+        {
+            _resolver = new PVZGridPlacementResolver(_grid,
+                new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+                {
+                    recipes = new[] { new PVZFusionRecipe { incoming = 0, existing = 1, result = 1000 } }
+                }));
+
+            PVZGridPlacementCellState cell = Cell();
+            PVZGridPlacementOccupant moving = Plant(1);
+            cell.Occupants.Add(moving);
+
+            PVZGridPlacementResult result = _resolver.Analyze(
+                1, 1, 0, cell, moving, false);
+
+            Assert.IsNull(result.FusionTarget);
+            Assert.AreEqual(0, result.ResolvedPlantType);
+            Assert.IsNull(result.NormalPlant);
+        }
+
+        [Test]
+        public void Analyze_MovingOccupantIsSkippedButOtherFusionCandidateRemainsEligible()
+        {
+            _resolver = new PVZGridPlacementResolver(_grid,
+                new PVZFusionRecipeDatabase(new PVZFusionRecipeConfig
+                {
+                    recipes = new[] { new PVZFusionRecipe { incoming = 0, existing = 1, result = 1000 } }
+                }));
+
+            PVZGridPlacementCellState cell = Cell();
+            PVZGridPlacementOccupant moving = Plant(1);
+            PVZGridPlacementOccupant target = Plant(1);
+            cell.Occupants.Add(moving);
+            cell.Occupants.Add(target);
+
+            PVZGridPlacementResult result = _resolver.Analyze(
+                1, 1, 0, cell, moving, false);
+
+            Assert.AreSame(target, result.FusionTarget);
+            Assert.AreEqual(1000, result.ResolvedPlantType);
+        }
+
+        [Test]
         public void PlacementService_CommitsAcceptedSingleCellPlacement()
         {
             PVZGridPlacementService service = new PVZGridPlacementService(
