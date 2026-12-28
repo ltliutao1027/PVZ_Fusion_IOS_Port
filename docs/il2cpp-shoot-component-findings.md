@@ -146,10 +146,24 @@ A direct disassembly of RVA `0x3F17C04` was performed against the matching origi
 
 ### Spatial and rate calculation path
 
-- The candidate scan uses Unity `Behaviour.get_isActiveAndEnabled` (RVA `0x497FCE8`), `Component.get_transform` (`0x4980798`), and `Transform.get_position` (`0x498CC50`). The board helper RVA `0x3EF8908` is identified in `dump.cs` as `Board.GetPositionFromGrid(int theColumn, int theRow) -> Vector3`; it is called with two integer coordinates and an output buffer.
+- The candidate scan uses Unity `Behaviour.get_isActiveAndEnabled` (RVA `0x497FCE8`), `Component.get_transform` (`0x4980798`), and `Transform.get_position` (`0x498CC50`). The board helper RVA `0x3EF8908` is identified in `dump.cs` as `Board.GetBoundsFromGrid(int theColumn, int theRow) -> Bounds` (not `GetPositionFromGrid`). It is called with the owning entity's column and row and an output buffer for the returned Bounds struct.
 - The final arithmetic reads the three serialized proximity fields from offsets `0x18`, `0x1C`, and `0x20`, performs subtraction/division, clamps a normalized intermediate into the inclusive range [0, 1], applies lower/upper bounds to the fastest-interval operand, blends two interval operands, and returns the base interval divided by that blended interval.
 - The final instruction sequence therefore confirms a bounded interpolation and reciprocal interval ratio, not a direct constant multiplier. The semantic identity of the vector component feeding the interpolation and the precise helper outputs remain unresolved; no port formula should be shipped until those are mapped.
 
 ### Implementation boundary after this pass
 
-The scan now proves the candidate policy: active/enabled, not dying, same board, opposing team, and same row. The remaining uncertainty is the exact spatial quantity used by the interpolation and the relationship between the selected target and the mine-side coordinate. The next native pass should follow the Board.GetPositionFromGrid result through the vector arithmetic and confirm the precise interpolation input and boundary behavior.
+The scan now proves the candidate policy: active/enabled, not dying, same board, opposing team, and same row. The remaining uncertainty is the exact spatial quantity used by the interpolation and the relationship between the selected target and the mine-side coordinate. The next native pass should follow the Board.GetBoundsFromGrid result through the Bounds struct arithmetic and confirm the precise interpolation input and boundary behavior.
+
+
+## Follow-up: InitComponent and ReadyToShoot notice behavior
+
+The focused disassembly also covers `InitComponent` (RVA `0x3F17B98`) and `HandleNotice` (RVA `0x3F18070`):
+
+- `InitComponent` resolves the owning entity's `PotatoMineComponent` and stores it in the private `mine` field at `0x28`, then registers this component for raw notice value `2` (`ReadyToShoot`).
+- `HandleNotice` reads the cached `target` reference at `0x30`. It first invokes the native target/mine predicate helper at `0x49833F0`; if the predicate indicates the target is no longer eligible, it returns without emitting the firing notice.
+- It then rejects a null target, a target whose `dying` byte (`GameEntity` offset `0x68`) is set, or a target whose Unity `Behaviour.isActiveAndEnabled` check (`0x497FCE8`) is false.
+- Only after those checks does it call the owning entity's `Notice` method with raw value `3`, which the matching `NoticeType` declaration identifies as `StartShoot`.
+
+This establishes the event chain more precisely: `ShootComponent` cooldown expiry emits `ReadyToShoot` (2); `ProximityFireRateComponent` receives that notice, validates its cached target against the mine and target lifecycle state, and emits `StartShoot` (3). A separate animation bridge is responsible for the later `AnimShoot` (4) or `AnimShoot2` (17) notices. Do not make `ReadyToShoot` directly instantiate a projectile.
+
+The helper at RVA `0x3EF8908` was initially mislabeled in this document as `Board.GetPositionFromGrid`. The matching declaration dump identifies it as `Board.GetBoundsFromGrid(int theColumn, int theRow) -> Bounds`; the call passes the owner entity's `theColumn` and `theRow`. The earlier label is corrected above. The actual interpolation input is therefore derived from a grid-cell Bounds result, but the exact selected Bounds component and resulting distance interpretation still need to be followed through the ARM64 value flow.
