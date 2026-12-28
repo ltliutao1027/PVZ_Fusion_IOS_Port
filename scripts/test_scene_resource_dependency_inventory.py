@@ -19,8 +19,11 @@ assert anim["animator"]["scene"] if "scene" in anim["animator"] else True
 assert anim["animator"]["path_id"] == 12
 assert anim["animator"]["game_object"] == "Main Camera"
 assert anim["controller_candidate"]["name"] == "Camera"
+assert anim["controller_candidate"]["resolution_status"] == "resolved"
+assert "fileID=2 is one-based" in anim["controller_candidate"]["resolution_basis"]
+assert "ambiguous" not in anim["controller_candidate"]["resolution_basis"].lower()
+assert "clip binding paths" in anim["next_validation"]
 assert [(x["path_id"], x["name"]) for x in anim["clips"]] == [(2, "idle"), (4, "selecting"), (3, "idleToSelecting"), (5, "selectingToIdle")]
-assert "ambiguous" in anim["controller_candidate"]["resolution_basis"].lower()
 inventory = data["project_wide_animation_inventory"]
 assert inventory["animators"] == 1587
 assert inventory["resolved_controller_clip_links"] == 2985
