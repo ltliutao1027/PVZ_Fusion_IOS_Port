@@ -24,6 +24,7 @@ namespace PVZFusion.IOSPort.Core
 
         private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
         private PointerEventData _pointerData;
+        private EventSystem _pointerEventSystem;
 
         public PVZBoardRuntimeHost Board
         {
@@ -116,8 +117,11 @@ namespace PVZFusion.IOSPort.Core
             if (eventSystem == null)
                 return false;
 
-            if (_pointerData == null || _pointerData.eventSystem != eventSystem)
+            if (_pointerData == null || _pointerEventSystem != eventSystem)
+            {
                 _pointerData = new PointerEventData(eventSystem);
+                _pointerEventSystem = eventSystem;
+            }
             _pointerData.Reset();
             _pointerData.position = screenPosition;
             _uiHits.Clear();
@@ -147,6 +151,7 @@ namespace PVZFusion.IOSPort.Core
         {
             _uiHits.Clear();
             _pointerData = null;
+            _pointerEventSystem = null;
             TargetResolver = null;
             PointerOverBlockingUIOverride = null;
             ShovelUsed = null;
