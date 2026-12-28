@@ -110,3 +110,17 @@ A second pass over the full `TryGetGridFromScreenPoint` body confirms that the c
 These are useful native data-flow anchors, but the dump does not yet map `0x4E7B918` to a managed declaring type/field name or to a specific serialized scene component. Do not label it as `Board.plane`, `Board.background`, a Transform, or any other concrete owner without resolving the IL2CPP static-field metadata and its initialization path. The managed `NewPVZ.GridManager` declaration still contains no Plane field, and the legacy global `Board.GetPlane()` remains unrelated evidence until a direct reference is established.
 
 Next reverse-engineering step: map the static storage slot back to the IL2CPP type/field using the binary's global metadata and registration tables, then follow its initializer to the scene object or transform that supplies the coefficients. Only after that mapping should the iOS scene adapter own/cache the plane.
+
+### Cross-method static owner discrimination (artifact 17985331401)
+
+A follow-up comparison of the full native bodies narrows the cached plane path but does not yet name its managed owner:
+
+- `GridManager.TryGetGridFromScreenPoint` (RVA `0x3EF8958`) resolves the class-reference slot at image-relative `0x4E7B918`, then reads the shared vector data through the object/class static-data path at offset `0xB8`. The same slot is used by the near-parallel fallback branch.
+- `GridManager..ctor` (RVA `0x3EF9ABC`) uses that same slot and copies vector components from the data region at offsets `0x00/0x08`, `0x3C/0x44`, and `0x24/0x2C` into its serialized grid-start and direction fields. This is direct evidence that the shared data is a constructor-time source for the grid geometry, not merely a raycast temporary.
+- `PlacementPreview.UpdateMouseSize` (RVA `0x3F3F934`) reads the same shared data path and consumes three adjacent floats at offsets `0x00/0x04/0x08` in its fallback branch. This ties preview sizing and screen projection to the same static provider.
+- The NewPVZ `Board.Awake` body (RVA `0x3EFFBDC`) initializes its own `Board.Instance` through a different class-reference slot (`0x4EB6DA0` in this artifact). Therefore the `0x4E7B918` reference must not simply be relabeled as the NewPVZ Board singleton based only on proximity or shared use.
+- The managed `NewPVZ.Board` declaration has a `SceneCamera` instance property at offset `0xB8`, while `BoardPlantingBoundary` is a separate disposable helper with only a `GameObject view` field. Neither declaration, by itself, explains the static vector block read by the grid constructor.
+
+The strongest supported conclusion is now: a shared managed static provider supplies the grid geometry vectors and the preview/projection plane-related coefficients; its declaring type and initializer are still unresolved. The old global `Board.GetPlane()` and the NewPVZ `Board.Instance` assignment are both distinct evidence paths. Do not wire either as the provider until the class-reference slot is mapped to its TypeDef and the static data layout is confirmed.
+
+Next extraction target: resolve the class-reference slot `0x4E7B918` against the IL2CPP code/metadata registration tables (including class pointer order and static field storage), then inspect its `.cctor` and every writer to its static data. The constructor reads prove the provider also owns the grid origin/axis vectors, so this mapping should recover more than just a plane normal.
