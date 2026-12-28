@@ -10,7 +10,7 @@ namespace PVZFusion.IOSPort.Core
     // Native damage helper signature is still being mapped; keep damage effects injectable.
     public interface IPVZBulletDamageHandler
     {
-        bool ApplyRegularDamage(PVZBulletEntityRuntimeHost bullet, PVZGameEntityRuntimeHost target);
+        void ApplyRegularDamage(PVZBulletEntityRuntimeHost bullet, PVZGameEntityRuntimeHost target);
         void ApplyDirectDamage(PVZBulletEntityRuntimeHost bullet, PVZGameEntityRuntimeHost target);
     }
 
@@ -135,10 +135,10 @@ namespace PVZFusion.IOSPort.Core
                 damageHandler == null)
                 return false;
 
-            if (!damageHandler.ApplyRegularDamage(this, target)) return false;
-
+            // Native path records the target and increments hitCount before damage dispatch.
             hitTargets.Add(target);
             hitCount++;
+            damageHandler.ApplyRegularDamage(this, target);
             if (applyDirectDamage) damageHandler.ApplyDirectDamage(this, target);
 
             for (int i = 0; i < hitEffects.Length; i++)
