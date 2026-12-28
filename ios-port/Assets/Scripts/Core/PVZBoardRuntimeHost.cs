@@ -132,7 +132,12 @@ namespace PVZFusion.IOSPort.Core
                     _plantRuntimeEntities.RemoveAt(i);
                     continue;
                 }
-                if (candidate.TheColumn == column && candidate.TheRow == row)
+                int span = candidate.PlantType < 0
+                    ? 1
+                    : PVZPlantPlacementCatalog.GetColumnSpan(candidate.PlantType);
+                if (candidate.TheRow == row &&
+                    column >= candidate.TheColumn &&
+                    column < candidate.TheColumn + span)
                 {
                     plant = candidate;
                     return true;
