@@ -61,6 +61,24 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+        private sealed class PassThroughLifecycleBinding : IPVZPlantLifecycleBinding
+        {
+            public bool TryBind(
+                PVZRuntimePlantLifecycleBridge bridge,
+                PVZRuntimePlantAdapter adapter,
+                PVZRuntimePlantRecord record,
+                PVZPlantEntityRuntimeHost entityHost)
+            {
+                return bridge.BindCommittedRecord(adapter, record) &&
+                       bridge.BindEntityLifecycle(entityHost);
+            }
+
+            public void Detach(PVZRuntimePlantLifecycleBridge bridge)
+            {
+                bridge.DetachWithoutUnregister();
+            }
+        }
+
         private sealed class FailAfterRecordBinding : IPVZPlantLifecycleBinding
         {
             public bool TryBind(
@@ -379,7 +397,7 @@ namespace PVZFusion.IOSPort.Tests
                 PVZRuntimePlantCreationCoordinator coordinator =
                     new PVZRuntimePlantCreationCoordinator(
                         new TestPrefabProvider(prefab, true), adapter,
-                        new PVZPlantLifecycleBinding(),
+                        new PassThroughLifecycleBinding(),
                         new PVZCoordinatorComponentProfileProvider(profile, true));
 
                 GameObject instance;
