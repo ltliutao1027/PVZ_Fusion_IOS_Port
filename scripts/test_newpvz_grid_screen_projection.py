@@ -9,6 +9,7 @@ DOC = (ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md").read_text(encoding
 
 for token in (
     "camera.pixelRect.Contains(screenPoint)",
+    "new Plane(Vector3.forward, layout.GridStart)",
     "camera.ScreenPointToRay(screenPoint)",
     "boardPlane.Raycast(ray, out enter)",
     "enter <= 0f",
@@ -16,14 +17,12 @@ for token in (
 ):
     assert token in SOURCE, f"screen projection contract missing: {token}"
 
-assert "Plane boardPlane" in SOURCE, "plane must be injected, not fabricated"
-assert "gridStart" not in SOURCE and "0.0f" not in SOURCE, "do not hard-code a board plane"
+assert "Plane boardPlane" in SOURCE, "plane must be constructed from native gridStart/+Z contract"
+assert "cached UnityEngine.Plane" not in SOURCE, "do not inject an unverified cached plane"
 assert "Mathf.FloorToInt" in SPATIAL, "world-to-cell projection must retain floor semantics"
 
 normalized_doc = DOC.replace("`", "")
-assert (
-    "Remaining plane-source uncertainty" in normalized_doc
-    and "cached UnityEngine.Plane" in normalized_doc
-), "document unresolved cached plane ownership"
+assert "Projection plane source resolved" in normalized_doc, "document must record resolved plane construction"
+assert "Vector3.forwardVector" in normalized_doc and "GridManager.gridStart" in normalized_doc
 
-print("PASS: NewPVZ screen ray -> injected plane -> world grid projection contract")
+print("PASS: NewPVZ screen ray -> gridStart/+Z plane -> world grid projection contract")
