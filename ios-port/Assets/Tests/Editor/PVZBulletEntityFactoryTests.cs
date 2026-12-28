@@ -82,6 +82,8 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreSame(boardObject.GetComponent<PVZBoardRuntimeHost>(), bullet.Board);
             Assert.AreEqual(new Vector2(3f, 1f), bullet.LaunchVector);
             Assert.AreEqual(new Vector2(0.5f, 0f), bullet.AccelerationVector);
+            Assert.IsTrue(bullet.gameObject.activeSelf,
+                "Factory must activate the bullet only after spawn configuration succeeds.");
         }
 
         [Test]
