@@ -26,6 +26,14 @@ namespace PVZFusion.IOSPort.Core
         public event Action<PVZBoardRuntimeHost, PVZZombieEntityRuntimeHost>
             DefeatTransitionRequested;
 
+        [Header("NewPVZ grid projection (recovered from level1 scene data)")]
+        [SerializeField] private Vector3 gridStart = Vector3.zero;
+        [SerializeField] private Vector3 columnDirection = Vector3.right;
+        [SerializeField] private Vector3 rowDirection = Vector3.down;
+        [SerializeField] private Vector2Int gridSize = new Vector2Int(10, 5);
+        [SerializeField] private float columnWidth = 1f;
+        [SerializeField] private float rowWidth = 1.2f;
+
         [SerializeField] private PVZBoardDefeatServiceAdapter defeatServiceAdapter;
         [SerializeField] private PVZBoardAudioRuntime audioRuntime;
         [SerializeField] private PVZBoardHealthDisplayRuntime healthDisplayRuntime;
@@ -33,6 +41,7 @@ namespace PVZFusion.IOSPort.Core
 
         public PVZBoardDefeatTransitionEffects DefeatEffects { get; set; }
         public PVZBoardInputRuntime BoardInput { get; private set; }
+        public PVZGridSpatialLayout GridLayout { get; private set; }
         public PVZLevelDataRuntime LevelData { get; set; }
 
         public PVZBoardStatus Status { get; private set; }
@@ -42,6 +51,8 @@ namespace PVZFusion.IOSPort.Core
 
         protected void Awake()
         {
+            BuildGridLayout();
+
             if (BoardInput == null)
                 BoardInput = new PVZBoardInputRuntime();
 
@@ -67,6 +78,40 @@ namespace PVZFusion.IOSPort.Core
                 DefeatEffects.BindLoseMenuToBoard = delegate { menuRuntime.BindCurrentLoseMenu(this); };
             }
 
+        }
+
+        public void ConfigureGridLayout(
+            Vector3 start,
+            Vector3 columns,
+            Vector3 rows,
+            Vector2Int size,
+            float widthX,
+            float widthY)
+        {
+            gridStart = start;
+            columnDirection = columns;
+            rowDirection = rows;
+            gridSize = size;
+            columnWidth = widthX;
+            rowWidth = widthY;
+            BuildGridLayout();
+        }
+
+        private void BuildGridLayout()
+        {
+            GridLayout = new PVZGridSpatialLayout(
+                gridStart, columnDirection, rowDirection,
+                gridSize.x, gridSize.y, columnWidth, rowWidth);
+        }
+
+        public bool TryGetGridFromScreenPoint(Camera camera, Vector2 screenPoint, out Vector2Int grid)
+        {
+            if (GridLayout == null)
+            {
+                grid = new Vector2Int(-1, -1);
+                return false;
+            }
+            return PVZGridScreenProjection.TryGetGridFromScreenPoint(camera, screenPoint, GridLayout, out grid);
         }
 
         public void BindHealthDisplayRuntime(PVZBoardHealthDisplayRuntime runtime)
@@ -144,6 +189,7 @@ namespace PVZFusion.IOSPort.Core
             DefeatTransitionRequested = null;
             DefeatEffects = null;
             BoardInput = null;
+            GridLayout = null;
             LevelData = null;
             defeatServiceAdapter = null;
             audioRuntime = null;
