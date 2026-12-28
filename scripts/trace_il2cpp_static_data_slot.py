@@ -5,8 +5,8 @@ import re
 from collections import deque
 from pathlib import Path
 
-RVA_RE = re.compile(r"^//\\s*RVA:\\s*(0x[0-9A-Fa-f]+)")
-TYPE_RE = re.compile(r"^\\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\\s+)*(?:class|struct|enum|interface)\\s+([^\\s:{<]+)")
+RVA_RE = re.compile(r"^//\s*RVA:\s*(0x[0-9A-Fa-f]+)")
+TYPE_RE = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly)\s+)*(?:class|struct|enum|interface)\s+([^\s:{<]+)")
 
 def methods_from_dump(path):
     rows = []
@@ -141,7 +141,7 @@ def main():
                 hits += 1
 
     lines.append(f"Total exact ADRP+memory references: {hits}")
-    Path(args.output).write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    Path(args.output).write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"hits={hits} output={args.output}")
 
 if __name__ == "__main__":
