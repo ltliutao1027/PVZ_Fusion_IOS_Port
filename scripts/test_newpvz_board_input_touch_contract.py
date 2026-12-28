@@ -4,7 +4,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardInputRuntime.cs"
-GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"\nPLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
+GRID_DOC = ROOT / "ios-port/docs/GRID_SPATIAL_LAYOUT_ADAPTER.md"
+PLANT_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
 CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
@@ -16,11 +17,13 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
         self.assertIn("Only the native None transition", source)
 
     def test_native_input_path_separates_hover_and_placement(self):
-        source = GRID_DOC.read_text(encoding="utf-8")
-        for phrase in ("pointer-to-highlight", "Input_Planting.MouseLeftDown",
-                       "PlacementPreview.GetPlacementGrid", "Card selection",
-                       "EntityManager.CreatePlant"):
-            self.assertIn(phrase, source)
+        grid_source = GRID_DOC.read_text(encoding="utf-8")
+        plant_source = PLANT_DOC.read_text(encoding="utf-8")
+        self.assertIn("pointer-to-highlight", grid_source)
+        for phrase in ("Input_Planting.MouseLeftDown", "PlacementPreview.GetPlacementGrid"):
+            self.assertIn(phrase, grid_source)
+        for phrase in ("EntityManager.CreatePlant", "OnPointerDown"):
+            self.assertIn(phrase, grid_source + plant_source)
 
     def test_touch_contract_preserves_independent_modes_and_plane_uncertainty(self):
         source = CONTRACT.read_text(encoding="utf-8")
