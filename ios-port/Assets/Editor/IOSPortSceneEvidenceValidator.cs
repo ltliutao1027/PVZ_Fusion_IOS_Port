@@ -30,10 +30,8 @@ namespace PVZFusion.IOSPort.Editor
                 return;
             }
 
-            Debug.LogError("[PVZ iOS] Scene evidence validation failed:
- - " +
-                string.Join("
- - ", issues.ToArray()));
+            Debug.LogError("[PVZ iOS] Scene evidence validation failed:\n - " +
+                string.Join("\n - ", issues.ToArray()));
         }
 
         public static List<string> ValidateAll()
