@@ -12,6 +12,8 @@ SCENE_GENERATOR = ROOT / "ios-port/Assets/Editor/IOSPortSceneShellGenerator.cs"
 BOARD_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardRuntimeHost.cs"
 ENTITY_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZGameEntityRuntimeHost.cs"
 DISPATCHER = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardToolInputDispatcher.cs"
+GLOVE = ROOT / "ios-port/Assets/Scripts/Core/PVZGloveInputRuntime.cs"
+PLANT_HOST = ROOT / "ios-port/Assets/Scripts/Core/PVZPlantEntityRuntimeHost.cs"
 
 class NewPVZBoardInputTouchContractTests(unittest.TestCase):
     def test_port_runtime_does_not_claim_unimplemented_modes(self):
@@ -40,6 +42,22 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
             self.assertIn(token, board)
         self.assertIn("_board.RegisterPlantRuntime(plant)", entity)
         self.assertIn("_board.UnregisterPlantRuntime(plant)", entity)
+
+    def test_glove_is_a_distinct_grab_preview_commit_state_machine(self):
+        source = GLOVE.read_text(encoding="utf-8")
+        for token in ("GloveState", "Idle", "HoldingPlant", "PlacementReady",
+                      "TryGrabPlant", "CanResolvePlantMove", "CreatePlacementPreview",
+                      "UpdatePlacementPreview", "CommitPlantMove",
+                      "HandlePointerMove", "TryCommitPlacement", "HandleCancel",
+                      "IsPointerOverBlockingUI", "RaycastAll", "hit.layer == 5",
+                      "TryGetGridFromScreenPoint", "TryGetPlantAtCell",
+                      "SetBeingGrabbed", "PVZBoardInputType.Glove"):
+            self.assertIn(token, source)
+        plant = PLANT_HOST.read_text(encoding="utf-8")
+        self.assertIn("public bool SetBeingGrabbed(bool value)", plant)
+        scene = SCENE_GENERATOR.read_text(encoding="utf-8")
+        self.assertIn("AddComponent<PVZGloveInputRuntime>()", scene)
+        self.assertIn("gloveInput.WorldCamera = camera", scene)
 
     def test_native_input_path_separates_hover_and_placement(self):
         grid_source = GRID_DOC.read_text(encoding="utf-8")
