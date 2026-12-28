@@ -326,3 +326,8 @@ A second pass over the same run-18 artifact also resolved more of the firing pat
 - `BulletEntity.OnHitLimitReached` (RVA `0x3F0AA38`) is a short trampoline to RVA `0x3F1F0F0`, passing a null second argument. It is therefore not safe to assume the base implementation directly destroys the projectile; the target method at `0x3F1F0F0` must be identified in the next disassembly pass.
 
 This narrows the remaining uncertainty to the exact config-vector identity / virtual dispatch mapping and the shared hit-limit handler at `0x3F1F0F0`. Preserve the native two-component vector scaling in the future Shoot runtime and keep the dispatch injectable until the method table is confirmed.
+
+
+### Follow-up: hit-limit behavior resolved through GameEntity.Die
+
+The run-18 dump maps the `BulletEntity.OnHitLimitReached` trampoline target `0x3F1F0F0` to `GameEntity.Die()`. Its native body checks the inherited dying flag at `0x68`, returns if already dying, otherwise sets the flag and dispatches the virtual `OnDeath` slot. Therefore, when `BulletEntity.OnTriggerEnter2D` reaches its configured hit limit and invokes `OnHitLimitReached`, the base implementation enters the normal death path exactly once; BulletEntity then removes itself from its Board and releases its own pool object. The hit-limit lifecycle is now confirmed rather than assumed.
