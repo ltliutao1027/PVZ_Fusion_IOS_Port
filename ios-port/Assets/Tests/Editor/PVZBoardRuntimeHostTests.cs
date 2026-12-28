@@ -57,6 +57,88 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void MovePlantToGrid_RejectsCobCannonFootprintOutsideBoard()
+        {
+            GameObject plantObject = new GameObject("cob-cannon-move-boundary-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(plant.SetPlantType(47));
+                plant.Board = _board;
+                Assert.IsTrue(plant.SetGridPosition(3, 2));
+                plant.SetRuntimeState(false, false, true, false, false, false, false,
+                    true, 100f, 100f);
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                Assert.IsFalse(_board.TryMovePlantToGrid(plant, new Vector2Int(9, 2)));
+                Assert.AreEqual(3, plant.TheColumn);
+                Assert.AreEqual(2, plant.TheRow);
+            }
+            finally
+            {
+                Object.DestroyImmediate(plantObject);
+            }
+        }
+
+        [Test]
+        public void MovePlantToGrid_RejectsOverlapInSecondCobCannonCell()
+        {
+            GameObject movingObject = new GameObject("cob-cannon-moving-test");
+            GameObject blockerObject = new GameObject("cob-cannon-destination-blocker-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost moving = movingObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost blocker = blockerObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(moving.SetPlantType(47));
+                Assert.IsTrue(blocker.SetPlantType(0));
+                moving.Board = _board;
+                blocker.Board = _board;
+                Assert.IsTrue(moving.SetGridPosition(1, 2));
+                Assert.IsTrue(blocker.SetGridPosition(4, 2));
+                moving.SetRuntimeState(false, false, true, false, false, false, false,
+                    true, 100f, 100f);
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                Assert.IsFalse(_board.TryMovePlantToGrid(moving, new Vector2Int(3, 2)));
+                Assert.AreEqual(1, moving.TheColumn);
+                Assert.AreEqual(2, moving.TheRow);
+            }
+            finally
+            {
+                Object.DestroyImmediate(blockerObject);
+                Object.DestroyImmediate(movingObject);
+            }
+        }
+
+        [Test]
+        public void MovePlantToGrid_AllowsCobCannonWhenBothDestinationCellsAreFree()
+        {
+            GameObject plantObject = new GameObject("cob-cannon-move-free-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(plant.SetPlantType(47));
+                plant.Board = _board;
+                Assert.IsTrue(plant.SetGridPosition(1, 2));
+                plant.SetRuntimeState(false, false, true, false, false, false, false,
+                    true, 100f, 100f);
+                _board.SetRuntimeState(PVZBoardStatus.InGame, false);
+
+                Assert.IsTrue(_board.TryMovePlantToGrid(plant, new Vector2Int(3, 2)));
+                Assert.AreEqual(3, plant.TheColumn);
+                PVZPlantEntityRuntimeHost found;
+                Assert.IsTrue(_board.TryGetPlantAtCell(3, 2, out found));
+                Assert.AreSame(plant, found);
+                Assert.IsTrue(_board.TryGetPlantAtCell(4, 2, out found));
+                Assert.AreSame(plant, found);
+            }
+            finally
+            {
+                Object.DestroyImmediate(plantObject);
+            }
+        }
+
+        [Test]
         public void PlantLookup_UnknownPlantTypeKeepsAnchorOnlyCompatibility()
         {
             GameObject plantObject = new GameObject("unknown-plant-footprint-test");
@@ -297,7 +379,6 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
-        [Test]
         [Test]
         public void BoardHealthDisplayRuntime_UnregistersTargetAndDropsPendingRefresh()
         {
