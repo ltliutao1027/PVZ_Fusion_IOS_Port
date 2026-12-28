@@ -82,9 +82,17 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
-        private sealed class FakeRequestProvider : IPVZShootRequestProvider
+        private sealed class FakeRequestProvider : IPVZShootRequestProvider,
+            IPVZShootLaunchVectorProvider
         {
             public float BaseDamage = 20f;
+            public Vector2 ConfigVector = new Vector2(0.5f, 1f);
+            public bool TryGetLaunchVector(PVZShootComponentRuntime component, bool secondary,
+                out Vector2 configVector)
+            {
+                configVector = ConfigVector;
+                return true;
+            }
             public bool TryBuildRequest(PVZShootComponentRuntime component, bool secondary,
                 out PVZBulletEntitySpawnRequest request, out string error)
             {
@@ -134,6 +142,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(new Vector3(5f, 2f, 0f), backend.Bullet.transform.position);
                 Assert.AreEqual(7, backend.RequestedType);
                 Assert.AreEqual(42f, backend.Bullet.Damage);
+                Assert.AreEqual(new Vector2(1.5f, 3f), backend.Bullet.LaunchVector);
             }
             finally
             {
@@ -169,6 +178,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(10f, backend.Bullet.Damage);
                 Assert.AreSame(entity.Board, backend.Bullet.Board);
                 Assert.AreEqual(4, backend.Bullet.Row);
+                Assert.AreEqual(new Vector2(1.5f, 3f), backend.Bullet.LaunchVector);
             }
             finally
             {

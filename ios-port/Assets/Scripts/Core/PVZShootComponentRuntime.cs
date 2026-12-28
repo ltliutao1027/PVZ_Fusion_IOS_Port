@@ -33,6 +33,17 @@ namespace PVZFusion.IOSPort.Core
             out PVZBulletEntitySpawnRequest request, out string error);
     }
 
+    /// <summary>
+    /// Supplies the recovered two-dimensional direction from the per-shot
+    /// serialized config vector (native config offset 0x28). ShootComponent
+    /// applies its recovered bulletSpeed scalar after retrieval.
+    /// </summary>
+    public interface IPVZShootLaunchVectorProvider
+    {
+        bool TryGetLaunchVector(PVZShootComponentRuntime component, bool secondary,
+            out Vector2 configVector);
+    }
+
     /// <summary>Optional sound bridge; native sound mapping is intentionally external.</summary>
     public interface IPVZShootSoundBridge
     {
@@ -171,6 +182,21 @@ namespace PVZFusion.IOSPort.Core
             request.Row = Entity.TheRow;
             request.Position = shoot.position;
             request.OwnerTeam = Entity.Team;
+
+            // AnimShoot/AnimShoot2 read a Vector2 from the selected serialized
+            // bullet config at offset 0x28, then multiply by ShootComponent.bulletSpeed.
+            // Keep config extraction injected because the config object layout is
+            // not represented by a guessed Unity component or enum mapping.
+            IPVZShootLaunchVectorProvider launchProvider =
+                requestProvider as IPVZShootLaunchVectorProvider;
+            if (launchProvider != null)
+            {
+                Vector2 configVector;
+                if (!launchProvider.TryGetLaunchVector(this, secondary, out configVector) ||
+                    !IsFinite(configVector.x) || !IsFinite(configVector.y))
+                    return;
+                request.LaunchVector = configVector * bulletSpeed;
+            }
 
             // Primary AnimShoot assigns ShootComponent.shootDamage after
             // CreateBullet. Secondary retains its separately recovered damage
