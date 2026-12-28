@@ -370,6 +370,76 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+        private sealed class RecordingRefreshConsumer : MonoBehaviour, IPVZBoardHealthDisplayRefreshConsumer
+        {
+            public int Calls;
+            public bool Accept = true;
+            public IPVZBoardHealthDisplayTargetRuntime LastTarget;
+
+            public bool Refresh(IPVZBoardHealthDisplayTargetRuntime target)
+            {
+                Calls++;
+                LastTarget = target;
+                return Accept;
+            }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_DispatchesDirtyTargetsThroughBoundedRefreshConsumer()
+        {
+            GameObject ownerObject = new GameObject("health-display-dispatch-owner");
+            GameObject consumerObject = new GameObject("health-display-dispatch-consumer");
+            RecordingHealthTarget target = new RecordingHealthTarget();
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                RecordingRefreshConsumer consumer =
+                    consumerObject.AddComponent<RecordingRefreshConsumer>();
+                owner.ConfigureRefreshConsumer(consumer, 1);
+                Assert.IsTrue(owner.RegisterTarget(new object(), target));
+                Assert.IsTrue(owner.MarkDirty(target));
+
+                Assert.AreEqual(1, owner.ProcessDirtyQueue(1));
+                Assert.AreEqual(1, consumer.Calls);
+                Assert.AreSame(target, consumer.LastTarget);
+                Assert.AreEqual(0, owner.DirtyCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ownerObject);
+                Object.DestroyImmediate(consumerObject);
+            }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_RetainsDirtyTargetWhenConsumerCannotRefresh()
+        {
+            GameObject ownerObject = new GameObject("health-display-retry-owner");
+            GameObject consumerObject = new GameObject("health-display-retry-consumer");
+            RecordingHealthTarget target = new RecordingHealthTarget();
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                RecordingRefreshConsumer consumer =
+                    consumerObject.AddComponent<RecordingRefreshConsumer>();
+                consumer.Accept = false;
+                owner.ConfigureRefreshConsumer(consumer, 8);
+                Assert.IsTrue(owner.RegisterTarget(new object(), target));
+                Assert.IsTrue(owner.MarkDirty(target));
+
+                Assert.AreEqual(0, owner.ProcessDirtyQueue(8));
+                Assert.AreEqual(1, owner.DirtyCount);
+                Assert.AreEqual(1, consumer.Calls);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ownerObject);
+                Object.DestroyImmediate(consumerObject);
+            }
+        }
+
         [Test]
         public void BoardHealthDisplayRuntime_RejectsRegistrationAfterDispose()
         {

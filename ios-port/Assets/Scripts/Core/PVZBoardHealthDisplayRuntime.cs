@@ -15,6 +15,15 @@ namespace PVZFusion.IOSPort.Core
     }
 
     /// <summary>
+    /// Presentation boundary invoked from the owner's LateUpdate. A concrete
+    /// renderer must be supplied by a verified prefab-backed adapter.
+    /// </summary>
+    public interface IPVZBoardHealthDisplayRefreshConsumer
+    {
+        bool Refresh(IPVZBoardHealthDisplayTargetRuntime target);
+    }
+
+    /// <summary>
     /// Port-side owner for the recovered BoardHealthDisplay lifecycle.
     /// The native object is not a MonoBehaviour; this component is a Unity scene
     /// adapter that owns the corresponding collections and UI parent reference.
@@ -23,6 +32,8 @@ namespace PVZFusion.IOSPort.Core
     public sealed class PVZBoardHealthDisplayRuntime : MonoBehaviour, IDisposable
     {
         [SerializeField] private Transform uiParent;
+        [SerializeField] private MonoBehaviour refreshConsumerAdapter;
+        [SerializeField] private int maxRefreshesPerFrame = 32;
 
         private readonly Dictionary<object, IPVZBoardHealthDisplayTargetRuntime> _targets =
             new Dictionary<object, IPVZBoardHealthDisplayTargetRuntime>();
@@ -39,6 +50,53 @@ namespace PVZFusion.IOSPort.Core
         public int DirtyCount { get { return _dirty.Count; } }
         public int PlantPoolCount { get { return _plantPool.Count; } }
         public int ZombiePoolCount { get { return _zombiePool.Count; } }
+        public int MaxRefreshesPerFrame
+        {
+            get { return maxRefreshesPerFrame; }
+            set { maxRefreshesPerFrame = Math.Max(1, value); }
+        }
+
+        public void ConfigureRefreshConsumer(MonoBehaviour adapter, int perFrameLimit)
+        {
+            if (_disposed) throw new ObjectDisposedException(GetType().Name);
+            if (adapter != null && !(adapter is IPVZBoardHealthDisplayRefreshConsumer))
+                throw new ArgumentException("Refresh adapter must implement IPVZBoardHealthDisplayRefreshConsumer.", "adapter");
+            refreshConsumerAdapter = adapter;
+            maxRefreshesPerFrame = Math.Max(1, perFrameLimit);
+        }
+
+        /// <summary>
+        /// Drains a bounded number of dirty targets during LateUpdate. A consumer
+        /// returning false leaves the target queued and stops this frame's drain.
+        /// With no verified consumer assigned, dirty targets remain pending.
+        /// </summary>
+        public int ProcessDirtyQueue(int itemLimit)
+        {
+            if (_disposed || itemLimit <= 0) return 0;
+            IPVZBoardHealthDisplayRefreshConsumer consumer =
+                refreshConsumerAdapter as IPVZBoardHealthDisplayRefreshConsumer;
+            if (consumer == null) return 0;
+
+            int processed = 0;
+            while (processed < itemLimit)
+            {
+                IPVZBoardHealthDisplayTargetRuntime target;
+                if (!TryDequeueDirty(out target)) break;
+                if (!consumer.Refresh(target))
+                {
+                    MarkDirty(target);
+                    break;
+                }
+                processed++;
+            }
+            return processed;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_disposed)
+                ProcessDirtyQueue(maxRefreshesPerFrame);
+        }
 
         public void Configure(Transform parent)
         {
@@ -128,6 +186,7 @@ namespace PVZFusion.IOSPort.Core
                     pair.Key.RefreshRequested -= pair.Value;
             }
             _refreshHandlers.Clear();
+            refreshConsumerAdapter = null;
 
             foreach (IPVZBoardHealthDisplayTargetRuntime target in _targets.Values)
             {
