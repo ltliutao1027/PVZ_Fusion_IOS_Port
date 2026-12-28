@@ -88,7 +88,35 @@
           "call_kind": "tail branch"
         }
       ],
-      "interpretation": "ResetAnim clears both Animator bool parameters. It also contains cancellation-token/task lifecycle operations; those semantics are not fully reconstructed by this parameter-write inventory."
+      "interpretation": "ResetAnim clears both Animator bool parameters. It also contains cancellation-token/task lifecycle operations; those semantics are not fully reconstructed by this parameter-write inventory.",
+      "cancellation_lifecycle": {
+        "old_source_field_offset": "0x30",
+        "old_source_cancel": {
+          "rva": "0x3ED0E10",
+          "method": "CancellationTokenSource.Cancel()"
+        },
+        "old_source_dispose": {
+          "rva": "0x3ED1204",
+          "method": "CancellationTokenSource.Dispose()"
+        },
+        "board_destroy_token": {
+          "rva": "0x44FED30",
+          "method": "MonoBehaviour.GetCancellationTokenOnDestroy(Board)"
+        },
+        "linked_source_create": {
+          "rva": "0x3ED1F54",
+          "method": "CancellationTokenSource.CreateLinkedTokenSource(CancellationToken[])"
+        },
+        "new_source_stored_field_offset": "0x30",
+        "ordering": [
+          "Cancel previous source if non-null",
+          "Dispose previous source if non-null",
+          "Get Board destruction token",
+          "Create linked CancellationTokenSource",
+          "Store new source in CameraControl.cancellationTokenSource"
+        ],
+        "caveat": "This establishes ResetAnim's cancellation-source replacement sequence. The precise await/cancellation observation and exception behavior inside both async MoveNext bodies still require direct body decoding."
+      }
     }
   },
   "caller_order": {
@@ -116,7 +144,7 @@
   "limitations": [
     "The string-cache slot addresses are native static-data locations; the parameter-name mapping is cross-validated against the serialized Animator transition conditions and the named Selecting/Idle methods, rather than by treating these addresses as string-literal addresses.",
     "This evidence identifies Animator bool writes but does not resolve the three streamed curve channels to concrete Transform properties.",
-    "CancellationTokenSource creation, cancellation, disposal, and exception paths still require a dedicated state-machine lifecycle analysis.",
-    "Android ARM64 code addresses must never be reused in the iOS build."
+    "Android ARM64 code addresses must never be reused in the iOS build.",
+    "The ResetAnim cancellation-source replacement sequence is now decoded; async MoveNext cancellation observation and exception paths remain to be verified."
   ]
 }
