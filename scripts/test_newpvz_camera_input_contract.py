@@ -41,12 +41,14 @@ class NewPVZCameraInputContractTests(unittest.TestCase):
         self.assertEqual(dependency["animator"]["controller_pointer"]["file_id"], 2)
         self.assertIn("fileID=2 is one-based", controller["resolution_basis"])
 
-    def test_contract_documents_unknown_parameter_writer(self):
+    def test_contract_documents_recovered_parameter_writer_and_remaining_unknowns(self):
         text = CONTRACT.read_text(encoding="utf-8")
-        self.assertIn("exact managed statements", text)
-        self.assertIn("Do not implement guessed parameter resets", text)
+        self.assertIn("Selecting() writes selecting=true, idle=false", text)
+        self.assertIn("Idle() writes selecting=false, idle=true", text)
+        self.assertIn("ResetAnim(Board) clears both", text)
+        self.assertIn("cancellation-token lifecycle", text)
         self.assertIn("pointer-to-highlight", text)
-        self.assertIn("placement is a separate", text)
+        self.assertIn("Plant placement is a separate", text)
 
 if __name__ == "__main__":
     unittest.main()
