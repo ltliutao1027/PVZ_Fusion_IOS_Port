@@ -33,6 +33,50 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void PlantLookup_ResolvesBothCellsOfCobCannonFootprint()
+        {
+            GameObject plantObject = new GameObject("cob-cannon-footprint-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(plant.SetPlantType(47));
+                plant.Board = _board;
+                Assert.IsTrue(plant.SetGridPosition(3, 2));
+
+                PVZPlantEntityRuntimeHost found;
+                Assert.IsTrue(_board.TryGetPlantAtCell(3, 2, out found));
+                Assert.AreSame(plant, found);
+                Assert.IsTrue(_board.TryGetPlantAtCell(4, 2, out found));
+                Assert.AreSame(plant, found);
+                Assert.IsFalse(_board.TryGetPlantAtCell(5, 2, out found));
+            }
+            finally
+            {
+                Object.DestroyImmediate(plantObject);
+            }
+        }
+
+        [Test]
+        public void PlantLookup_UnknownPlantTypeKeepsAnchorOnlyCompatibility()
+        {
+            GameObject plantObject = new GameObject("unknown-plant-footprint-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost plant = plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                plant.Board = _board;
+                Assert.IsTrue(plant.SetGridPosition(3, 2));
+
+                PVZPlantEntityRuntimeHost found;
+                Assert.IsTrue(_board.TryGetPlantAtCell(3, 2, out found));
+                Assert.IsFalse(_board.TryGetPlantAtCell(4, 2, out found));
+            }
+            finally
+            {
+                Object.DestroyImmediate(plantObject);
+            }
+        }
+
+        [Test]
         public void InGame_ThreatAiZombie_TransitionsToDefeat()
         {
             _board.SetRuntimeState(PVZBoardStatus.InGame, false);
