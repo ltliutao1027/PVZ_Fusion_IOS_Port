@@ -5,7 +5,7 @@ from pathlib import Path
 source = Path("scripts/analyze_unity_sprite_texture_candidates.py").read_text(encoding="utf-8")
 
 # Resolve texture identity by serialized collection + PathID, not by PNG name.
-assert 'texture_object_index[(obj.get("assets_file"),str(obj.get("path_id")))] = obj' in source
+assert 'texture_object_index[(obj.get("assets_file"),str(obj.get("path_id")))]=obj' in source.replace(" ", "")
 assert 'texture_object_index.get((texture_collection,texture_path_id))' in source
 assert 'texture_path_id=="0"' in source
 assert '"resolved_texture2d_object"' in source
