@@ -38,6 +38,7 @@ namespace PVZFusion.IOSPort.Tests
             _plantObject = new GameObject("Target Plant");
             _plant = _plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
             _plant.Board = _board;
+            _plant.SetGridPosition(5, 2);
             _plant.SetHealthSnapshot(true, 50f, 100f);
             _dispatcher.TargetResolver = delegate(Vector2Int cell)
             {
@@ -67,6 +68,15 @@ namespace PVZFusion.IOSPort.Tests
             Assert.IsTrue(_plant.IsRemoved);
             Assert.IsTrue(soundRequested);
             Assert.AreEqual(PVZBoardInputType.None, _board.BoardInput.CurrentInputType);
+        }
+
+        [Test]
+        public void BoardRegistry_ResolvesLivePlantWithoutInjectedResolver()
+        {
+            _dispatcher.TargetResolver = null;
+            Assert.IsTrue(_dispatcher.Activate(PVZBoardInputType.Shovel, null));
+            Assert.IsTrue(_dispatcher.HandlePointerClick(new Vector2(50f, 50f)));
+            Assert.IsTrue(_plant.IsDead);
         }
 
         [Test]
