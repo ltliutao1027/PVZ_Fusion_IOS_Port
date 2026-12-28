@@ -1,0 +1,104 @@
+{
+  "title": "Camera Animator four-clip binding and streamed-curve evidence",
+  "source": {
+    "workflow_run": 327,
+    "workflow_run_id": 52281831098,
+    "workflow_commit": "1faede390d4023d6e3a473ae03d4289cae619838",
+    "artifact_id": 18046317269,
+    "artifact_name": "pvz-unity-assets-analysis",
+    "controller_serialized_file": "sharedassets1.assets",
+    "controller_path_id": 6,
+    "controller_name": "Camera"
+  },
+  "summary": {
+    "expected_clips": 4,
+    "found_clips": 4,
+    "missing_clips": 0,
+    "bindings_per_clip": 1,
+    "binding_path_hash": 0,
+    "type_id": 4,
+    "attribute": 1,
+    "custom_type": 0,
+    "pptr_curve": false,
+    "int_curve": false,
+    "crc32_hierarchy_candidates": 0
+  },
+  "clips": [
+    {
+      "name": "idle",
+      "path_id": 2,
+      "state_duration_seconds": 0.5,
+      "loop": true,
+      "streamed_curve_count": 0,
+      "streamed_key_count": 0
+    },
+    {
+      "name": "selecting",
+      "path_id": 4,
+      "state_duration_seconds": 0.5,
+      "loop": true,
+      "streamed_curve_count": 0,
+      "streamed_key_count": 0
+    },
+    {
+      "name": "idleToSelecting",
+      "path_id": 3,
+      "state_duration_seconds": 1,
+      "loop": false,
+      "streamed_curve_count": 3,
+      "streamed_key_count": 9,
+      "streamed_frame_times": [
+        0,
+        1
+      ],
+      "value_array_delta_sample": [
+        {
+          "start": 5,
+          "stop": 9
+        },
+        {
+          "start": -2.5,
+          "stop": -2.5
+        },
+        {
+          "start": -10,
+          "stop": -10
+        }
+      ]
+    },
+    {
+      "name": "selectingToIdle",
+      "path_id": 5,
+      "state_duration_seconds": 1,
+      "loop": false,
+      "streamed_curve_count": 3,
+      "streamed_key_count": 9,
+      "streamed_frame_times": [
+        0,
+        1
+      ],
+      "value_array_delta_sample": [
+        {
+          "start": 9,
+          "stop": 5
+        },
+        {
+          "start": -2.5,
+          "stop": -2.5
+        },
+        {
+          "start": -10,
+          "stop": -10
+        }
+      ]
+    }
+  ],
+  "interpretation": {
+    "binding_path_hash": "0 for all four clips; root/empty hierarchy path is indicated, but no readable Transform property path is recovered.",
+    "type_id": "4 (Unity Transform class ID)",
+    "attribute": "1; exact serialized property mapping is not established by this report.",
+    "curve_semantics": "Transition clips expose three streamed curve indices and three value deltas; do not assign them to position/rotation/scale axes without decoding Unity's muscle/stream mapping.",
+    "parameter_writers": "Animator bool/trigger parameter write callsites remain unverified.",
+    "safety": "CRC32 hierarchy matches are not available for these four bindings and must not be guessed."
+  }
+}
