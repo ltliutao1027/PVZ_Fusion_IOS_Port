@@ -23,6 +23,7 @@ namespace PVZFusion.IOSPort.Tests
             _board = _boardObject.AddComponent<PVZBoardRuntimeHost>();
             _board.ConfigureGridLayout(Vector3.zero, Vector3.right, Vector3.down,
                 new Vector2Int(10, 5), 1f, 1.2f);
+            _board.SetRuntimeState(PVZBoardStatus.InGame, false);
 
             _cameraObject = new GameObject("Glove Test Camera");
             _camera = _cameraObject.AddComponent<Camera>();
