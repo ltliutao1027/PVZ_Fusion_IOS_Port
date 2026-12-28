@@ -251,6 +251,38 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TryCopyResolvedRuntimeSnapshotTo_AllowsAdapterOwnedEntitiesWithoutBoardHost()
+        {
+            GameObject sourceObject = new GameObject("adapter-owned-snapshot-source");
+            GameObject targetObject = new GameObject("adapter-owned-snapshot-target");
+            try
+            {
+                PVZPlantEntityRuntimeHost source =
+                    sourceObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost target =
+                    targetObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                Assert.IsTrue(source.SetPlantType(1));
+                Assert.IsTrue(source.SetGridPosition(2, 1));
+                Assert.IsTrue(source.SetRuntimeState(false, false, false, false,
+                    false, true, false, true, 30f, 60f));
+
+                Assert.IsTrue(source.TryCopyResolvedRuntimeSnapshotTo(
+                    target, 1000, 3, 1));
+                Assert.IsNull(target.Board);
+                Assert.AreEqual(1000, target.PlantType);
+                Assert.AreEqual(3, target.TheColumn);
+                Assert.AreEqual(1, target.TheRow);
+                Assert.IsTrue(target.NativeState81);
+                Assert.AreEqual(30f, target.CurrentHealth);
+            }
+            finally
+            {
+                Object.DestroyImmediate(targetObject);
+                Object.DestroyImmediate(sourceObject);
+            }
+        }
+
+        [Test]
         public void TryCopyResolvedRuntimeSnapshotTo_RejectsDifferentBoardWithoutMutation()
         {
             GameObject otherBoardObject = new GameObject("resolved-snapshot-other-board");
