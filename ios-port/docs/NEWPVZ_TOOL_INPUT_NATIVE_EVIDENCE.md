@@ -98,7 +98,7 @@ Editor tests cover shovel death/mode reset, fertilizer handler requirement and s
   - `applyingMove`: `0x78`
 - `Input_Glove.CanTarget` RVA `0x3F3D64C`:
   - rejects a plant whose grabbed flag at `PlantEntity+0x82` is already set;
-  - calls `EntityManager.TryResolvePlantMove` (RVA `0x3F1B7E8`);
+  - calls `EntityManager.CanMovePlant` (RVA `0x3F1B7E8`);
   - requires the entity manager/board movement resolution path to succeed.
 - `Input_Glove.UseOn` RVA `0x3F3D740`:
   - creates a `PlacementPreview` from the grabbed plant and board context;
@@ -112,7 +112,7 @@ Editor tests cover shovel death/mode reset, fertilizer handler requirement and s
 - `Input_Glove.ClickAt` RVA `0x3F3DD08`:
   - asks the preview for a candidate grid;
   - marks `applyingMove` while resolving and applying the move;
-  - calls `EntityManager.MoveEntity` (RVA `0x3F1BBA8`) with the grabbed plant and destination grid;
+  - calls `EntityManager.MovePlant` (RVA `0x3F1BBA8`) with the grabbed plant and destination grid;
   - clears the applying flag and performs move completion/cooldown cleanup.
 - `Input_Glove.OnExit` RVA `0x3F3DFB0`; the complete teardown details are still being traced.
 
@@ -132,7 +132,10 @@ Important limitation: the port state machine is implemented and source-contract 
 ## Glove move-resolution and placement-preview disassembly (2026-12-28)
 
 Focused ARM64 ranges were extracted from the original `libil2cpp.so`:
-- `EntityManager.TryResolvePlantMove`: RVA `0x3F1B7E8`
+- `EntityManager.CanMovePlant`: RVA `0x3F1B7E8`
+- `EntityManager.TryResolvePlantMove`: RVA `0x3F1BAD8`
+- `EntityManager.MovePlant`: RVA `0x3F1BBA8`
+- `EntityManager.CreateResolvedPlant`: RVA `0x3F1B130`
 - `PlacementPreview.GetPlacementGrid(Vector2, out PlantType)`: RVA `0x3F3FC54`
 - `PlacementPreview.GetPlacementGrid(Vector2)`: wrapper RVA `0x3F3A458`
 - `PlacementPreview.IsPointerOverUI`: RVA `0x3F3FF54`
@@ -168,3 +171,29 @@ The port still does not implement the native movement animation, full component-
 - The IL2CPP declarations resolve the previously unnamed fields: `GameEntity.dying` is at `0x68`; `PlantEntity.isOffGround` is at `0x83`; `Board.theStatus` is at `0x80` (InGame enum value 2). The source move resolver checks the dying/off-ground flags and requires the owning board status to be InGame before proceeding through source-grid and entity/type checks. The port default source gate now also rejects off-ground plants and non-InGame boards. Remaining native component and plant-type checks are still not fully mapped.
 
 - The generated gameplay scene now explicitly initializes `PVZBoardRuntimeHost` to `PVZBoardStatus.InGame`, matching the native move-source gate; without this, the conservative resolver would correctly reject grabs while the reconstructed board remained at its default Cutscene status.
+
+## Corrected native Glove movement method map (2026-12-28)
+
+A direct re-check against the EntityManager TypeDefIndex 14314 declarations corrected an earlier RVA label in this document. The correct mapping is:
+- CanMovePlant(PlantEntity): 0x3F1B7E8
+- TryResolvePlantMove(PlantEntity, int column, int row, out PlantType result, out PlantEntity replaced): 0x3F1BAD8
+- MovePlant(PlantEntity, int column, int row): 0x3F1BBA8
+- CreateResolvedPlant(Board, PlantType result, int column, int row, PlantEntity replaced, PlantEntity moving): 0x3F1B130
+
+### Confirmed MovePlant control flow
+
+The native MovePlant first calls TryResolvePlantMove and aborts if resolution fails. On the resolved path it obtains the moving plant's owning board and the resolved/replacement entity, then calls CreateResolvedPlant with the resolved plant type, destination cell, replaced entity, and moving entity. The alternate path uses the native position helper at RVA 0x3F11A9C. The successful path also updates plant transform/position state, clears the grabbed state, sends movement notifications, emits NoticeType.PlantPlaced (13), handles the replaced entity lifecycle, and plays the native move sound (sound enum 9, volume 0.5).
+
+This proves the port-side TryMovePlantToGrid is only a basic relocation approximation. It does not yet implement entity replacement/fusion, original visual transfer, plant-placed notice semantics, or native sound/cooldown behavior.
+
+### Confirmed destination resolution stages
+
+TryResolvePlantMove initializes its out result from the moving plant's current PlantType, clears the replaced-plant output, then delegates to CanMovePlant. It rejects a destination equal to the source cell. For a different destination it resolves the destination through Board.TryGetGrid, then calls Grid.TryResolvePlantPlacement with the moving plant type and moving plant reference. The destination decision is therefore not a simple empty-cell test.
+
+Grid.TryResolvePlantPlacement checks coordinate bounds against the owning board grid dimensions, verifies that the grid is the board's actual grid instance at those coordinates, checks fusion-target resolution first, checks plant definition/availability, and resolves place-layer plus occupancy/terrain rules through layer-aware placement methods. It returns the resulting plant type and an optional plant entity to replace/repair.
+
+The native Grid model contains a plant list, terrain type, board reference, and grave/crater/ice/vase flags. Placement also considers multi-layer occupancy, support plants, repairs/replacements, and special Cob Cannon placement. These policies must be implemented from their individual native methods before destination parity can be claimed.
+
+### Corrected status
+
+The former RVA references 0x3F1B7E8 and 0x3F1BBA8 were assigned incorrect method names in an earlier evidence note. The method map above supersedes those labels. No runtime source was changed on the basis of the old labels; the port-side gate remains explicitly documented as conservative. The next engineering task is to port the grid's layer/occupancy resolver and then the native resolved-entity commit path, rather than adding an unsafe unconditional coordinate move.
