@@ -74,6 +74,12 @@ jobs:
               print(f"Prepared TypeTree inputs: {binary} + {metadata}")
           PY
 
+      - name: Resolve health display native static floats and managed string
+        run: |
+          python3 -m py_compile scripts/analyze_il2cpp_health_display_static_data.py
+          PYTHONPATH=. python3 -m unittest scripts/test_analyze_il2cpp_health_display_static_data.py -v
+          python3 scripts/analyze_il2cpp_health_display_static_data.py work/il2cpp-input/libil2cpp.so
+
       - name: Extract Unity data archive and inspect its header
         run: |
           python3 scripts/analyze_unity_assets.py PVZ_Fusion_4.2_AZ.apk
@@ -949,6 +955,7 @@ jobs:
             work/il2cpp-dump/dump.cs
             work/il2cpp-input/global-metadata.dat
             work/il2cpp-input/libil2cpp.so
+            il2cpp-health-display-static-data-report.json
             il2cpp-fusion-interface-dispatch-layout-report.json
             il2cpp-fusion-vtable-target-map-report.json
             il2cpp-fusion-interface-target-map-report.json
