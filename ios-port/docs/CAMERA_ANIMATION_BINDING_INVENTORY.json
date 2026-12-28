@@ -8,7 +8,17 @@
     "artifact_name": "pvz-unity-assets-analysis",
     "controller_serialized_file": "sharedassets1.assets",
     "controller_path_id": 6,
-    "controller_name": "Camera"
+    "controller_name": "Camera",
+    "camera_control_il2cpp_type_def_index": 14269,
+    "camera_control_method_rvas": {
+      "Awake": "0x3F092F0",
+      "ResetAnim_Board": "0x3F09410",
+      "Selecting": "0x3F0956C",
+      "Idle": "0x3F09618",
+      "Update": "0x3F096C4",
+      "Shake": "0x3F09784"
+    },
+    "level_start_state_machine_move_next_rva": "0x3F45BB4"
   },
   "summary": {
     "expected_clips": 4,
@@ -99,6 +109,7 @@
     "attribute": "1; exact serialized property mapping is not established by this report.",
     "curve_semantics": "Transition clips expose three streamed curve indices and three value deltas; do not assign them to position/rotation/scale axes without decoding Unity's muscle/stream mapping.",
     "parameter_writers": "Animator bool/trigger parameter write callsites remain unverified.",
-    "safety": "CRC32 hierarchy matches are not available for these four bindings and must not be guessed."
+    "safety": "CRC32 hierarchy matches are not available for these four bindings and must not be guessed.",
+    "method_rva_note": "Method RVAs identify ARM64 native method bodies in the Android IL2CPP binary only; they do not reveal the managed parameter-write statements by themselves and are not iOS addresses."
   }
 }
