@@ -41,6 +41,8 @@ namespace PVZFusion.IOSPort.Tests
             public void Detach(PVZRuntimePlantLifecycleBridge bridge)
             {
                 bridge.DetachWithoutUnregister();
+                throw new System.InvalidOperationException(
+                    "Intentional test detach failure.");
             }
         }
 
@@ -254,6 +256,7 @@ namespace PVZFusion.IOSPort.Tests
                     out instance, out error));
                 Assert.IsNull(instance);
                 Assert.IsNotEmpty(error);
+                StringAssert.Contains("Lifecycle detach failed", error);
                 Assert.IsTrue(oldBridge.IsRegistered);
                 Assert.AreSame(previousRecord, oldBridge.Record);
                 Assert.AreSame(previousRecord,
