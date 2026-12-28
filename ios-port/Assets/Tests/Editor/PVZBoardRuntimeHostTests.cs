@@ -211,6 +211,67 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void TryRetireReplacedPlant_RequiresRegisteredReplacementAndRetiresOnlyOldPlant()
+        {
+            GameObject oldObject = new GameObject("replaced-plant-old");
+            GameObject newObject = new GameObject("replaced-plant-new");
+            try
+            {
+                PVZPlantEntityRuntimeHost oldPlant = oldObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost newPlant = newObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                oldPlant.Board = _board;
+                newPlant.Board = _board;
+                Assert.IsTrue(oldPlant.SetGridPosition(2, 1));
+                Assert.IsTrue(newPlant.SetGridPosition(2, 1));
+
+                int removed = 0;
+                int died = 0;
+                oldPlant.Removed += delegate { removed++; };
+                oldPlant.Died += delegate { died++; };
+
+                Assert.IsTrue(_board.TryRetireReplacedPlant(oldPlant, newPlant));
+
+                Assert.IsTrue(oldPlant.IsRemoved);
+                Assert.IsFalse(oldPlant.IsDead);
+                Assert.AreEqual(1, removed);
+                Assert.AreEqual(0, died);
+                PVZPlantEntityRuntimeHost found;
+                Assert.IsTrue(_board.TryGetPlantAtCell(2, 1, out found));
+                Assert.AreSame(newPlant, found);
+            }
+            finally
+            {
+                Object.DestroyImmediate(newObject);
+                Object.DestroyImmediate(oldObject);
+            }
+        }
+
+        [Test]
+        public void TryRetireReplacedPlant_RejectsUnregisteredReplacementWithoutRetiringOldPlant()
+        {
+            GameObject oldObject = new GameObject("replaced-plant-old-unregistered-test");
+            GameObject newObject = new GameObject("replaced-plant-new-unregistered-test");
+            try
+            {
+                PVZPlantEntityRuntimeHost oldPlant = oldObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZPlantEntityRuntimeHost newPlant = newObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                oldPlant.Board = _board;
+                Assert.IsTrue(oldPlant.SetGridPosition(2, 1));
+
+                Assert.IsFalse(_board.TryRetireReplacedPlant(oldPlant, newPlant));
+                Assert.IsFalse(oldPlant.IsRemoved);
+                PVZPlantEntityRuntimeHost found;
+                Assert.IsTrue(_board.TryGetPlantAtCell(2, 1, out found));
+                Assert.AreSame(oldPlant, found);
+            }
+            finally
+            {
+                Object.DestroyImmediate(newObject);
+                Object.DestroyImmediate(oldObject);
+            }
+        }
+
+        [Test]
         public void PlantLookup_UnknownPlantTypeKeepsAnchorOnlyCompatibility()
         {
             GameObject plantObject = new GameObject("unknown-plant-footprint-test");
