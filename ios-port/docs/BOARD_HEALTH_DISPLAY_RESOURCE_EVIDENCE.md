@@ -84,3 +84,28 @@ The native methods are now available for analysis, correcting the earlier statem
 2. Inspect complete resource object / prefab dependency data for the health UI and any UIManager menu prefab dictionary source.
 3. Locate a real LoseMenu prefab or equivalent source asset and reconstruct its RectTransform, Image, text, button, Animator, and serialized component references before assigning it in Unity.
 4. Run Unity EditMode tests and a real Editor compile. The native view method bodies are available, but their prefab/resource wiring and the real LoseMenu prefab remain unresolved.
+
+
+## Target.UpdateHealthText: component-to-display field mapping
+
+A second pass correlated the complete ARM64 body at RVA `0x3F05ADC` with the nested Target and component declarations in the same `dump.cs`. The six displayed values map as follows:
+
+| Target display cache | Source object | Source field offset | Meaning |
+|---|---|---:|---|
+| `shownHealth` (Target +0x34) | `Health` (Target +0x58) | +0x18 | `HealthComponent.currentHealth` |
+| `shownMaxHealth` (Target +0x3C) | `Health` (Target +0x58) | +0x1C | `HealthComponent.MaxHealth` backing field |
+| `shownArmor` (Target +0x38) | `armor` (Target +0x20) | +0x38 | `ArmorComponent.Health` backing field |
+| `shownMaxArmor` (Target +0x40) | `armor` (Target +0x20) | +0x18 | `ArmorComponent.maxHealth` |
+| `shownShield` (Target +0x44) | `shield` (Target +0x28) | +0x38 | `ArmorComponent.Health` backing field |
+| `shownMaxShield` (Target +0x48) | `shield` (Target +0x28) | +0x18 | `ArmorComponent.maxHealth` |
+
+The method reads the HealthComponent current/max pair, then conditionally reads each armor/shield pair; a null armor or shield contributes a zero pair. Each float is converted using `FCVTPS` (round toward positive infinity), with a separate infinity comparison selecting the integer-min sentinel. It compares all six converted values with the six cached Target fields and skips the TMP update path when every value is unchanged. When a value changes, it updates the cache and dispatches to TextMeshPro formatting overload(s). The final localized string templates and exact user-facing ordering/separators are not yet resolved, so this mapping is not a completed text renderer.
+
+This mapping is grounded by Target field offsets in TypeDefIndex 14257, HealthComponent fields in TypeDefIndex 14289, ArmorComponent fields in TypeDefIndex 14272, and the corresponding loads/stores/comparisons in the method body. It removes the earlier ambiguity about which component contributes each displayed number. The native code keeps six distinct displayed/cache values; it does not establish that armor/shield should be summed into health.
+
+### Porting implications
+
+- Keep health, first armor, and second armor as three independent current/max pairs; do not collapse them into one total.
+- A missing armor or shield component is represented as a zero current/max pair in this method.
+- Preserve positive-infinity rounding and the native no-change short circuit; truncation or rounding-to-nearest would differ.
+- The port target already binds Health, FirstArmor, and SecondArmor, but its refresh consumer remains an injected seam. The next implementation unit should consume these six values and route them to a verified PlantHealthView/TMP adapter only after prefab/font references and formatting strings are resolved.
