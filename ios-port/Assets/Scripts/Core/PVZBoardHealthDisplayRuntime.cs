@@ -30,6 +30,8 @@ namespace PVZFusion.IOSPort.Core
             new List<IPVZBoardHealthDisplayTargetRuntime>();
         private readonly Stack<object> _plantPool = new Stack<object>();
         private readonly Stack<object> _zombiePool = new Stack<object>();
+        private readonly Dictionary<PVZBoardHealthDisplayTargetRuntime, Action> _refreshHandlers =
+            new Dictionary<PVZBoardHealthDisplayTargetRuntime, Action>();
         private bool _disposed;
 
         public bool IsDisposed { get { return _disposed; } }
@@ -69,10 +71,25 @@ namespace PVZFusion.IOSPort.Core
                 plantViewAdapter,
                 zombieText))
                 return false;
-            if (RegisterTarget(entity, (IPVZBoardHealthDisplayTargetRuntime)target))
-                return true;
-            target.Detach();
-            return false;
+            if (!RegisterTarget(entity, (IPVZBoardHealthDisplayTargetRuntime)target))
+            {
+                target.Detach();
+                return false;
+            }
+
+            Action refreshHandler = delegate { MarkDirty(target); };
+            target.RefreshRequested += refreshHandler;
+            _refreshHandlers[target] = refreshHandler;
+            return true;
+        }
+
+        public bool TryDequeueDirty(out IPVZBoardHealthDisplayTargetRuntime target)
+        {
+            target = null;
+            if (_disposed || _dirty.Count == 0) return false;
+            target = _dirty[0];
+            _dirty.RemoveAt(0);
+            return target != null;
         }
 
         public bool MarkDirty(IPVZBoardHealthDisplayTargetRuntime target)
@@ -100,6 +117,13 @@ namespace PVZFusion.IOSPort.Core
         {
             if (_disposed) return;
             _disposed = true;
+
+            foreach (KeyValuePair<PVZBoardHealthDisplayTargetRuntime, Action> pair in _refreshHandlers)
+            {
+                if (pair.Key != null && pair.Value != null)
+                    pair.Key.RefreshRequested -= pair.Value;
+            }
+            _refreshHandlers.Clear();
 
             foreach (IPVZBoardHealthDisplayTargetRuntime target in _targets.Values)
             {

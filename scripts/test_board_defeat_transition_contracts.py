@@ -62,7 +62,13 @@ require("target.Detach();" in health_runtime and "target.Hide();" in health_runt
         "Target teardown must detach event sources before hiding visuals")
 require(health_runtime.index("target.Detach();") < health_runtime.index("target.Hide();"),
         "Health display owner must detach targets before hiding their visuals")
-require("BoardHealthDisplayTarget_DetachesNativeSourcesThenHidesViews" in tests,
+require("BoardHealthDisplayTarget_QueuesRefreshAndUnsubscribesOnDispose" in tests,
+        "Health display target refresh queue lifecycle test is missing")
+require("target.RefreshRequested += refreshHandler" in health_runtime and "pair.Key.RefreshRequested -= pair.Value" in health_runtime,
+        "Health display owner must subscribe and unsubscribe target refresh callbacks")
+require("TryDequeueDirty" in health_runtime,
+        "Health display owner must expose a dirty target dequeue for the board update loop")
+require("BoardHealthDisplayTarget_QueuesRefreshAndUnsubscribesOnDispose" in tests,
         "Concrete health target event teardown integration test is missing")
 require("BoardDefeatTransition_DisposesBoundHealthDisplayRuntime" in tests,
         "Board defeat must exercise the bound HealthDisplay disposal runtime")

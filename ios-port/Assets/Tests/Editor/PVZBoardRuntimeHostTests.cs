@@ -197,24 +197,28 @@ namespace PVZFusion.IOSPort.Tests
                 RecordingPlantHealthView view = viewObject.AddComponent<RecordingPlantHealthView>();
                 PVZBoardHealthDisplayTargetRuntime target =
                     targetObject.AddComponent<PVZBoardHealthDisplayTargetRuntime>();
-                Assert.IsTrue(target.Bind(health, armor, shield, plant, view, textObject));
+                PVZBoardHealthDisplayRuntime owner = targetObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                owner.RegisterTarget(plant, target, view, textObject);
 
-                int refreshes = 0;
-                target.RefreshRequested += delegate { refreshes++; };
                 plant.NotifyMoved(Vector3.right);
-                health.ApplyDamage(5f);
-                Assert.Greater(refreshes, 0);
-                int beforeDetach = refreshes;
+                Assert.AreEqual(1, owner.DirtyCount);
+                IPVZBoardHealthDisplayTargetRuntime dirty;
+                Assert.IsTrue(owner.TryDequeueDirty(out dirty));
+                Assert.AreSame(target, dirty);
+                Assert.AreEqual(0, owner.DirtyCount);
 
-                target.Detach();
+                health.ApplyDamage(5f);
+                Assert.AreEqual(1, owner.DirtyCount);
+                owner.Dispose();
                 Assert.IsFalse(target.IsRegistered);
-                plant.NotifyMoved(Vector3.right);
-                health.ApplyDamage(5f);
-                Assert.AreEqual(beforeDetach, refreshes);
-
-                target.Hide();
                 Assert.AreEqual(1, view.HideCalls);
                 Assert.IsFalse(textObject.activeSelf);
+                Assert.AreEqual(0, owner.DirtyCount);
+
+                int afterDispose = owner.DirtyCount;
+                plant.NotifyMoved(Vector3.right);
+                health.ApplyDamage(5f);
+                Assert.AreEqual(afterDispose, owner.DirtyCount);
             }
             finally
             {
