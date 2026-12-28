@@ -49,7 +49,10 @@ namespace PVZFusion.IOSPort.Core
         public bool RegisterTarget(object entity, IPVZBoardHealthDisplayTargetRuntime target)
         {
             if (_disposed || entity == null || target == null) return false;
-            _targets[entity] = target;
+            // A registration owns one target per entity and one entity per target.
+            // Replacing either silently would orphan the previous target's listeners.
+            if (_targets.ContainsKey(entity) || _targets.ContainsValue(target)) return false;
+            _targets.Add(entity, target);
             return true;
         }
 
@@ -60,7 +63,8 @@ namespace PVZFusion.IOSPort.Core
             MonoBehaviour plantViewAdapter,
             GameObject zombieText)
         {
-            if (entity == null || target == null) return false;
+            if (_disposed || entity == null || target == null) return false;
+            if (_targets.ContainsKey(entity) || _refreshHandlers.ContainsKey(target)) return false;
             PVZHealthComponentRuntime health = entity.GetEntityComponent<PVZHealthComponentRuntime>();
             if (health == null) return false;
             if (!target.Bind(

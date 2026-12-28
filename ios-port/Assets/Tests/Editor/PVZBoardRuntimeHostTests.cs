@@ -180,6 +180,80 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void BoardHealthDisplayRuntime_RejectsDuplicateEntityAndTargetRegistrations()
+        {
+            GameObject ownerObject = new GameObject("health-display-duplicate-owner");
+            RecordingHealthTarget first = new RecordingHealthTarget();
+            RecordingHealthTarget second = new RecordingHealthTarget();
+            object entity = new object();
+            object otherEntity = new object();
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                Assert.IsTrue(owner.RegisterTarget(entity, first));
+                Assert.IsFalse(owner.RegisterTarget(entity, second),
+                    "An entity must not replace its existing target.");
+                Assert.IsFalse(owner.RegisterTarget(otherEntity, first),
+                    "A target must not be owned by two entities.");
+                Assert.AreEqual(1, owner.TargetCount);
+
+                owner.Dispose();
+                Assert.AreEqual(1, first.DetachCalls);
+                Assert.AreEqual(1, first.HideCalls);
+                Assert.AreEqual(0, second.DetachCalls);
+                Assert.AreEqual(0, second.HideCalls);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ownerObject);
+            }
+        }
+
+        [Test]
+        public void BoardHealthDisplayRuntime_RejectsDuplicateTypedRegistrationBeforeBinding()
+        {
+            GameObject ownerObject = new GameObject("health-display-typed-owner");
+            GameObject entityObject = new GameObject("health-display-typed-entity");
+            GameObject firstTargetObject = new GameObject("health-display-first-target");
+            GameObject secondTargetObject = new GameObject("health-display-second-target");
+            try
+            {
+                PVZBoardHealthDisplayRuntime owner =
+                    ownerObject.AddComponent<PVZBoardHealthDisplayRuntime>();
+                PVZPlantEntityRuntimeHost plant =
+                    entityObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZHealthComponentRuntime health =
+                    entityObject.AddComponent<PVZHealthComponentRuntime>();
+                Assert.IsTrue(health.RefreshArmor());
+                PVZBoardHealthDisplayTargetRuntime first =
+                    firstTargetObject.AddComponent<PVZBoardHealthDisplayTargetRuntime>();
+                PVZBoardHealthDisplayTargetRuntime second =
+                    secondTargetObject.AddComponent<PVZBoardHealthDisplayTargetRuntime>();
+
+                Assert.IsTrue(owner.RegisterTarget(plant, first, null, null));
+                Assert.IsFalse(owner.RegisterTarget(plant, second, null, null));
+                Assert.IsFalse(second.IsRegistered);
+                Assert.AreEqual(1, owner.TargetCount);
+                Assert.AreEqual(0, owner.DirtyCount);
+
+                plant.NotifyMoved(Vector3.right);
+                Assert.AreEqual(1, owner.DirtyCount);
+                IPVZBoardHealthDisplayTargetRuntime dirty;
+                Assert.IsTrue(owner.TryDequeueDirty(out dirty));
+                Assert.AreSame(first, dirty);
+                owner.Dispose();
+            }
+            finally
+            {
+                Object.DestroyImmediate(secondTargetObject);
+                Object.DestroyImmediate(firstTargetObject);
+                Object.DestroyImmediate(entityObject);
+                Object.DestroyImmediate(ownerObject);
+            }
+        }
+
+        [Test]
         public void BoardHealthDisplayTarget_QueuesRefreshAndUnsubscribesOnDispose()
         {
             GameObject entityObject = new GameObject("health-target-entity");
