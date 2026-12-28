@@ -42,7 +42,7 @@ Methods recovered: Awake, ResetAnim(Board), Selecting(), Idle(), Update(), Shake
 ## Porting boundary
 
 - Keep NewPVZ camera animation separate from legacy `Mouse` / `CamaraFollowMouse` behavior.
-- The exact Animator bool writes are now recovered from Android ARM64 CameraControl async-state-machine instructions and recorded in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json: Selecting() writes selecting=true, idle=false; Idle() writes selecting=false, idle=true; ResetAnim(Board) clears both. These names are cross-validated against the serialized transition conditions. Preserve these values and the recovered await order; do not invent additional timing.
+- The exact Animator bool writes and async timing are recovered from Android ARM64 state-machine instructions: Selecting() writes selecting=true, idle=false, then awaits UniTask.Delay(1000 ms); Idle() writes selecting=false, idle=true, then awaits the same 1000 ms delay. Both use CameraControl.cancellationTokenSource.Token, with ignoreTimeScale=false and cancelImmediately=false. ResetAnim(Board) clears both bools, cancels/disposes the previous source, then replaces it with a source linked to Board.GetCancellationTokenOnDestroy(). Preserve the LevelStart await order: Selecting() before Idle(). Evidence and callsites are recorded in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json.
 - ResetAnim cancellation lifecycle is now decoded: cancel and dispose the previous CancellationTokenSource, obtain Board.GetCancellationTokenOnDestroy(), create a linked CancellationTokenSource, and store it in CameraControl.cancellationTokenSource. The exact cancellation observation and exception paths inside async MoveNext still need direct verification.
 - Camera shake evidence confirms a duration countdown, force-scaled offset, and restoration to the stored origin after expiry. Exact update ordering and cancellation interactions still need method-body verification.
 - Android ARM64 RVAs are evidence locators only; never copy them as iOS addresses.
@@ -50,8 +50,8 @@ Methods recovered: Awake, ResetAnim(Board), Selecting(), Idle(), Update(), Shake
 
 ## Next evidence needed
 
-1. Decode cancellation observation, await completion, and exception paths inside `CameraControl.<Selecting>d__6.MoveNext()` and `CameraControl.<Idle>d__7.MoveNext()`.
-2. Resolve level1 Animator external fileID 2 through the serialized externals table and inspect clip binding paths.
+1. Decode the three streamed transition-clip curves to exact Transform properties; keep the raw curve values without guessing axes.
+2. Resolve the level1 Animator external fileID 2 through the serialized externals table and validate the clip import/sample behavior in Unity Editor.
 3. Recover the NewPVZ board-plane source used by `GridManager.TryGetGridFromScreenPoint`; do not substitute legacy `Board.GetPlane()`.
 4. Map serialized `GridManager` / `InputManager` fields and their scene PPtrs before wiring Unity components.
 
@@ -88,3 +88,8 @@ The exact native callsites, static string-cache slots, evidence provenance, and 
 ## ResetAnim cancellation-source lifecycle
 
 Native call targets in the Android ARM64 body resolve to `CancellationTokenSource.Cancel()` (RVA 0x3ED0E10), `Dispose()` (0x3ED1204), `MonoBehaviour.GetCancellationTokenOnDestroy(Board)` (0x44FED30), and `CancellationTokenSource.CreateLinkedTokenSource(CancellationToken[])` (0x3ED1F54). The old source is cancelled and disposed before a new source linked to the Board destruction token is stored at CameraControl field offset 0x30. The full call sequence is preserved in CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json. Async MoveNext cancellation handling remains to be decoded.
+
+
+## Async Camera transition timing
+
+Both generated async state machines are now decoded. `CameraControl.<Selecting>d__6.MoveNext()` (RVA 0x3F09C94) writes selecting=true / idle=false and calls `UniTask.Delay` at 0x3F09D80. `CameraControl.<Idle>d__7.MoveNext()` (RVA 0x3F097D8) writes selecting=false / idle=true and calls `UniTask.Delay` at 0x3F098C4. Both delays use 1000 milliseconds, ignoreTimeScale=false, raw PlayerLoopTiming value 8, the current CancellationTokenSource.Token (getter RVA 0x3ED0BF8), and cancelImmediately=false. The one-second waits agree with the one-second serialized transition clips. The raw PlayerLoopTiming value is intentionally not assigned an enum name. See CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json for the full callsite inventory.
