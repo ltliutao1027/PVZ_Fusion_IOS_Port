@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Contract tests for recovered Camera Animator bool parameter writers."""
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / "ios-port/docs/CAMERA_ANIMATOR_PARAMETER_WRITER_EVIDENCE.json"
+
+class CameraAnimatorParameterWriterTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(EVIDENCE.read_text(encoding="utf-8"))
+
+    def test_unity_set_bool_api_is_resolved(self):
+        api = self.data["unity_api"]
+        self.assertEqual(api["method"], "UnityEngine.Animator.SetBool(string name, bool value)")
+        self.assertEqual(api["rva"], "0x494794C")
+        self.assertTrue(api["declaration_confirmed_in_dump"])
+
+    def test_selecting_and_idle_write_opposite_parameter_values(self):
+        methods = self.data["methods"]
+        selecting = methods["selecting_move_next"]["writes"]
+        idle = methods["idle_move_next"]["writes"]
+        self.assertEqual([(x["parameter"], x["value"]) for x in selecting], [("selecting", True), ("idle", False)])
+        self.assertEqual([(x["parameter"], x["value"]) for x in idle], [("selecting", False), ("idle", True)])
+        self.assertEqual(selecting[0]["string_cache_slot"], idle[0]["string_cache_slot"])
+        self.assertEqual(selecting[1]["string_cache_slot"], idle[1]["string_cache_slot"])
+
+    def test_reset_anim_clears_both_parameters(self):
+        writes = self.data["methods"]["reset_anim"]["writes"]
+        self.assertEqual({x["parameter"]: x["value"] for x in writes}, {"selecting": False, "idle": False})
+        self.assertEqual(self.data["methods"]["reset_anim"]["rva"], "0x3F09410")
+
+    def test_level_start_await_order_is_preserved(self):
+        caller = self.data["caller_order"]
+        self.assertEqual(caller["selecting_callsite"], "0x3F461B4")
+        self.assertEqual(caller["idle_callsite"], "0x3F469C8")
+        self.assertIn("first", caller["order"])
+
+    def test_android_rvas_are_not_ios_addresses(self):
+        self.assertTrue(any("not iOS addresses" in x for x in self.data["limitations"]))
+
+if __name__ == "__main__":
+    unittest.main()
