@@ -182,6 +182,13 @@ namespace PVZFusion.IOSPort.Core
                 if (entityHost == null)
                     entityHost = created.AddComponent<PVZPlantEntityRuntimeHost>();
 
+                if (!entityHost.SetPlantType(plantType))
+                {
+                    UnityEngine.Object.Destroy(created);
+                    error = "Plant entity host rejected the requested PlantType.";
+                    return false;
+                }
+
                 bridge = created.GetComponent<PVZRuntimePlantLifecycleBridge>();
                 if (bridge == null)
                     bridge = created.AddComponent<PVZRuntimePlantLifecycleBridge>();
