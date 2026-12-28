@@ -140,6 +140,41 @@ namespace PVZFusion.IOSPort.Core
             return false;
         }
 
+        /// <summary>
+        /// Port-side equivalent of the native EntityManager.TryResolvePlantMove
+        /// source-entity gate. Destination legality remains a preview policy.
+        /// </summary>
+        public bool TryResolvePlantMove(PVZPlantEntityRuntimeHost plant)
+        {
+            if (plant == null || plant.IsRemoved || plant.IsDead ||
+                plant.Board != this || !plant.IsBeingGrabbed ||
+                GridLayout == null || !GridLayout.ContainsGrid(plant.TheColumn, plant.TheRow))
+                return false;
+
+            return _plantRuntimeEntities.Contains(plant);
+        }
+
+        /// <summary>
+        /// Applies a committed move to the board registry, logical cell and
+        /// Unity transform. This is a local port adapter, not native movement
+        /// animation/EntityManager parity.
+        /// </summary>
+        public bool TryMovePlantToGrid(PVZPlantEntityRuntimeHost plant, Vector2Int destination)
+        {
+            if (!TryResolvePlantMove(plant) || !GridLayout.ContainsGrid(destination.x, destination.y))
+                return false;
+
+            Vector3 oldPosition = plant.transform.position;
+            Vector3 newPosition = GridLayout.GetCellCenter(destination.x, destination.y);
+            if (!plant.SetGridPosition(destination.x, destination.y))
+                return false;
+
+            plant.transform.position = newPosition;
+            plant.GridLayout = GridLayout;
+            plant.NotifyMoved(newPosition - oldPosition);
+            return true;
+        }
+
         public bool TryGetGridFromScreenPoint(Camera camera, Vector2 screenPoint, out Vector2Int grid)
         {
             if (GridLayout == null)
