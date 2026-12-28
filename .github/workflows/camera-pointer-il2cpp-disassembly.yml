@@ -94,6 +94,17 @@ jobs:
             --output camera-pointer-native-disassembly.txt \
             --max-bytes 8192
 
+      - name: Preserve exact native inputs for static data-slot ownership analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz-il2cpp-native-input-pair
+          path: |
+            work/il2cpp-input/libil2cpp.so
+            work/il2cpp-input/global-metadata.dat
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+
       - name: Upload focused instruction evidence
         uses: actions/upload-artifact@v4
         with:
