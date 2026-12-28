@@ -40,7 +40,7 @@ require("TypeDefIndex 14258" in resource_evidence and "disposed" in resource_evi
         "BoardHealthDisplay native field inventory and disposal flag evidence must be documented")
 require("LaserUmbrellaPrefab" in resource_evidence and "LanternUmbrellaleafPrefab" in resource_evidence,
         "BoardHealthSlider prefab ownership must not be confused with BoardHealthDisplay")
-require("method body is now recovered" in resource_evidence and "Target.Hide()" in resource_evidence and "Target.Detach()" in resource_evidence,
+require("ARM64 body for `Dispose` is present" in resource_evidence and "Target.Hide()" in resource_evidence and "Target.Detach()" in resource_evidence,
         "Recovered BoardHealthDisplay disposal method body and target teardown order must be documented")
 health_runtime = (CORE / "PVZBoardHealthDisplayRuntime.cs").read_text(encoding="utf-8")
 require("target.Hide();" in health_runtime and "target.Detach();" in health_runtime,
