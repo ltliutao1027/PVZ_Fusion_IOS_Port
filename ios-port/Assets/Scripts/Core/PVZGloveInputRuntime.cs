@@ -221,6 +221,8 @@ namespace PVZFusion.IOSPort.Core
         private bool UpdateDefaultPlacementPreview(GameObject preview, Vector2Int grid)
         {
             if (preview == null || board == null || board.GridLayout == null ||
+                GrabbedPlant == null ||
+                (grid.x == GrabbedPlant.TheColumn && grid.y == GrabbedPlant.TheRow) ||
                 !board.GridLayout.ContainsGrid(grid.x, grid.y))
                 return false;
 
@@ -241,7 +243,8 @@ namespace PVZFusion.IOSPort.Core
         private bool IsGloveActive()
         {
             return board != null && board.BoardInput != null &&
-                board.BoardInput.CurrentInputType == PVZBoardInputType.Glove;
+                board.BoardInput.CurrentInputType == PVZBoardInputType.Glove &&
+                board.BoardInput.CurrentContext == this;
         }
 
         private void DisposePreview()
