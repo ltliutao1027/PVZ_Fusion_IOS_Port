@@ -84,6 +84,49 @@ namespace PVZFusion.IOSPort.Tests
             Assert.IsFalse(PVZPlantPlacementCatalog.CanRepair(true, 30, 30, false, 1, 0));
         }
 
+        [TestCase(0, false, false, false, false)]
+        [TestCase(0, true, false, false, false)]
+        [TestCase(0, false, true, false, false)]
+        [TestCase(0, false, false, true, false)]
+        [TestCase(0, false, false, false, true)]
+        [TestCase(1, false, false, false, false)]
+        [TestCase(4, false, false, false, false)]
+        public void CommonPlantBranch_RejectsForbiddenGridTypesAndTerrainFlags(
+            int gridType, bool grave, bool crater, bool ice, bool vase)
+        {
+            PVZGridPlacementCellState cell = Cell(gridType: gridType)
+            {
+                HasGrave = grave,
+                HasCrater = crater,
+                HasIce = ice,
+                HasVase = vase
+            };
+
+            Assert.AreEqual(PVZGridPlacementStatus.RejectedByRecoveredTerrainGate,
+                _resolver.Analyze(1, 1, 0, cell, null, false).Status);
+        }
+
+        [TestCase(0, false, false, false, false)]
+        [TestCase(2, true, false, false, false)]
+        [TestCase(2, false, true, false, false)]
+        [TestCase(2, false, false, true, false)]
+        [TestCase(2, false, false, false, true)]
+        [TestCase(3, false, false, false, false)]
+        public void WaterLayerSpecialBranch_RequiresCleanGridTypeTwo(
+            int gridType, bool grave, bool crater, bool ice, bool vase)
+        {
+            PVZGridPlacementCellState cell = Cell(gridType: gridType)
+            {
+                HasGrave = grave,
+                HasCrater = crater,
+                HasIce = ice,
+                HasVase = vase
+            };
+
+            Assert.AreEqual(PVZGridPlacementStatus.RejectedByRecoveredTerrainGate,
+                _resolver.Analyze(1, 1, 16, cell, null, false).Status);
+        }
+
         [Test]
         public void GraveBuster_RequiresGraveAndEmptyNormalPlant()
         {
