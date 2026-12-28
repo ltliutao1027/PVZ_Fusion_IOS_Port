@@ -7,6 +7,7 @@ on:
     paths:
       - "ios-port/**"
       - "scripts/**"
+      - "docs/evidence/**"
       - ".github/workflows/ios-port-validation.yml"
       - ".github/workflows/unity-assets-analysis.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
     paths:
       - "ios-port/**"
       - "scripts/**"
+      - "docs/evidence/**"
       - ".github/workflows/ios-port-validation.yml"
   workflow_dispatch:
 
@@ -61,6 +63,9 @@ jobs:
 
       - name: Verify typed BulletEntity pool contract
         run: python3 scripts/test_bullet_entity_typed_pool_contract.py
+
+      - name: Verify committed original Unity scene evidence manifest
+        run: python3 scripts/test_unity_scene_evidence_manifest.py
 
       - name: Verify serialized scene reconstruction baseline
         run: python3 scripts/test_scene_reconstruction_baseline.py
