@@ -47,6 +47,48 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
+        public void Initializer_AttachesAnimationAdapterBeforeMovementComponent()
+        {
+            GameObject plantObject = new GameObject("AnimFirstPlant");
+            GameObject templates = new GameObject("AnimFirstTemplates");
+            plantObject.SetActive(false);
+            templates.SetActive(false);
+            PVZPlantRuntimeComponentProfile profile =
+                ScriptableObject.CreateInstance<PVZPlantRuntimeComponentProfile>();
+            try
+            {
+                plantObject.AddComponent<Rigidbody2D>();
+                PVZPlantEntityRuntimeHost host =
+                    plantObject.AddComponent<PVZPlantEntityRuntimeHost>();
+                PVZAnimComponentRuntime animationTemplate =
+                    templates.AddComponent<PVZAnimComponentRuntime>();
+                PVZMovementComponentRuntime movementTemplate =
+                    templates.AddComponent<PVZMovementComponentRuntime>();
+                profile.animationComponentTemplate = animationTemplate;
+                profile.componentTemplates =
+                    new PVZEntityComponentRuntime[] { movementTemplate };
+
+                string error;
+                Assert.IsTrue(PVZPlantRuntimeComponentInitializer.TryInitialize(
+                    host, profile, out error), error);
+
+                PVZEntityComponentRuntime[] attached =
+                    plantObject.GetComponents<PVZEntityComponentRuntime>();
+                Assert.AreEqual(2, attached.Length);
+                Assert.IsInstanceOf<PVZAnimComponentRuntime>(attached[0]);
+                Assert.IsInstanceOf<PVZMovementComponentRuntime>(attached[1]);
+                Assert.AreSame(host, attached[0].Entity);
+                Assert.AreSame(host, attached[1].Entity);
+            }
+            finally
+            {
+                Object.DestroyImmediate(profile);
+                Object.DestroyImmediate(plantObject);
+                Object.DestroyImmediate(templates);
+            }
+        }
+
+        [Test]
         public void ConfigureRootMotionSquaredThreshold_RejectsInvalidValues()
         {
             GameObject entityObject = new GameObject("AnimThresholdValidation");

@@ -42,7 +42,7 @@ Recovered method evidence:
 - `OnFixedUpdate` threshold comparison is `sqrMagnitude >= threshold`; preserve the native squared-distance threshold rather than interpreting it as a linear distance or guessing a unit.
 - `HandleNotice(NoticeType)` RVA `0x3F0AB90` checks the stored Animator and calls its string-trigger overload with the static shoot-trigger string. The dump's `NoticeType` enum identifies value `3` as `StartShoot`, so this registration drives the `"shoot"` Animator trigger.
 
-Implementation consequence: a future `PVZAnimComponentRuntime` should be an explicit adapter with Animator binding, notice registration/dispatch integration, and accumulated root-motion state. Merely adding an Animator reference or calling `SetTrigger("shoot")` is not a complete reconstruction. It must be attached before the serialized entity components, as required by `CreateRunTimeData`.
+Implementation consequence: `PVZAnimComponentRuntime` is now an explicit adapter with Animator binding, a StartShoot notice entry point, and accumulated root-motion state. The entry point is not yet registered with the native entity event bus. It must be attached before serialized entity components, as required by `CreateRunTimeData`; the profile initializer enforces this ordering.
 
 ## AnimComponent port adapter status
 
@@ -81,7 +81,7 @@ The dump identifies **27 concrete EntityComponent-derived types**, including sub
 
 | Native concrete component | Port-side mapping status |
 |---|---|
-| AnimComponent | Missing dedicated runtime adapter; must be attached first. |
+| AnimComponent | `PVZAnimComponentRuntime` | Partial adapter; threshold remains unresolved and notice dispatch is not yet connected to the native entity event bus. |
 | ChomperComponent | Missing |
 | DamageComponent | Missing |
 | DamageSpriteComponent | Partial mapping exists |
