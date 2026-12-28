@@ -211,6 +211,8 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreEqual(65f, newHost.CurrentHealth);
                 Assert.AreEqual(100f, newHost.MaxHealth);
                 Assert.IsFalse(oldBridge.IsRegistered);
+                Assert.IsNull(oldBridge.EntityHost);
+                Assert.IsTrue(oldHost.IsRemoved);
                 Assert.AreEqual(1, adapter.RegisteredPlantCount);
             }
             finally
