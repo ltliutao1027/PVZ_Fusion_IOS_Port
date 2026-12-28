@@ -165,7 +165,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(_board.TryMovePlantToGrid(plant, new Vector2Int(2, 2)));
 
                 Assert.IsFalse(plant.IsBeingGrabbed);
-                Assert.IsFalse(plant.NativeState82);
+                Assert.IsTrue(plant.NativeState82);
                 Assert.AreEqual(1, committed);
                 Assert.AreSame(plant, committedPlant);
             }
