@@ -83,3 +83,34 @@ This is static Android ARM64 evidence. The layer index is a serialized/runtime p
 ### Remaining boundary
 
 These findings recover the principal acceptance gates, but they do not identify the cached plane object's owner/initializer. They also do not prove the exact runtime initialization order for the preview's EventSystem, pointer data, and raycast list in the reconstructed iOS scene. Keep plane ownership and scene lifecycle wiring unresolved until serialized component references and initialization methods are mapped.
+
+
+## Grid placement scalar rules recovered from ARM64 (2026-12-28)
+
+The native `Grid` and `PlantPlacementRules` declarations identify the following implementation points:
+- `Grid.TryResolvePlantPlacement(PlantType, out PlantType, out PlantEntity, PlantEntity moving)`: RVA `0x3EF9F64`
+- `Grid.FindFusionTarget`: RVA `0x3EFA318`
+- `Grid.CanPlaceInCell`: RVA `0x3EFA598`
+- `Grid.CanPlaceCobCannon`: RVA `0x3EFAB2C`
+- `Grid.CanPlaceOrRepair`: RVA `0x3EFB018`
+- `Grid.CanRepair`: RVA `0x3EFB0E4`
+- `Grid.GetNormalPlant`: RVA `0x3EFAD48`
+- `Grid.GetSupportPlant`: RVA `0x3EFAE54`
+- `Grid.GetPlantOnLayer`: RVA `0x3EFAEA4`
+- `Grid.OccupiesCell`: RVA `0x3EFACC0`
+- `PlantPlacementRules.GetColumnSpan`: RVA `0x3EFA588`
+- `PlantPlacementRules.GetPlaceLayer`: RVA `0x3EFB2E4`
+- `PlantPlacementRules.IsMushroom`: RVA `0x3EFAFC8`
+
+The three scalar rule functions have now been ported to `PVZPlantPlacementRules` and covered by Editor NUnit tests:
+- Column span is 2 only for native `CobCannon` type 47; all other values return 1.
+- Place layer mapping: LilyPad 16 -> LilyPad layer 5; TangleKelp 19, SeaShroom 24, and Cattail 43 -> Water layer 1; Pumpkin 30 -> layer 2; FlowerPot 33 -> layer 3; CoffeeBean 35 -> Fly layer 4; all other values default to Land layer 0.
+- Mushroom classification: types 8 through 15, plus 24, 31, and 42.
+
+### Important implementation boundary
+
+These scalar rules are now exact source-level helpers, but they do not by themselves implement `Grid.TryResolvePlantPlacement`. The native grid path first resolves fusion targets, then performs board/grid ownership and bounds checks, layer-aware occupancy checks, support-plant checks, terrain/flag checks, special Cob Cannon handling, and repair/replacement decisions. The native grid fields are `plants` (list), `gridType`, `board`, `hasGrave`, `hasCrater`, `hasIce`, and `hasVase`. The current port has not yet reconstructed these per-cell collections and all replacement side effects; no default move behavior was changed to pretend these rules were complete.
+
+### Next reverse-engineering gate
+
+Decode `Grid.GetPlantOnLayer`, `GetNormalPlant`, `GetSupportPlant`, and `OccupiesCell` fully, then trace the per-layer callers in `CanPlaceInCell`. Next decode terrain/flag branches and the Cob Cannon special case. Only after that should the port introduce a board cell occupancy model and a resolved move transaction.
