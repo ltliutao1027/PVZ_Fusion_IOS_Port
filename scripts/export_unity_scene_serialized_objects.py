@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
+import os
 
 INPUT = Path("work/unity-input/data.unity3d")
 OUT = Path("unity-scene-serialized-object-report.json")
@@ -68,6 +69,12 @@ def external_reference_for_file_id(file_id, external_references):
 def object_type(obj):
     value = get(obj, "type")
     return str(get(value, "name", value or "unknown")).rsplit(".", 1)[-1]
+
+
+def raw_payload_fields(obj):
+    """Return the exact serialized payload bytes for a selected MonoBehaviour."""
+    raw = obj.get_raw_data()
+    return {"raw_size_bytes": len(raw), "raw_hex": raw.hex()}
 
 
 def pointer(value):
@@ -228,6 +235,13 @@ def main():
                     raw = obj.get_raw_data()
                     row["raw_size_bytes"] = len(raw)
                     row["raw_prefix_hex"] = raw[:128].hex()
+                except Exception as raw_error:
+                    row["raw_data_error"] = type(raw_error).__name__ + ": " + str(raw_error)[:180]
+            if (os.environ.get("PVZ_EXPORT_RAW_MONOBEHAVIOURS") == "1"
+                    and kind == "MonoBehaviour" and scene_file == "level1"
+                    and path_id in (23, 24)):
+                try:
+                    row.update(raw_payload_fields(obj))
                 except Exception as raw_error:
                     row["raw_data_error"] = type(raw_error).__name__ + ": " + str(raw_error)[:180]
             rows.append(row)
