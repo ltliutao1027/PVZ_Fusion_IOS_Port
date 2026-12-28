@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = ROOT / "ios-port/Assets/Scripts/Core/PVZBoardInputRuntime.cs"
+GRID_DOC = ROOT / "ios-port/docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md"
+CONTRACT = ROOT / "ios-port/docs/NEWPVZ_BOARD_INPUT_TOUCH_DISPATCH_CONTRACT.md"
+
+class NewPVZBoardInputTouchContractTests(unittest.TestCase):
+    def test_port_runtime_does_not_claim_unimplemented_modes(self):
+        source = RUNTIME.read_text(encoding="utf-8")
+        self.assertIn("Planting = 1", source)
+        self.assertIn("FusionShortcut = 6", source)
+        self.assertIn("if (inputType != PVZBoardInputType.None)", source)
+        self.assertIn("Only the native None transition", source)
+
+    def test_native_input_path_separates_hover_and_placement(self):
+        source = GRID_DOC.read_text(encoding="utf-8")
+        for phrase in ("pointer-to-highlight", "Input_Planting.MouseLeftDown",
+                       "PlacementPreview.GetPlacementGrid", "Card selection",
+                       "EntityManager.CreatePlant"):
+            self.assertIn(phrase, source)
+
+    def test_touch_contract_preserves_independent_modes_and_plane_uncertainty(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        for phrase in ("Planting_zombie", "FusionShortcut", "Shovel", "Glove",
+                       "Fertilizer", "cached board plane", "does not yet implement"):
+            self.assertIn(phrase, source)
+
+if __name__ == "__main__":
+    unittest.main()
