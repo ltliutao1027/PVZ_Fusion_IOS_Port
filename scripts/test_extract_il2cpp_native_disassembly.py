@@ -47,6 +47,24 @@ FIXTURE = """namespace Game
         public void Release(T item) { }
     }
 
+    public class CameraControl.<Idle>d__7
+    {
+        // RVA: 0x003F097D8
+        public void MoveNext() { }
+    }
+
+    public class CameraControl.<Selecting>d__6
+    {
+        // RVA: 0x003F09C94
+        public void MoveNext() { }
+    }
+
+    public class LevelManager.<LevelStart>d__23
+    {
+        // RVA: 0x003F45BB4
+        public void MoveNext() { }
+    }
+
     public class UnrelatedManager
     {
         // RVA: 0x00111111
@@ -59,7 +77,7 @@ FIXTURE = """namespace Game
 def main():
     methods = module.parse_target_methods(FIXTURE)
     methods.sort(key=lambda item: item["rva"])
-    assert len(methods) == 7, methods
+    assert len(methods) == 10, methods
     assert methods[0]["type"] == "ParticleManager"
     assert methods[0]["rva"] == 0x00123456
     assert "CreateParticle" in methods[0]["signature"]
@@ -78,6 +96,10 @@ def main():
     assert methods[6]["type"] == "ObjectPool"
     assert methods[6]["rva"] == 0x003F20040
     assert "Release" in methods[6]["signature"]
+    generated = [item for item in methods if item["type"] in {"CameraControl.", "LevelManager."}]
+    assert len(generated) == 3, generated
+    assert {item["rva"] for item in generated} == {0x003F097D8, 0x003F09C94, 0x003F45BB4}
+    assert all("MoveNext" in item["signature"] for item in generated)
     segments = [
         {"p_type": "PT_LOAD", "p_vaddr": 0x1000, "p_filesz": 0x2000, "p_offset": 0x400},
         {"p_type": "PT_LOAD", "p_vaddr": 0x5000, "p_filesz": 0x100, "p_offset": 0x3000},
