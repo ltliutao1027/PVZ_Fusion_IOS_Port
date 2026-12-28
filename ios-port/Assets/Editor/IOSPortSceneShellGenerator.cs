@@ -21,8 +21,8 @@ public static class IOSPortSceneShellGenerator
         EnsureFolder("Assets/Scenes");
         EnsureFolder("Assets/ANewPVZ");
 
-        CreateShell(MainPath, "PVZ Fusion - Main Menu", "Main menu scene shell\\nOriginal scene reconstruction pending.");
-        CreateShell(BoardPath, "PVZ Fusion - Board", "Gameplay board scene shell\\nOriginal scene reconstruction pending.");
+        CreateShell(MainPath, "PVZ Fusion - Main Menu", "Main menu scene shell\nOriginal scene reconstruction pending.");
+        CreateShell(BoardPath, "PVZ Fusion - Board", "Gameplay board scene shell\nOriginal scene reconstruction pending.");
 
         EditorBuildSettings.scenes = new[]
         {
