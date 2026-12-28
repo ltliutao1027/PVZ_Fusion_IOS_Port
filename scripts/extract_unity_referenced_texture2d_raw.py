@@ -3,6 +3,7 @@
 from collections import Counter
 from pathlib import Path
 import hashlib, json, re
+from unity_texture_stream_ranges import classify_stream_range
 
 INPUT=Path("work/unity-input/data.unity3d")
 REPORT=Path("unity-sprite-texture-validation-report.json")
@@ -170,11 +171,7 @@ for reader in env.objects:
                             pass
                 return None
             cab_length=reader_length(matched_cab) if matched_cab is not None else None
-            range_status=("invalid_negative_offset" if offset<0 else
-                "invalid_negative_size" if requested<0 else
-                "zero_size" if requested==0 else
-                "out_of_bounds" if cab_length is not None and offset+requested>cab_length else
-                "valid_range" if cab_length is not None else "unknown_length")
+            range_status=classify_stream_range(offset,requested,cab_length)
             base_resolution={"method":"UnityPy ResourceReader.get_resource_data",
                 "path":stream_path,"offset":offset,"requested_size":requested,
                 "range_end":offset+requested,"matched_cab_name":matched_name,
@@ -203,7 +200,7 @@ for reader in env.objects:
                 if len(disk_candidate_paths)==1:
                     candidate_path=Path(disk_candidate_paths[0])
                     candidate_size=candidate_path.stat().st_size
-                    range_valid=offset>=0 and requested>0 and offset+requested<=candidate_size
+                    range_valid=classify_stream_range(offset,requested,candidate_size)=="valid_range"
                     fallback_info.update({"direct_disk_path":str(candidate_path),
                         "direct_disk_file_size":candidate_size,
                         "direct_disk_range_valid":range_valid})
