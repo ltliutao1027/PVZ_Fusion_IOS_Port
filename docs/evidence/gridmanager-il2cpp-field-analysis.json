@@ -1,0 +1,138 @@
+{
+  "schema": "pvz-fusion-gridmanager-il2cpp-analysis/v1",
+  "source": {
+    "apk": "PVZ_Fusion_4.2_AZ.apk",
+    "scene": "level1",
+    "mono_behaviour_path_id": 24,
+    "script_path_id": 3994,
+    "raw_payload_bytes": 196,
+    "analysis_artifact_id": 18026477953,
+    "native_architecture": "Android ARM64",
+    "method_body_report": "native-disassembly-report.txt"
+  },
+  "native_layout_observations": [
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0x5c",
+      "operation": "stores packed 64-bit value 0x000000050000000A",
+      "interpretation": "candidate dimensions 10 columns and 5 rows",
+      "confidence": "high"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0x78",
+      "operation": "stores byte value 1",
+      "interpretation": "boolean-like enabled/default flag",
+      "confidence": "medium"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0x7c",
+      "operation": "stores 16-byte vector constant",
+      "interpretation": "vector/configuration field; exact managed field name not recovered",
+      "confidence": "medium"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0x8c",
+      "operation": "stores 16-byte vector constant",
+      "interpretation": "vector/configuration field; exact managed field name not recovered",
+      "confidence": "medium"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0xa0",
+      "operation": "stores two 16-byte vector constants",
+      "interpretation": "render/material configuration candidates",
+      "confidence": "low"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0xd0",
+      "operation": "subsequent methods dereference object reference",
+      "interpretation": "managed object/reference field used by grid rendering",
+      "confidence": "medium"
+    },
+    {
+      "method": "GridManager::.ctor",
+      "rva": "0x3ef9abc",
+      "native_offset": "0x108",
+      "operation": "subsequent methods dereference object reference",
+      "interpretation": "managed object/reference field used by renderer/material path",
+      "confidence": "medium"
+    }
+  ],
+  "raw_payload_little_endian_observations": [
+    {
+      "payload_offset": "0x50",
+      "uint32": 10,
+      "interpretation": "matches constructor packed-dimension low word; offset correspondence is not proven"
+    },
+    {
+      "payload_offset": "0x54",
+      "uint32": 5,
+      "interpretation": "matches constructor packed-dimension high word; offset correspondence is not proven"
+    },
+    {
+      "payload_offset": "0x58",
+      "float32": 1,
+      "interpretation": "serialized scalar candidate"
+    },
+    {
+      "payload_offset": "0x5c",
+      "float32": 1.2,
+      "interpretation": "serialized scalar candidate; likely grid spacing/configuration, not field-name proven"
+    },
+    {
+      "payload_offset": "0x60",
+      "uint32": 4,
+      "interpretation": "serialized integer/enum candidate"
+    },
+    {
+      "payload_offset": "0x70",
+      "float32": 0.6932465,
+      "interpretation": "raw float retained; meaning unknown"
+    },
+    {
+      "payload_offset": "0x74",
+      "float32": 0.9607843,
+      "interpretation": "raw float retained; meaning unknown"
+    },
+    {
+      "payload_offset": "0x78",
+      "float32": 0.309804,
+      "interpretation": "raw float retained; meaning unknown"
+    },
+    {
+      "payload_offset": "0x7c",
+      "float32": 0.227451,
+      "interpretation": "raw float retained; meaning unknown"
+    }
+  ],
+  "methods_confirmed": [
+    "GetColumnFromX",
+    "GetRowFromY",
+    "GetXFromColumn",
+    "GetYFromRow",
+    "GetGridFromPosition",
+    "GetPositionFromGrid",
+    "GetBoundsFromGrid",
+    "TryGetGridFromScreenPoint",
+    "SetTerrain",
+    "ClearTerrain",
+    "RefreshGridView"
+  ],
+  "limitations": [
+    "Native object offsets include the IL2CPP object header and must not be copied directly to Unity serialized payload offsets.",
+    "The 196-byte Unity payload is read_check_disabled; the raw data is not a complete typed field stream.",
+    "The observed 10x5 dimension pair is supported by both constructor native stores and the raw payload words, but a definitive serialized-field-to-native-offset mapping is not yet established.",
+    "No exact managed field names are assigned to unknown vector, color, material, or object-reference members.",
+    "The current scene generator must not claim original prefab, material, or script-reference parity from this analysis alone."
+  ]
+}
