@@ -87,11 +87,12 @@ namespace PVZFusion.IOSPort.Tests
         {
             public float BaseDamage = 20f;
             public Vector2 ConfigVector = new Vector2(0.5f, 1f);
+            public bool HasLaunchVector = true;
             public bool TryGetLaunchVector(PVZShootComponentRuntime component, bool secondary,
                 out Vector2 configVector)
             {
                 configVector = ConfigVector;
-                return true;
+                return HasLaunchVector;
             }
             public bool TryBuildRequest(PVZShootComponentRuntime component, bool secondary,
                 out PVZBulletEntitySpawnRequest request, out string error)
@@ -179,6 +180,77 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.AreSame(entity.Board, backend.Bullet.Board);
                 Assert.AreEqual(4, backend.Bullet.Row);
                 Assert.AreEqual(new Vector2(1.5f, 3f), backend.Bullet.LaunchVector);
+            }
+            finally
+            {
+                Object.DestroyImmediate(bulletObject);
+                Object.DestroyImmediate(muzzleObject);
+                Object.DestroyImmediate(boardObject);
+            }
+        }
+
+
+        [Test]
+        public void MissingLaunchVectorDoesNotAcquireOrSpawnBullet()
+        {
+            PVZPlantEntityRuntimeHost entity = entityObject.GetComponent<PVZPlantEntityRuntimeHost>();
+            GameObject boardObject = new GameObject("owning-board");
+            GameObject muzzleObject = new GameObject("muzzle");
+            GameObject bulletObject = new GameObject("pooled-bullet");
+            try
+            {
+                entity.Board = boardObject.AddComponent<PVZBoardRuntimeHost>();
+                Assert.IsTrue(entity.SetGridPosition(0, 1));
+                muzzleObject.transform.position = Vector3.zero;
+                bulletObject.AddComponent<Rigidbody2D>();
+                FakeBackend backend = new FakeBackend();
+                backend.Bullet = bulletObject.AddComponent<PVZBulletEntityRuntimeHost>();
+                FakeRequestProvider provider = new FakeRequestProvider();
+                provider.HasLaunchVector = false;
+                shoot.ConfigureRuntime(muzzleObject.transform, null, provider,
+                    new PVZBulletEntityFactory(backend));
+                Assert.IsTrue(shoot.ConfigureRecoveredData(7, 42f, 1f, 1f, 0f,
+                    3f, false, 9, 0.5f));
+
+                entity.DispatchNotice(PVZShootNotice.AnimShoot);
+
+                Assert.AreEqual(-1, backend.RequestedType);
+                Assert.IsNull(backend.Bullet.Board);
+            }
+            finally
+            {
+                Object.DestroyImmediate(bulletObject);
+                Object.DestroyImmediate(muzzleObject);
+                Object.DestroyImmediate(boardObject);
+            }
+        }
+
+        [Test]
+        public void NonFiniteLaunchVectorDoesNotAcquireOrSpawnBullet()
+        {
+            PVZPlantEntityRuntimeHost entity = entityObject.GetComponent<PVZPlantEntityRuntimeHost>();
+            GameObject boardObject = new GameObject("owning-board");
+            GameObject muzzleObject = new GameObject("muzzle");
+            GameObject bulletObject = new GameObject("pooled-bullet");
+            try
+            {
+                entity.Board = boardObject.AddComponent<PVZBoardRuntimeHost>();
+                Assert.IsTrue(entity.SetGridPosition(0, 1));
+                muzzleObject.transform.position = Vector3.zero;
+                bulletObject.AddComponent<Rigidbody2D>();
+                FakeBackend backend = new FakeBackend();
+                backend.Bullet = bulletObject.AddComponent<PVZBulletEntityRuntimeHost>();
+                FakeRequestProvider provider = new FakeRequestProvider();
+                provider.ConfigVector = new Vector2(float.NaN, 1f);
+                shoot.ConfigureRuntime(muzzleObject.transform, null, provider,
+                    new PVZBulletEntityFactory(backend));
+                Assert.IsTrue(shoot.ConfigureRecoveredData(7, 42f, 1f, 1f, 0f,
+                    3f, false, 9, 0.5f));
+
+                entity.DispatchNotice(PVZShootNotice.AnimShoot2);
+
+                Assert.AreEqual(-1, backend.RequestedType);
+                Assert.IsNull(backend.Bullet.Board);
             }
             finally
             {
