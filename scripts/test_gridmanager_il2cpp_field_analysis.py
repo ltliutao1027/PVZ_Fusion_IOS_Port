@@ -60,7 +60,7 @@ class GridManagerEvidenceTests(unittest.TestCase):
     def test_unknown_field_names_are_not_fabricated(self):
         limitations = " ".join(self.analysis["limitations"])
         self.assertIn("No exact managed field names", limitations)
-        self.assertIn("read_check_disabled", self.manifest["limitations"][1])
+        grid = next(\n            item for item in self.manifest["scenes"]["level1"]["mono_behaviours"]\n            if item["script"] == "GridManager"\n        )\n        self.assertEqual(grid["read_status"], "read_check_disabled")\n        self.assertIn("read_check_disabled", limitations)
 
 
 if __name__ == "__main__":
