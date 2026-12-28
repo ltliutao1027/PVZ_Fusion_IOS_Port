@@ -8,7 +8,7 @@ TARGET_TYPES = {
     "ParticleManager", "ParticlePoolManager", "Particle",
     "DamageSpriteComponent", "DamageSpriteStage", "Board",
     "ShootComponent", "Shooter", "Bullet", "BulletEntity", "BulletPoolManager", "BulletHelper",
-    "Mouse", "CamaraFollowMouse", "CameraControl", "InitBoard", "GridManager", "InputManager",
+    "Mouse", "CamaraFollowMouse", "CameraControl", "CameraControl.", "LevelManager.", "InitBoard", "GridManager", "InputManager",
     "BoardInput", "InputItem", "Input_Planting", "Input_Planting_zombie",
     "Input_FusionShortcut", "FusionShortcut", "Input_Tool", "Input_Glove",
     "PlacementPreview", "Card", "EntityManager", "ObjectPool", "ObjectPool`1", "Grid", "PlantEntity",
