@@ -6,7 +6,7 @@ namespace PVZFusion.IOSPort.Core
 {
     /// <summary>
     /// Target-specific callbacks used by BoardHealthDisplay during teardown.
-    /// Implementations must hide the target view and detach its subscriptions.
+    /// Native order is Detach first, then Hide; implementations must preserve it.
     /// </summary>
     public interface IPVZBoardHealthDisplayTargetRuntime
     {
@@ -80,8 +80,8 @@ namespace PVZFusion.IOSPort.Core
             foreach (IPVZBoardHealthDisplayTargetRuntime target in _targets.Values)
             {
                 if (target == null) continue;
-                target.Hide();
                 target.Detach();
+                target.Hide();
             }
 
             _targets.Clear();

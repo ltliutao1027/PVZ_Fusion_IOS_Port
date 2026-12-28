@@ -45,8 +45,8 @@ require("ARM64 body for `Dispose` is present" in resource_evidence and "Target.H
 health_runtime = (CORE / "PVZBoardHealthDisplayRuntime.cs").read_text(encoding="utf-8")
 require("target.Hide();" in health_runtime and "target.Detach();" in health_runtime,
         "Health display disposal must hide and detach each target")
-require(health_runtime.index("target.Hide();") < health_runtime.index("target.Detach();") < health_runtime.index("_targets.Clear();"),
-        "Health display targets must be hidden and detached before clearing the registry")
+require(health_runtime.index("target.Detach();") < health_runtime.index("target.Hide();") < health_runtime.index("_targets.Clear();"),
+        "Health display targets must be detached then hidden before clearing the registry")
 require("_dirty.Clear();" in health_runtime and "_plantPool.Clear();" in health_runtime and "_zombiePool.Clear();" in health_runtime,
         "Health display disposal must clear dirty and both view pools")
 require("owner.SetActive(false);" in health_runtime and "DestroyOwnedObject(owner);" in health_runtime,

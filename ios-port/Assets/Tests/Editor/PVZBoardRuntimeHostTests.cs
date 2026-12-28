@@ -167,8 +167,9 @@ namespace PVZFusion.IOSPort.Tests
         {
             public int HideCalls;
             public int DetachCalls;
-            public void Hide() { HideCalls++; }
-            public void Detach() { DetachCalls++; }
+            public string CallOrder;
+            public void Hide() { HideCalls++; CallOrder = (CallOrder == null ? "" : CallOrder + ",") + "Hide"; }
+            public void Detach() { DetachCalls++; CallOrder = (CallOrder == null ? "" : CallOrder + ",") + "Detach"; }
         }
 
         [Test]
@@ -192,6 +193,7 @@ namespace PVZFusion.IOSPort.Tests
                 Assert.IsTrue(runtime.IsDisposed);
                 Assert.AreEqual(1, target.HideCalls);
                 Assert.AreEqual(1, target.DetachCalls);
+                Assert.AreEqual("Detach,Hide", target.CallOrder);
                 Assert.AreEqual(0, runtime.TargetCount);
                 Assert.AreEqual(0, runtime.DirtyCount);
                 Assert.AreEqual(0, runtime.PlantPoolCount);
