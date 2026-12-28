@@ -51,7 +51,7 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
                       "HandlePointerMove", "TryCommitPlacement", "HandleCancel",
                       "IsPointerOverBlockingUI", "RaycastAll", "hit.layer == 5",
                       "TryGetGridFromScreenPoint", "TryGetPlantAtCell",
-                      "SetBeingGrabbed", "PVZBoardInputType.Glove"):
+                      "SetBeingGrabbed", "ExitInputModeIfOwned", "CurrentContext", "PVZBoardInputType.Glove"):
             self.assertIn(token, source)
         plant = PLANT_HOST.read_text(encoding="utf-8")
         self.assertIn("public bool SetBeingGrabbed(bool value)", plant)
