@@ -11,11 +11,11 @@ namespace PVZFusion.IOSPort.Core
     /// </summary>
     public sealed class PVZRuntimePlantCreationCoordinator
     {
-        private readonly PVZPlantPrefabFactory _prefabFactory;
+        private readonly IPVZPlantPrefabProvider _prefabFactory;
         private readonly PVZRuntimePlantAdapter _adapter;
 
         public PVZRuntimePlantCreationCoordinator(
-            PVZPlantPrefabFactory prefabFactory,
+            IPVZPlantPrefabProvider prefabFactory,
             PVZRuntimePlantAdapter adapter)
         {
             if (prefabFactory == null)
