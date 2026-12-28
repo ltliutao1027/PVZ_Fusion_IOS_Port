@@ -109,3 +109,21 @@ This mapping is grounded by Target field offsets in TypeDefIndex 14257, HealthCo
 - A missing armor or shield component is represented as a zero current/max pair in this method.
 - Preserve positive-infinity rounding and the native no-change short circuit; truncation or rounding-to-nearest would differ.
 - The port target already binds Health, FirstArmor, and SecondArmor, but its refresh consumer remains an injected seam. The next implementation unit should consume these six values and route them to a verified PlantHealthView/TMP adapter only after prefab/font references and formatting strings are resolved.
+
+
+## Refresh path: plant and zombie presentation are separate
+
+The complete `BoardHealthDisplay.Refresh(Target)` body (RVA `0x3F052E4`) clarifies the presentation split:
+
+- It first checks `Target.Visible`; an invisible target does not proceed through view creation/update.
+- For `Target.IsPlant == true`, it ensures a `PlantHealthView` exists (renting one from the plant pool or instantiating the configured `plantPrefab`), stores it on Target +0x68, reparents it under the UI parent, and calls `PlantHealthView.Follow(anchor, plantType)`. It then calls `PlantHealthView.UpdateText(type, currentHealth, maxHealth)` using the HealthComponent values.
+- For the non-plant branch, it ensures a `TextMeshPro` object exists (renting/creating through `RentZombieText`), stores it on Target +0x70, and dispatches to `Target.UpdateHealthText()`. That method updates the six-value health/armor/shield text state and performs its own no-change check.
+- `HudMoved(offset)` updates the target's anchor/view relationship by re-invoking `PlantHealthView.Follow` when the plant view and anchor are valid. The native display is therefore not just a static world-position label; it explicitly reacts to HUD/canvas movement.
+
+This proves there are two different visual paths: plants use the serialized `PlantHealthView` component with Image/TMP child references; non-plants use a separately pooled world-space `TextMeshPro` object configured by `RentZombieText`. A single generic health-bar adapter would not reproduce both branches.
+
+## Text-literal cross-check
+
+The accompanying `stringliteral.json` contains 21,787 decoded IL2CPP string literals. Searching it for health/armor/shield labels and numeric format placeholders did not identify a literal that can be safely attributed to the six-value `Target.UpdateHealthText` call sites. The assembly calls several TMP formatting overloads through resolved method pointers, and the exact strings appear to be supplied through static references / generic TMP formatting paths rather than a plainly identifiable health-label literal in the dump. Therefore the user-facing separator, ordering, and localized template remain unconfirmed. Do not borrow unrelated literals such as the UI label `生命 {0}/{1}` or `敌方护甲：{0:F0}` as a substitute.
+
+The static literal search is negative evidence only: it does not prove that no runtime-generated or asset-backed text exists. Resolving the exact TMP formatting templates requires mapping the static metadata references used by the four TMP call sites and/or locating the actual serialized font/text prefab assets.
