@@ -210,6 +210,8 @@ namespace PVZFusion.IOSPort.Core
                     // it must never send this transaction through rollback, because
                     // the old bridge may already have detached from its prior record.
                     oldBridgeReleased = true;
+                    PVZPlantEntityRuntimeHost replacedEntityHost =
+                        replacedBridge.EntityHost;
                     try
                     {
                         replacedBridge.NotifyRemoved();
@@ -217,6 +219,21 @@ namespace PVZFusion.IOSPort.Core
                     catch (System.Exception exception)
                     {
                         Debug.LogException(exception, replacedBridge);
+                    }
+
+                    // Detach the old entity's own components and publish its
+                    // Removed lifecycle now, rather than relying on Unity's
+                    // deferred Destroy/OnDestroy timing.
+                    if (replacedEntityHost != null)
+                    {
+                        try
+                        {
+                            replacedEntityHost.NotifyRemoved();
+                        }
+                        catch (System.Exception exception)
+                        {
+                            Debug.LogException(exception, replacedEntityHost);
+                        }
                     }
 
                     try
