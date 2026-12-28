@@ -126,7 +126,7 @@ Editor tests cover shovel death/mode reset, fertilizer handler requirement and s
 - The reconstructed scene generator creates and binds the glove runtime to the board, Main Camera, and EventSystem.
 - Deterministic Editor tests cover grab, preview movement, successful move callback, cancellation, already-grabbed rejection, UI blocking, and required adapter presence.
 
-Important limitation: the port state machine is implemented and source-contract checked, but the native `TryResolvePlantMove`, `PlacementPreview`, `EntityManager.MoveEntity`, SeedLift sound/cooldown, and exact `OnExit` teardown are not yet backed by reconstructed runtime services. No Unity Editor/device execution is claimed.
+Important limitation: the port state machine is implemented and source-contract checked, but the native `TryResolvePlantMove`, `PlacementPreview`, `EntityManager.MovePlant`, SeedLift sound/cooldown, and exact `OnExit` teardown are not yet backed by reconstructed runtime services. No Unity Editor/device execution is claimed.
 
 
 ## Glove move-resolution and placement-preview disassembly (2026-12-28)
@@ -142,7 +142,7 @@ Focused ARM64 ranges were extracted from the original `libil2cpp.so`:
 
 ### Confirmed source eligibility gates
 
-The `TryResolvePlantMove` body rejects null/invalid entities and checks multiple native entity/component conditions before resolving the plant's current board grid. The body reads plant flags at offsets `0x68` and `0x83`, consults the component at `0x20` (including a state value at component offset `0x80`), resolves the current cell through `Board.TryGetGrid` (RVA `0x3EFA230`), and performs additional entity/plant-type resolution. The method also has distinct success/failure paths for plant-type values. These checks show that the previous port-side “same board + live + registered” gate is only a conservative preliminary gate, not exact native move eligibility. The component state and plant-type branches still need complete semantic mapping before claiming parity.
+The `CanMovePlant` body rejects null/invalid entities, checks `GameEntity.dying` at `0x68` and `PlantEntity.isOffGround` at `0x83`, reads the owning Board reference at `GameEntity.board` offset `0x20`, requires `Board.theStatus == InGame` at board offset `0x80`, resolves the source cell through `Board.TryGetGrid` (RVA `0x3EFA230`), and invokes the grid's placement-resolution logic for the plant's current type. This is the source-entity eligibility stage; the destination cell is handled separately by `TryResolvePlantMove`. These checks show that the previous port-side “same board + live + registered” gate is only a conservative preliminary gate, not exact native move eligibility. The component state and plant-type branches still need complete semantic mapping before claiming parity.
 
 ### Confirmed preview path
 
@@ -197,3 +197,5 @@ The native Grid model contains a plant list, terrain type, board reference, and 
 ### Corrected status
 
 The former RVA references 0x3F1B7E8 and 0x3F1BBA8 were assigned incorrect method names in an earlier evidence note. The method map above supersedes those labels. No runtime source was changed on the basis of the old labels; the port-side gate remains explicitly documented as conservative. The next engineering task is to port the grid's layer/occupancy resolver and then the native resolved-entity commit path, rather than adding an unsafe unconditional coordinate move.
+
+The default glove preview and commit paths now reject the source cell as an invalid destination, and the glove dispatcher verifies that its own context still owns the active BoardInput mode. Editor tests cover the same-cell preview/commit rejection. Native multi-layer occupancy, fusion/replacement results, and resolved-entity commit behavior remain unimplemented.
