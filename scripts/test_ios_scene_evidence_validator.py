@@ -23,7 +23,15 @@ class IOSSceneEvidenceValidatorContracts(unittest.TestCase):
             '"BlackMask"', '"CanvasUp"', '"Camera"', '"GameAPP"',
             "StandaloneInputModule", "PVZBoardRuntimeHost", "Animator",
             "UniversalAdditionalCameraData", "CanvasGroup",
-            "new Vector3(5f, -2.5f, -10f)"
+            "new Vector3(5f, -2.5f, -10f)",
+            "ValidateGridConfiguration(board, issues)",
+            "new Vector2Int(10, 5)",
+            'RequireFloat(serialized, "columnWidth", 1f',
+            'RequireFloat(serialized, "rowWidth", 1.2f',
+            "PVZBoardToolInputDispatcher",
+            "PVZGloveInputRuntime",
+            'RequireSerializedReference(toolInput, "board", board',
+            'RequireSerializedReference(gloveInput, "worldCamera"'
         ):
             with self.subTest(token=token):
                 self.assertIn(token, source)
