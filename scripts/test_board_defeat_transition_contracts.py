@@ -51,7 +51,7 @@ require("_dirty.Clear();" in health_runtime and "_plantPool.Clear();" in health_
         "Health display disposal must clear dirty and both view pools")
 require("owner.SetActive(false);" in health_runtime and "DestroyOwnedObject(owner);" in health_runtime,
         "Health display UI parent must be deactivated before destruction")
-require("BindHealthDisplayRuntime" in board and "healthDisplayRuntime.Dispose()" in board,
+require("BindHealthDisplayRuntime" in board and "runtime.Dispose()" in board,
         "Board must bind the concrete HealthDisplay disposal runtime")
 require("BoardDefeatTransition_DisposesBoundHealthDisplayRuntime" in tests,
         "Board defeat must exercise the bound HealthDisplay disposal runtime")

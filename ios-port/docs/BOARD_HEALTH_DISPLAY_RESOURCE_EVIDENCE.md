@@ -32,6 +32,12 @@ The serialized MonoBehaviour inventory contains two `BoardHealthSlider` instance
 
 The matching IL2CPP class is the older/global `BoardHealthSlider : MonoBehaviour` (TypeDefIndex 860), with fields `id`, `zombieType`, `slider`, `targetValue`, and `backImage`; methods include `Awake`, `OnUpdate`, `BackUpdate`, and `UpdateSlider`. These two serialized instances belong to plant prefab GameObjects and must not be mistaken for the NewPVZ Board-owned `BoardHealthDisplay` service. Their field-schema report uses base-header fallback, so instance field values are not fully recovered.
 
+## Concrete view and menu type declarations
+
+The matching IL2CPP dump identifies `NewPVZ.PlantHealthView` as TypeDefIndex 14380, a MonoBehaviour with serialized references to `fillObject` (0x20), `healthFill` Image (0x28), `fillText` TextMeshProUGUI (0x30), and `healthText` TextMeshProUGUI (0x38), plus mode / shown-health state. Its declared methods are `Follow(Transform, PlantType)` RVA `0x3F390C8`, `UpdateText(int,float,float)` RVA `0x3F391A0`, and `Hide()` RVA `0x3F394E4`. The serialized asset inventory does not yet resolve an actual PlantHealthView prefab instance or the BoardHealthDisplay's assigned `plantPrefab` and `zombieFont`; therefore no view prefab or font is wired by assumption.
+
+There are two unrelated classes named `LoseMenu` in the dump. The relevant NewPVZ class used by the NewPVZ UIManager is TypeDefIndex 14361, derives from the NewPVZ `BaseMenu`, has `TheButton restart` at 0x28 and `TheButton mainMenu` at 0x30, and declares `BindBoard(Board)` at RVA `0x3F33E78`. An older global-namespace `LoseMenu` (TypeDefIndex 2683) belongs to a different UI implementation and has a title / BoardStatistics field layout; it must not be substituted for NewPVZ.LoseMenu. The actual UIManager is TypeDefIndex 14233 and maps `MenuType.LoseMenu == 6` to a GameObject prefab through its private `menuPrefabs` dictionary, with a stack of BaseMenu instances. The analyzed serialized asset reports still do not locate that NewPVZ LoseMenu prefab or its button wiring, so the existing port-side menu runtime correctly requires an explicit prefab assignment.
+
 ## UI and LoseMenu asset findings
 
 The same artifact's UI hierarchy report covers 83 UI-related components across scene and shared resources. It resolves 47 Image sprite references. The two BoardHealthSlider MonoBehaviours above are in `resources.assets`; the two unresolved-owner entries are a shared asset component and a TMP font-like resource, not missing scene owners.
