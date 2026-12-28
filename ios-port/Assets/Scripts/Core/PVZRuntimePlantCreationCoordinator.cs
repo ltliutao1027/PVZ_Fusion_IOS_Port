@@ -81,6 +81,13 @@ namespace PVZFusion.IOSPort.Core
                 if (entityHost == null)
                     entityHost = created.AddComponent<PVZPlantEntityRuntimeHost>();
 
+                if (!entityHost.SetPlantType(analysis.ResolvedPlantType))
+                {
+                    error = "New plant host rejected the resolved PlantType.";
+                    Object.Destroy(created);
+                    return false;
+                }
+
                 if (!entityHost.SetGridPosition(
                     analysis.AnalyzedColumn, analysis.AnalyzedRow))
                 {
