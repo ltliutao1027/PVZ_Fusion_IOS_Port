@@ -65,7 +65,8 @@ namespace PVZFusion.IOSPort.Core
             if (IsRemoved || IsDead || (value && IsBeingGrabbed))
                 return false;
             IsBeingGrabbed = value;
-            NativeState82 = value;
+            // NativeState80..82 are separately recovered raw fields; do not
+            // alias the grab flag to an unverified byte offset.
             PublishStateChanged();
             return true;
         }
