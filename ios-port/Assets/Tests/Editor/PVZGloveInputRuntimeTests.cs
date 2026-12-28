@@ -83,7 +83,7 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(PVZGloveInputRuntime.GloveState.HoldingPlant, _glove.State);
             Assert.IsTrue(_plant.IsBeingGrabbed);
 
-            Assert.IsTrue(_glove.HandlePointerMove(new Vector2(60f, 50f)));
+            Assert.IsTrue(_glove.HandlePointerMove(new Vector2(62f, 50f)));
             Assert.AreEqual(PVZGloveInputRuntime.GloveState.PlacementReady, _glove.State);
             Assert.AreEqual(new Vector2Int(6, 2), _glove.PreviewGrid);
 
