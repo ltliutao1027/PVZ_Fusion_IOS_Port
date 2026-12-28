@@ -26,6 +26,24 @@ namespace PVZFusion.IOSPort.Tests
             }
         }
 
+        private sealed class FailAfterRecordBinding : IPVZPlantLifecycleBinding
+        {
+            public bool TryBind(
+                PVZRuntimePlantLifecycleBridge bridge,
+                PVZRuntimePlantAdapter adapter,
+                PVZRuntimePlantRecord record,
+                PVZPlantEntityRuntimeHost entityHost)
+            {
+                Assert.IsTrue(bridge.BindCommittedRecord(adapter, record));
+                return false;
+            }
+
+            public void Detach(PVZRuntimePlantLifecycleBridge bridge)
+            {
+                bridge.DetachWithoutUnregister();
+            }
+        }
+
         private static PVZRuntimePlantAdapter CreateAdapter(
             PVZFusionRecipe[] recipes, out PVZBoardPlantRegistry board)
         {
@@ -197,6 +215,54 @@ namespace PVZFusion.IOSPort.Tests
             {
                 if (instance != null)
                     Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(oldObject);
+                Object.DestroyImmediate(prefab);
+            }
+            Assert.AreEqual(0, adapter.RegisteredPlantCount);
+        }
+
+        [Test]
+        public void TryCommitAndInstantiate_LifecycleBindingFailureRestoresOldRecord()
+        {
+            PVZBoardPlantRegistry board;
+            PVZRuntimePlantAdapter adapter = CreateAdapter(
+                new[] { new PVZFusionRecipe { incoming = 1, existing = 0, result = 1000 } },
+                out board);
+            GameObject oldObject = new GameObject("OldPlantRollbackTarget");
+            GameObject prefab = new GameObject("InjectedFusionPrefabRollback");
+            try
+            {
+                Vector3 position = new Vector3(2.2f, -1.2f, 0f);
+                oldObject.transform.position = position;
+                PVZRuntimePlantLifecycleBridge oldBridge =
+                    oldObject.AddComponent<PVZRuntimePlantLifecycleBridge>();
+                Assert.IsTrue(oldBridge.Initialize(adapter, 0));
+                PVZRuntimePlantRecord previousRecord = oldBridge.Record;
+
+                PVZGridPlacementResult analysis;
+                Assert.IsTrue(adapter.TryAnalyzePlacement(
+                    position, 1, 0, false, false, false, false,
+                    null, false, out analysis));
+                PVZRuntimePlantCreationCoordinator coordinator =
+                    new PVZRuntimePlantCreationCoordinator(
+                        new TestPrefabProvider(prefab, true), adapter,
+                        new FailAfterRecordBinding());
+                GameObject instance;
+                string error;
+                Assert.IsFalse(coordinator.TryCommitAndInstantiate(
+                    position, Quaternion.identity, null, analysis, oldBridge,
+                    out instance, out error));
+                Assert.IsNull(instance);
+                Assert.IsNotEmpty(error);
+                Assert.IsTrue(oldBridge.IsRegistered);
+                Assert.AreSame(previousRecord, oldBridge.Record);
+                Assert.AreSame(previousRecord,
+                    GetOnlyRecord(adapter, previousRecord.Handle));
+                Assert.AreEqual(1, adapter.RegisteredPlantCount);
+                Assert.IsFalse(oldObject == null);
+            }
+            finally
+            {
                 Object.DestroyImmediate(oldObject);
                 Object.DestroyImmediate(prefab);
             }
