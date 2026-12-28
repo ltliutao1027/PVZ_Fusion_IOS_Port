@@ -163,7 +163,8 @@ namespace PVZFusion.IOSPort.Core
         /// </summary>
         public bool TryMovePlantToGrid(PVZPlantEntityRuntimeHost plant, Vector2Int destination)
         {
-            if (!TryResolvePlantMove(plant) || !GridLayout.ContainsGrid(destination.x, destination.y))
+            if (!TryResolvePlantMove(plant) || !plant.IsBeingGrabbed ||
+                !GridLayout.ContainsGrid(destination.x, destination.y))
                 return false;
 
             Vector3 oldPosition = plant.transform.position;
