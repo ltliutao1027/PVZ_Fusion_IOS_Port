@@ -59,6 +59,9 @@ jobs:
       - name: Validate iOS reconstruction scaffold
         run: python3 scripts/validate_ios_scaffold.py
 
+      - name: Verify typed BulletEntity pool contract
+        run: python3 scripts/test_bullet_entity_typed_pool_contract.py
+
       - name: Verify serialized scene reconstruction baseline
         run: python3 scripts/test_scene_reconstruction_baseline.py
 
