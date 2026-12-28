@@ -77,7 +77,10 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
                       "PlaceLayer.Pumpkin", "PlaceLayer.Pot",
                       "PlaceLayer.Fly", "IsMushroom",
                       "plantType >= 8 && plantType <= 15",
-                      "plantType == 24 || plantType == 31 || plantType == 42"):
+                      "plantType == 24 || plantType == 31 || plantType == 42",
+                      "OccupiesCell", "MatchesLayerOccupant",
+                      "MatchesNormalPlantOccupant", "GetFirstSupportLayer",
+                      "GetSecondSupportLayer"):
             self.assertIn(token, source)
 
     def test_native_input_path_separates_hover_and_placement(self):
