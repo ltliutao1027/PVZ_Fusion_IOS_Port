@@ -49,6 +49,15 @@ namespace PVZFusion.IOSPort.Core
                 callback(movementOffset);
         }
 
+        public bool SetBeingGrabbed(bool value)
+        {
+            if (IsRemoved || IsDead || (value && IsBeingGrabbed))
+                return false;
+            IsBeingGrabbed = value;
+            PublishStateChanged();
+            return true;
+        }
+
         public bool SetRuntimeState(
             bool isAsleep,
             bool isWakingUp,
