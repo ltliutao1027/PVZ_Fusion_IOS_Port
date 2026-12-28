@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "scripts/trace_il2cpp_static_data_slot.py"
+      - "scripts/extract_il2cpp_method_bodies.py"
       - ".github/workflows/trace-il2cpp-static-slot.yml"
   workflow_dispatch:
     inputs:
@@ -79,12 +80,25 @@ jobs:
           test -s static-slot-xrefs.txt
           cat static-slot-xrefs.txt
 
+      - name: Extract complete native method bodies
+        run: |
+          python3 -m py_compile scripts/extract_il2cpp_method_bodies.py
+          python3 scripts/extract_il2cpp_method_bodies.py \\
+            --binary "$IL2CPP_BINARY" \\
+            --dump work/il2cpp-dump/dump.cs \\
+            --rva 0x3EF8958 \\
+            --rva 0x3EF9ABC \\
+            --rva 0x3F3F934 \\
+            --output static-slot-method-bodies.txt
+          test -s static-slot-method-bodies.txt
+
       - name: Upload static slot trace report
         uses: actions/upload-artifact@v4
         with:
           name: pvz-il2cpp-static-slot-trace
           path: |
             static-slot-xrefs.txt
+            static-slot-method-bodies.txt
             work/il2cpp-dump/dump.cs
             work/il2cpp-dump/script.json
             work/il2cpp-dump/il2cpp.h
