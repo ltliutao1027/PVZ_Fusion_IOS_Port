@@ -62,6 +62,9 @@ jobs:
       - name: Verify serialized scene reconstruction baseline
         run: python3 scripts/test_scene_reconstruction_baseline.py
 
+      - name: Verify Unity Editor scene evidence validator contracts
+        run: python3 scripts/test_ios_scene_evidence_validator.py
+
       - name: Verify scene transform and component reconstruction evidence
         run: python3 scripts/test_scene_component_reconstruction.py
 
