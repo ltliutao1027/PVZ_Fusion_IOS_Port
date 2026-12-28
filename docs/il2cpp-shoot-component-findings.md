@@ -167,3 +167,19 @@ The focused disassembly also covers `InitComponent` (RVA `0x3F17B98`) and `Handl
 This establishes the event chain more precisely: `ShootComponent` cooldown expiry emits `ReadyToShoot` (2); `ProximityFireRateComponent` receives that notice, validates its cached target against the mine and target lifecycle state, and emits `StartShoot` (3). A separate animation bridge is responsible for the later `AnimShoot` (4) or `AnimShoot2` (17) notices. Do not make `ReadyToShoot` directly instantiate a projectile.
 
 The helper at RVA `0x3EF8908` was initially mislabeled in this document as `Board.GetPositionFromGrid`. The matching declaration dump identifies it as `Board.GetBoundsFromGrid(int theColumn, int theRow) -> Bounds`; the call passes the owner entity's `theColumn` and `theRow`. The earlier label is corrected above. The actual interpolation input is therefore derived from a grid-cell Bounds result, but the exact selected Bounds component and resulting distance interpretation still need to be followed through the ARM64 value flow.
+
+
+## Follow-up: identify Unity object comparison helpers and Bounds output
+
+The helper RVAs used by `GetCooldownRate` were cross-referenced against the matching UnityEngine declarations in `dump.cs` and directly disassembled:
+
+- `0x49833F0` is `UnityEngine.Object.op_Inequality(Object x, Object y)`. In the candidate loop, the call compares the candidate's `board` reference (`ZombieEntity` inherits `GameEntity.board` at offset `0x20`) with the owning mine-side entity's board. A true inequality result skips the candidate. This is an explicit same-Board requirement.
+- `0x49840D4` is `UnityEngine.Object.op_Equality(Object x, Object y)`. The initial call checks the owner-side Board reference against null; a null Board takes the early return path. The later pair of calls checks the selected target and mine-side object references before proceeding to the spatial calculation.
+- `0x3EF8908` is `Board.GetBoundsFromGrid(int theColumn, int theRow) -> Bounds`. The call passes the owning entity's `theColumn` and `theRow`; it does not call `GetPositionFromGrid`.
+- `0x4980798` and `0x498CC50` resolve to `Component.get_transform` and `Transform.get_position`, respectively. The candidate's world-space position is read after the same-row and opposing-team tests.
+
+The returned `Bounds` is written through the ARM64 structure-return buffer. `GetCooldownRate` reads the float at return-structure byte offset `0x0C` (the Bounds `extents.x` member) and doubles it before using it in the interpolation arithmetic. This confirms that the grid-cell horizontal half-extent participates in the calculation. It does not, by itself, settle the meaning of the remaining floating-point register feeding the normalized interpolation; that register's complete provenance must be traced before publishing a final formula.
+
+### Corrected certainty boundary
+
+The following are now directly established: candidate is a live/enabled `ZombieEntity`, not dying, on the same Board, on the opposing Team, and in the same row; candidate world position is read; owner cell Bounds are retrieved; Bounds `extents.x` is used in the subsequent rate calculation. The exact target-list source/order, the meaning of the scalar compared with candidate world X, and the final interpolation numerator remain open. Do not label the chosen target as nearest or assume Euclidean distance until those are proven.
