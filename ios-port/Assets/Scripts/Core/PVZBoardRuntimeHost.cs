@@ -49,6 +49,25 @@ namespace PVZFusion.IOSPort.Core
 
         private readonly List<PVZPlantEntityRuntimeHost> _plantRuntimeEntities =
             new List<PVZPlantEntityRuntimeHost>();
+        private readonly List<PVZBulletEntityRuntimeHost> _bulletEntities =
+            new List<PVZBulletEntityRuntimeHost>();
+
+        public IReadOnlyList<PVZBulletEntityRuntimeHost> BulletEntities
+        {
+            get { return _bulletEntities.AsReadOnly(); }
+        }
+
+        public void RegisterBulletRuntime(PVZBulletEntityRuntimeHost bullet)
+        {
+            if (bullet != null && !_bulletEntities.Contains(bullet))
+                _bulletEntities.Add(bullet);
+        }
+
+        public void UnregisterBulletRuntime(PVZBulletEntityRuntimeHost bullet)
+        {
+            if (bullet != null) _bulletEntities.Remove(bullet);
+        }
+
         private readonly List<PVZZombieEntityRuntimeHost> _zombieEntities =
             new List<PVZZombieEntityRuntimeHost>();
 
@@ -350,6 +369,7 @@ namespace PVZFusion.IOSPort.Core
             DefeatEffects = null;
             _plantRuntimeEntities.Clear();
             _zombieEntities.Clear();
+            _bulletEntities.Clear();
             BoardInput = null;
             GridLayout = null;
             LevelData = null;
