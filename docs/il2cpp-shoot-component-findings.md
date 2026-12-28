@@ -238,3 +238,46 @@ The exact source is therefore the owning Board's `zombies` list (`Board.zombies`
 After the scan, the method checks the cached target and owner Board state, obtains the grid Bounds for the owner entity's column/row through `Board.GetBoundsFromGrid` RVA `0x3EF8908`, and uses `Bounds.extents.x * 2` as the horizontal cell width. The floating-point path uses `accelerationStartCells` and `fullSpeedCells` to form a clamped interpolation fraction from the selected forward X delta normalized by cell width. `fastestInterval` is bounded below by the native global minimum interval at RVA-backed static address `0xCF3F5C`; the chosen interval is bounded against the supplied base interval, then linearly interpolated. The final return is `baseInterval / effectiveInterval`.
 
 The current static-address symbol/name for the global minimum interval has not yet been recovered from managed metadata, so the runtime implementation must expose this as an injected native-profile value rather than hardcode an assumed constant. The exact arithmetic sequence is visible at `0x3F17F44..0x3F17FA0`; preserve the native branch for `fullSpeedCells == accelerationStartCells` (fraction remains zero) and the native clamping behavior.
+
+
+## Follow-up: direct CreateBullet and BulletEntity pool evidence (run 16)
+
+The retained ARM64 disassembly artifact from focused workflow run 16 was inspected directly. It provides the following additional evidence:
+
+### ShootComponent call sites
+
+- `AnimShoot` (RVA `0x3F185F8`) and `AnimShoot2` (RVA `0x3F187C4`) each obtain the owner Board, bullet type, owner row, and the configured `shoot` Transform world position, then call `EntityManager.CreateBullet(Board, BulletType, int, Vector3)` at RVA `0x3F18998`.
+- The primary path reads `bulletType` at `0x2C` and writes `shootDamage` at `0x30` into the created projectile's damage-related component.
+- The secondary path reads `bulletType2` at `0x48`, computes `shootDamage * damageMultiplier` (`0x30 * 0x4C`), and writes that product into the corresponding damage-related component.
+- Both paths then use the created `BulletEntity` and invoke an indirect launch/speed method. The velocity calculation reads `bulletSpeed` at `0x40` and two vector-like values from a runtime/configuration object. Until those runtime object fields and the indirect method slot are identified, the port must not invent a simple horizontal velocity formula.
+- Both paths include null guards around the Board, shoot Transform, factory result, and a subsequent component lookup. Missing required references cause the shot path to return without continuing.
+
+### EntityManager.CreateBullet
+
+The method at RVA `0x3F18998` is not a direct `Instantiate` call. Its instruction flow:
+
+1. Validates the requested Board and resolves the bullet-type-specific object-pool entry through a dictionary lookup.
+2. Acquires a pooled object through a generic pool helper (the exact generic instantiation/helper symbol is not named in the retained declaration dump).
+3. Configures the returned entity's transform/position and board ownership, applies the requested row, and runs the entity's runtime initialization path.
+4. Adds the entity to the Board's managed entity collection, with a write barrier for the managed reference.
+5. Has multiple early exits for missing Board, missing pool/configuration, or null pool result.
+
+The dump declares `EntityManager.bulletPrefabs` as `Dictionary<BulletType, GameObject>` at offset `0x40`. The factory uses a separate pool/configuration path; do not assume that dictionary alone is the complete runtime pool.
+
+### Distinguish the legacy BulletPoolManager
+
+The same metadata dump contains a global-namespace `BulletPoolManager` (TypeDefIndex 2419), with:
+
+- static `Instance`
+- `Dictionary<BulletType, ObjectPool<Bullet>> pools`
+- `Awake`, `CreateBullet`, `GetBullet`, `ReleaseBullet`, and `DestoryBullet`
+
+However, the NewPVZ factory returns `BulletEntity` (TypeDefIndex 14270), whose own declaration has `ObjectPool<BulletEntity> pool` at offset `0x80`. The call site and factory evidence do not establish that NewPVZ.ShootComponent uses the legacy `BulletPoolManager`; these are distinct projectile systems until a direct call edge proves otherwise. Do not wire the NewPVZ shoot adapter to the legacy manager merely because the names are similar.
+
+### NewPVZ.BulletEntity lifecycle contract recovered from metadata
+
+- TypeDefIndex `14270`, inherits `GameEntity`.
+- Fields include `bulletType` (`0x7C`), `pool` (`0x80`), `Rigidbody2D rb` (`0x88`), `applyDirectDamage` (`0x90`), `hitEffects` (`0x98`), `hitTargets` (`0xA0`), `hitCount` (`0xA8`), and `maxHitCount` (`0xAC`).
+- Declared methods include `Awake` (`0x3F0A150`), `InitData` (`0x3F0A1A8`), `Launch(Vector2)` (`0x3F0A21C`), `Acceleration(Vector2)` (`0x3F0A284`), `OnDeath` (`0x3F0A2EC`), and `OnTriggerEnter2D` (`0x3F0A394`).
+
+The metadata establishes the API and object relationships, not the full behavior of these methods. The next pass must disassemble `BulletEntity.Awake/InitData/Launch/OnDeath/OnTriggerEnter2D` and trace the pool's Get/Release call sites before implementing the port-side projectile lifecycle. In particular, the legacy `BulletPoolManager` and NewPVZ `BulletEntity.pool` must remain separate.

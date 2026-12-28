@@ -11,7 +11,7 @@ required = {
     "GridManager", "InputManager", "BoardInput", "InputItem",
     "Input_Planting", "Input_Planting_zombie", "Input_FusionShortcut",
     "FusionShortcut", "Input_Tool", "Input_Glove", "PlacementPreview", "Card",
-    "EntityManager", "Grid", "PlantEntity", "PlantDataAsset",
+    "EntityManager", "Grid", "PlantEntity", "PlantDataAsset", "BulletEntity", "BulletPoolManager",
     "GameEntity", "EntityComponent", "ConditionalPlantComponent", "PlantFusionRecipes", "ResourcesManager",
     "AnimComponent", "MovementComponent", "ProximityFireRateComponent",
     "BoardHealthDisplay", "BoardHealthDisplay.Target", "PlantHealthView",
@@ -50,6 +50,34 @@ private void LoadPlant() { }
 // RVA: 0x244A598 Offset: 0x244A598 VA: 0x244A598
 private void LoadPlant(PlantType thePlantType, string path, string prefabSuffix = "prefab", string previewSuffix = "preview") { }
 }
+
+public class BulletPoolManager : MonoBehaviour
+{
+    // RVA: 0x243A900 Offset: 0x2436900 VA: 0x243A900
+    private void Awake() { }
+    // RVA: 0x243ACDC Offset: 0x2436CDC VA: 0x243ACDC
+    private Bullet CreateBullet(BulletType theBulletType) { }
+    // RVA: 0x243B1A8 Offset: 0x24371A8 VA: 0x24371A8
+    private void GetBullet(Bullet obj) { }
+    // RVA: 0x243B1D4 Offset: 0x24371D4 VA: 0x243B1D4
+    private void ReleaseBullet(Bullet obj) { }
+    // RVA: 0x243B1D8 Offset: 0x24371D8 VA: 0x24371D8
+    private void DestoryBullet(Bullet obj) { }
+}
+public class BulletEntity : GameEntity
+{
+    // RVA: 0x3F0A150 Offset: 0x3F06150 VA: 0x3F0A150
+    protected virtual void Awake() { }
+    // RVA: 0x3F0A1A8 Offset: 0x3F061A8 VA: 0x3F0A1A8
+    public virtual void InitData() { }
+    // RVA: 0x3F0A21C Offset: 0x3F0621C VA: 0x3F0A21C
+    internal virtual void Launch(Vector2 velocity) { }
+    // RVA: 0x3F0A2EC Offset: 0x3F062EC VA: 0x3F0A2EC
+    protected override void OnDeath() { }
+    // RVA: 0x3F0A394 Offset: 0x3F06394 VA: 0x3F0A394
+    protected virtual void OnTriggerEnter2D(Collider2D collision) { }
+}
+
 public class ShootComponent : EntityComponent
 {
 // RVA: 0x3F0C000 Offset: 0x3F08000 VA: 0x3F0C000
@@ -204,7 +232,7 @@ expected = {
     ("ResourcesManager", 0x2440978), ("ResourcesManager", 0x244164C), ("ResourcesManager", 0x244A598),
     ("PlantDataAsset", 0x3EFEB5C), ("PlantDataAsset", 0x3EFEE50),
     ("GameEntity", 0x3F1EBB0), ("GameEntity", 0x3F1ECB8),
-    ("EntityComponent", 0x3F19A9C),
+    ("EntityComponent", 0x3F19A9C),\n    ("BulletPoolManager", 0x243A900), ("BulletPoolManager", 0x243ACDC),\n    ("BulletPoolManager", 0x243B1A8), ("BulletPoolManager", 0x243B1D4),\n    ("BulletPoolManager", 0x243B1D8),\n    ("BulletEntity", 0x3F0A150), ("BulletEntity", 0x3F0A1A8),\n    ("BulletEntity", 0x3F0A21C), ("BulletEntity", 0x3F0A2EC),\n    ("BulletEntity", 0x3F0A394),
     ("AnimComponent", 0x3F0AAF4), ("AnimComponent", 0x3F0AB34),
     ("AnimComponent", 0x3F0AB90), ("AnimComponent", 0x3F0ABE4),
     ("AnimComponent", 0x3F0ABF8),
