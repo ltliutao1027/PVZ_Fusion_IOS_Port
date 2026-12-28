@@ -126,9 +126,13 @@ The `IsMet` body at RVA `0x3EFEAD0` obtains the level-progress context and calls
 - Resource path strings found in the dump are not sufficient proof of `ResourcesManager.LoadPlant` path arguments.
 - Do not invent PlantType component lists, prefab catalog entries, or default serialized values.
 
-## ShootComponent evidence collection scope
+## ShootComponent native evidence and port status
 
-`ShootComponent` remains **Missing** on the port side. The IL2CPP analysis pipeline now explicitly includes this native type in the focused gameplay system map, combat-core method inventory, and declaration-level reference map. These reports can expose its declared fields, method signatures, and static type references when the original dump is available; they do not prove runtime call order or behavior. Do not implement cooldown, target selection, projectile creation, or notice handling until method bodies and relevant serialized configuration are verified.
+`ShootComponent` remains **Missing** as a functional port-side adapter, but its native declaration and Android ARM64 method bodies have now been recovered. See [the focused ShootComponent evidence report](../docs/il2cpp-shoot-component-findings.md).
+
+Verified declaration facts include the `shoot` Transform, `ProximityFireRateComponent` reference, sound and bullet type fields, damage/speed/interval/timer values, manual-cooldown flag, and secondary-shot bullet/damage fields. The native method bodies establish two notice values (`4` and `17`) dispatch to separate animation-shot paths, and `OnUpdate` manages a timer before notifying the owning entity. The focused report records the method RVAs and the observed instruction-level behavior.
+
+This is sufficient to begin a data-backed adapter design, but not to claim complete shooting parity. The native bullet-construction helper at RVA `0x3F18998`, exact notice enum names, proximity-rate semantics, serialized per-plant values, and runtime notice-bus integration still require verification. Do not invent default cooldowns, bullet types, target-selection rules, or sound configuration. Keep the component marked partial/missing until those dependencies are mapped and tested.
 
 ## Next implementation sequence
 
