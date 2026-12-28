@@ -69,7 +69,8 @@
       "path_id": 6,
       "type": "AnimatorController",
       "name": "Camera",
-      "resolution_basis": "Exact path ID candidate with four same-file clip links; generic resolver marked external fileID=2 ambiguous, so this remains a strong candidate, not a definitive resolved link."
+      "resolution_basis": "Resolved exactly: level1 external_references are ordered [globalgamemanagers.assets, sharedassets1.assets, unity default resources, resources.assets]; Unity PPtr fileID=2 is one-based and selects sharedassets1.assets. Exact path_id 6 is AnimatorController Camera. CAMERA_ANIMATOR_STATE_MACHINE.json independently recovers its four states and clip links.",
+      "resolution_status": "resolved"
     },
     "clips": [
       {
@@ -105,7 +106,7 @@
       "Camera",
       "Main Camera"
     ],
-    "next_validation": "Resolve external fileID=2 using the level1 serialized-file externals table and inspect the four clip binding paths before recreating the camera Animator."
+    "next_validation": "Inspect the four Camera animation clips' binding paths and identify the script call sites that write selecting/idle Animator parameters before recreating the controller and assigning it to Main Camera."
   },
   "project_wide_animation_inventory": {
     "animator_controllers": 884,
@@ -132,7 +133,7 @@
   "limitations": [
     "UI inventory spans scene files and shared resources; do not interpret all 83 rows as scene components.",
     "Two null-owner entries are non-scene assets and remain unassociated with scene GameObjects.",
-    "Animator controller external fileID mapping for level1 Animator is ambiguous; Camera controller remains a candidate.",
+    "Camera AnimatorController external fileID=2 is resolved by the level1 externals table to sharedassets1.assets path_id 6; clip binding paths and runtime parameter writers remain pending.",
     "Animation binding inventory is project-wide; do not assign unrelated plant bindings to the Camera controller.",
     "No Prefab instance reconstruction or Unity Editor runtime test is represented."
   ]
