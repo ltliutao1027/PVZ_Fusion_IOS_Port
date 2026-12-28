@@ -100,6 +100,9 @@ jobs:
       - name: Verify Camera Animator four-clip binding inventory
         run: python3 scripts/test_extract_camera_animation_binding_inventory.py
 
+      - name: Verify Camera Animator bool parameter writer evidence
+        run: python3 scripts/test_camera_animator_parameter_writer_evidence.py
+
       - name: Verify NewPVZ BoardInput touch dispatch contract
         run: python3 scripts/test_newpvz_board_input_touch_contract.py
 
