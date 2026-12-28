@@ -44,6 +44,17 @@ Recovered method evidence:
 
 Implementation consequence: a future `PVZAnimComponentRuntime` should be an explicit adapter with Animator binding, notice registration/dispatch integration, and accumulated root-motion state. Merely adding an Animator reference or calling `SetTrigger("shoot")` is not a complete reconstruction. It must be attached before the serialized entity components, as required by `CreateRunTimeData`.
 
+## AnimComponent port adapter status
+
+A dedicated `PVZAnimComponentRuntime` adapter now represents the recovered behaviors that can be implemented without guessing missing native data:
+
+- Resolves an Animator from the owning entity hierarchy during attachment.
+- Exposes an explicit callback for accumulated `OnAnimMove(Vector2)` deltas.
+- Handles native notice value `3` as `StartShoot` and invokes the exact `"shoot"` Animator trigger.
+- Delegates root-motion displacement to the attached `PVZMovementComponentRuntime` after the configured squared-magnitude threshold is met, then clears the accumulator.
+
+The native threshold loaded from static address `0xCF3800` is still unresolved. The adapter therefore has no fabricated default: `ConfigureRootMotionSquaredThreshold` must receive a verified value before root-motion dispatch is active. The current integration tests validate threshold gating and movement delegation with an injected threshold; they do not establish the original game's numeric threshold or full animation-notice dispatcher integration.
+
 ## MovementComponent recovered declaration and behavior
 
 Native declaration at TypeDefIndex 14293:
