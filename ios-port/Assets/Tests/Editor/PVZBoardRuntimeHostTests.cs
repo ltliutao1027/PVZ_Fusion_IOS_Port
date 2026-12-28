@@ -180,7 +180,7 @@ namespace PVZFusion.IOSPort.Tests
         }
 
         [Test]
-        public void BoardHealthDisplayTarget_DetachesNativeSourcesThenHidesViews()
+        public void BoardHealthDisplayTarget_QueuesRefreshAndUnsubscribesOnDispose()
         {
             GameObject entityObject = new GameObject("health-target-entity");
             GameObject targetObject = new GameObject("health-target-runtime");
