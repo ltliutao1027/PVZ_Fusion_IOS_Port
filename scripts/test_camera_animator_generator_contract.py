@@ -56,6 +56,24 @@ class CameraAnimatorGeneratorContracts(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, source)
 
+
+    def test_serialized_camera_evidence_matches_generator_transition_semantics(self):
+        import json
+        evidence = json.loads(EVIDENCE.read_text(encoding="utf-8"))
+        states = {state["name"].split(".")[-1]: state for state in evidence["states"]}
+        self.assertEqual(evidence["counts"]["states"], 4)
+        self.assertEqual(evidence["counts"]["transitions"], 4)
+        self.assertEqual(states["idle"]["transition"]["condition"]["parameter"], "selecting")
+        self.assertFalse(states["idle"]["transition"]["has_exit_time"])
+        self.assertEqual(states["selecting"]["transition"]["condition"]["parameter"], "idle")
+        self.assertFalse(states["selecting"]["transition"]["has_exit_time"])
+        self.assertTrue(states["idleToSelecting"]["transition"]["has_exit_time"])
+        self.assertEqual(states["idleToSelecting"]["transition"]["exit_time"], 1.0)
+        self.assertTrue(states["selectingToIdle"]["transition"]["has_exit_time"])
+        self.assertEqual(states["selectingToIdle"]["transition"]["exit_time"], 1.0)
+        for state in states.values():
+            self.assertEqual(state["transition"]["duration"], 0.0)
+
     def test_state_machine_evidence_mentions_expected_states_and_parameters(self):
         source = EVIDENCE.read_text(encoding="utf-8")
         for token in ('"idle"', '"selecting"', '"idleToSelecting"', '"selectingToIdle"', '"selecting"', '"idle"'):
