@@ -86,6 +86,9 @@ jobs:
       - name: Verify NewPVZ camera and input integration contract
         run: python3 scripts/test_newpvz_camera_input_contract.py
 
+      - name: Verify NewPVZ BoardInput touch dispatch contract
+        run: python3 scripts/test_newpvz_board_input_touch_contract.py
+
       - name: Verify legacy board coordinate mapper contract
         run: python3 scripts/test_legacy_board_coordinate_mapper.py
 
