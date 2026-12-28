@@ -69,7 +69,8 @@ namespace PVZFusion.IOSPort.Core
 
         public bool HandlePointerClick(Vector2 screenPosition)
         {
-            if (board == null || board.BoardInput == null || TargetResolver == null ||
+            if (board == null || board.BoardInput == null ||
+                (TargetResolver == null && board == null) ||
                 worldCamera == null || IsPointerOverBlockingUI(screenPosition))
                 return false;
 
@@ -81,7 +82,11 @@ namespace PVZFusion.IOSPort.Core
             if (!board.TryGetGridFromScreenPoint(worldCamera, screenPosition, out cell))
                 return false;
 
-            PVZPlantEntityRuntimeHost plant = TargetResolver(cell);
+            PVZPlantEntityRuntimeHost plant;
+            if (TargetResolver != null)
+                plant = TargetResolver(cell);
+            else if (!board.TryGetPlantAtCell(cell.x, cell.y, out plant))
+                return false;
             if (!IsValidPlantTarget(plant))
                 return false;
 
