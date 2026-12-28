@@ -281,3 +281,38 @@ However, the NewPVZ factory returns `BulletEntity` (TypeDefIndex 14270), whose o
 - Declared methods include `Awake` (`0x3F0A150`), `InitData` (`0x3F0A1A8`), `Launch(Vector2)` (`0x3F0A21C`), `Acceleration(Vector2)` (`0x3F0A284`), `OnDeath` (`0x3F0A2EC`), and `OnTriggerEnter2D` (`0x3F0A394`).
 
 The metadata establishes the API and object relationships, not the full behavior of these methods. The next pass must disassemble `BulletEntity.Awake/InitData/Launch/OnDeath/OnTriggerEnter2D` and trace the pool's Get/Release call sites before implementing the port-side projectile lifecycle. In particular, the legacy `BulletPoolManager` and NewPVZ `BulletEntity.pool` must remain separate.
+
+
+## Follow-up: BulletEntity native lifecycle and hit processing (run 18)
+
+Focused workflow run 18 completed successfully and its `pvz-gameplay-plant-runtime-native-disassembly` artifact was inspected. The retained ARM64 instructions now establish the following behavior for NewPVZ `BulletEntity` (TypeDefIndex 14270):
+
+### Initialization and motion fields
+
+- `Awake` (RVA `0x3F0A150`) obtains a `Rigidbody2D` and stores it at `0x88`; it also initializes the base GameEntity/component relationship through the observed helper call.
+- `InitData` (RVA `0x3F0A1A8`) calls `ResetHits` (RVA `0x3F0A1C0`) and clears the inherited dying flag at `0x68`.
+- `ResetHits` clears `hitCount` at `0xA8`; if `hitTargets` at `0xA0` exists, it clears that set as well. This is important when a pooled projectile is reused.
+- `Launch(Vector2)` (RVA `0x3F0A21C`) stores the supplied two-float vector at object offset `0x24`; `Acceleration(Vector2)` (RVA `0x3F0A284`) stores its vector at offset `0x2C`. Both access the cached rigidbody through a helper before writing the vector fields. The arguments are actual Vector2 values; do not substitute a scalar speed or infer a direction formula from these setters alone.
+
+### Death and pool release
+
+- `OnDeath` (RVA `0x3F0A2EC`) clears the hit-target set when present.
+- It then reads the owning Board from inherited `GameEntity.board` (offset `0x20`) and calls the Board-side removal path with this entity. The call is visible at `0x3F0A360..0x3F0A368` (target RVA `0x3AF9C70`).
+- Finally it reads the projectile's own `ObjectPool<BulletEntity>` field (offset `0x80`) and invokes the pool release path (target RVA `0x2DC6738`) when non-null.
+- This is direct evidence that NewPVZ projectile cleanup is Board removal plus its own typed pool release. It is not a call to the global legacy `BulletPoolManager`.
+
+### Collision and damage path
+
+- `OnTriggerEnter2D(Collider2D)` (RVA `0x3F0A394`) first rejects collisions when the entity is dying (offset `0x68`), its current hit count (offset `0xA8`) has reached `maxHitCount` (offset `0xAC`), or its inherited owner/board/team checks fail.
+- The collision target is resolved to a `GameEntity`. The method checks that the target is not dying, belongs to the same Board (both entities' Board references are at offset `0x20`), is on a different Team (offset `0x38`), and is not already in the projectile's `hitTargets` set. It also checks row compatibility using `theRow` at offset `0x2C`; the exact helper semantics for special-row cases still need a named managed-method mapping.
+- If accepted, the target is added to `hitTargets`, `hitCount` increments, and the target damage routine is called at RVA `0x3EFDF10`. Thus repeated overlap with the same target is suppressed, and the configured maximum hit count is enforced.
+- When `applyDirectDamage` (offset `0x90`) is enabled, an additional direct-damage helper path at RVA `0x3F0A7BC` is invoked with the collision/damage context. Keep this separate from the regular entity damage call until the helper's exact signature is mapped.
+- Configured `hitEffects` (offset `0x98`) are iterated and invoked through a virtual effect method. The method also checks whether the hit limit has been reached and dispatches the virtual `OnHitLimitReached` path (RVA `0x3F0AA38`); the exact base behavior is the next target to inspect.
+
+### Pool-system distinction confirmed
+
+The metadata identifies the global `BulletPoolManager` (TypeDefIndex 2419) as `Dictionary<BulletType, ObjectPool<Bullet>>`, with methods operating on the legacy `Bullet` type. Its native methods at `0x243A900` and `0x243ACDC..0x243B1D8` are a separate legacy implementation. NewPVZ `BulletEntity` instead owns `ObjectPool<BulletEntity>` at `0x80`, and its own `OnDeath` releases through that field. Do not connect these systems together.
+
+### Implementation implications and remaining evidence
+
+The native lifecycle contract is now sufficiently clear to design a pooled bullet runtime around: reset hit state on acquisition; store velocity and acceleration as Vector2; enforce same-Board/opposing-Team/row-compatible target filtering; track unique hit targets and max hit count; dispatch regular damage, optional direct damage, and hit effects; remove from Board and release through the entity's own pool on death. However, the precise ShootComponent velocity calculation and `OnHitLimitReached` base behavior remain unresolved. Those must be recovered before implementing the full Shoot adapter; do not guess the launch vector or assume every projectile dies immediately at the hit limit.
