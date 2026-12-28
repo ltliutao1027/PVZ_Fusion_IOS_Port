@@ -63,9 +63,20 @@ Confirmed from `Follow`: it reads the supplied anchor Transform position, applie
 
 Confirmed from `Hide`: it resets the mode field at offset `0x40`, checks the relevant object references / active state, and deactivates the associated view object. This supports the previously recovered Target.Detach-then-Hide lifecycle.
 
+### Additional instruction-level findings from Flush and UpdateText
+
+A closer pass through the instruction ranges refines the earlier summary:
+
+- `BoardHealthDisplay.Flush` first compares the current canvas matrix against its cached matrix and updates the cache when it changes. It then traverses its dirty-target collection, processes target entries through the target refresh routine, and clears the dirty list/version at the end of the pass. It also contains board/canvas and target validity checks before updating views. This confirms the native dirty collection is consumed as part of Flush, rather than being an indefinitely retained queue.
+- `PlantHealthView.UpdateText` changes visibility only when the requested mode changes: mode 2 controls `fillObject`, and mode 1 controls `healthText`; the other view is hidden for the opposite mode. The mode is cached at offset `0x40`.
+- For mode 2, it computes `current / maximum`, applies lower/upper bounds, and invokes Image.fillAmount. Division edge cases and comparison branches are present in native code; a port should preserve safe zero/invalid handling rather than assume an ordinary positive denominator.
+- It converts current and maximum to integer display/cache values with ARM64 `FCVTPS` (round toward +infinity), stores them in `shownHealth` / `shownMaxHealth` at offsets `0x44` / `0x48`, and avoids redundant TMP updates when the relevant values are unchanged.
+- For the text path, when current and maximum compare equal, the native body calls a one-value TMP SetText overload; otherwise it calls a two-value overload. This indicates distinct formatting templates/overloads, but the actual string template and localization data still need resolution.
+- `PlantHealthView.Follow` resolves the supplied PlantType through a native helper and compares the result with enum value 2. That comparison selects a serialized float constant versus 1.0 as a multiplier before applying the position offset. The referenced constants and enum semantic mapping still need symbol/resource resolution; do not substitute guessed world-space offsets.
+
 The target-side `UpdateHealthText` body is also present and reads target component state before dispatching into the display update path. The complete native call graph and field-to-component interpretation still need a focused pass. The real serialized PlantHealthView prefab, font, TMP object references, and UI parent assignment remain unresolved; therefore this evidence does not yet constitute a wired renderer.
 
-The native methods are now available for analysis, correcting the earlier statement in this document that their bodies were absent. Visual refresh, view pooling/reuse, anchor following integration, and real prefab/font binding remain open tasks.
+The native methods are now available for analysis, correcting the earlier statement in this document that their bodies were absent. The owner also now rejects dirty notifications for targets no longer present in its registry, preventing a consumer that unregisters during Refresh and then declines the refresh from re-queuing a detached target. Visual refresh, view pooling/reuse, anchor following integration, and real prefab/font binding remain open tasks.
 
 ## Next evidence required
 
