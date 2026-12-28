@@ -61,7 +61,7 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
     def test_touch_contract_preserves_independent_modes_and_plane_uncertainty(self):
         source = CONTRACT.read_text(encoding="utf-8")
         for phrase in ("Planting_zombie", "FusionShortcut", "Shovel", "Glove",
-                       "Fertilizer", "cached board plane", "does not yet implement"):
+                       "Fertilizer", "cached board plane", "remain unimplemented", "partial Shovel/Fertilizer"):
             self.assertIn(phrase, source)
 
 if __name__ == "__main__":
