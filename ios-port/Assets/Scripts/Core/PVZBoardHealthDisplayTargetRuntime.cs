@@ -77,8 +77,9 @@ namespace PVZFusion.IOSPort.Core
 
         public void Hide()
         {
-            if (_plantView != null) _plantView.Hide();
-            if (zombieText != null && zombieText.activeSelf)
+            if (_plantView != null && plantViewAdapter != null && plantViewAdapter.gameObject.activeInHierarchy)
+                _plantView.Hide();
+            if (zombieText != null && zombieText.activeInHierarchy)
                 zombieText.SetActive(false);
         }
 

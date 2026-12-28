@@ -58,8 +58,10 @@ require("_health.Changed += OnSourceChanged" in target_runtime and "_health.Chan
         "Health target must subscribe and unsubscribe the Health Changed event")
 require("_armor.Changed -= OnSourceChanged" in target_runtime and "_shield.Changed -= OnSourceChanged" in target_runtime and "_plant.Moved -= OnPlantMoved" in target_runtime,
         "Health target must detach armor, shield, and plant movement events")
-require("target.Detach();" in target_runtime and "target.Hide();" in health_runtime,
+require("target.Detach();" in health_runtime and "target.Hide();" in health_runtime,
         "Target teardown must detach event sources before hiding visuals")
+require(health_runtime.index("target.Detach();") < health_runtime.index("target.Hide();"),
+        "Health display owner must detach targets before hiding their visuals")
 require("BoardHealthDisplayTarget_DetachesNativeSourcesThenHidesViews" in tests,
         "Concrete health target event teardown integration test is missing")
 require("BoardDefeatTransition_DisposesBoundHealthDisplayRuntime" in tests,
