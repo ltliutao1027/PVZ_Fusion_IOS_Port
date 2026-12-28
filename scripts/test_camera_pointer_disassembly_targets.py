@@ -119,6 +119,13 @@ public class EntityManager // TypeDefIndex: 14314
 // RVA: 0x3F18998 Offset: 0x3F14998 VA: 0x3F18998
 public BulletEntity CreateBullet(Board board, BulletType bulletType, int theRow, Vector3 position) { }
 }
+public class ObjectPool<T>
+{
+// RVA: 0x3F20000 Offset: 0x3F20000 VA: 0x3F20000
+public T Get() { }
+// RVA: 0x3F20040 Offset: 0x3F20040 VA: 0x3F20040
+public void Release(T item) { }
+}
 public class PlantDataAsset // TypeDefIndex: 14245
 {
 // RVA: 0x3EFEB5C Offset: 0x3EFEB5C VA: 0x3EFEB5C
@@ -231,6 +238,8 @@ expected = {
     ("Input_Glove", 0x3F3DD08), ("PlacementPreview", 0x3F3A568),
     ("ResourcesManager", 0x2440978), ("ResourcesManager", 0x244164C), ("ResourcesManager", 0x244A598),
     ("PlantDataAsset", 0x3EFEB5C), ("PlantDataAsset", 0x3EFEE50),
+    ("EntityManager", 0x3F18998),
+    ("ObjectPool", 0x3F20000), ("ObjectPool", 0x3F20040),
     ("GameEntity", 0x3F1EBB0), ("GameEntity", 0x3F1ECB8),
     ("EntityComponent", 0x3F19A9C),
     ("BulletPoolManager", 0x243A900), ("BulletPoolManager", 0x243ACDC),
