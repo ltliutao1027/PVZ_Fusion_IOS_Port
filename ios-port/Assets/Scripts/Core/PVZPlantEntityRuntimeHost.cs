@@ -60,8 +60,8 @@ namespace PVZFusion.IOSPort.Core
             int destinationRow)
         {
             if (target == null || target == this || IsRemoved || IsDead ||
-                target.IsRemoved || target.IsDead || Board == null ||
-                (target.Board != null && target.Board != Board) ||
+                target.IsRemoved || target.IsDead ||
+                (Board != null && target.Board != null && target.Board != Board) ||
                 resolvedPlantType < 0 || destinationColumn < 0 ||
                 destinationRow < 0 || target.IsBeingGrabbed)
                 return false;
