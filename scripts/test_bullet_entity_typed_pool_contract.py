@@ -33,7 +33,7 @@ checks={
 "factory activates after launch":factory.index("acquired.Launch(") < factory.index("acquired.ActivateForSpawn()"),
 "factory activates after acceleration":factory.index("acquired.SetAcceleration(") < factory.index("acquired.ActivateForSpawn()"),
 "pool deactivates on release":"bullet.gameObject.SetActive(false)" in backend,
-"staging object created before initialized pool maps":"GameObject staging = new GameObject("BulletEntityInactiveStaging")" in backend}
+"staging object created before initialized pool maps":'GameObject staging = new GameObject("BulletEntityInactiveStaging")' in backend}
 failed=[k for k,v in checks.items() if not v]
 if failed: raise SystemExit("FAIL: "+", ".join(failed))
 print("PASS: typed BulletEntity pool static contract (%d checks)"%len(checks))
