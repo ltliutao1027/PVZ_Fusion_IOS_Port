@@ -97,3 +97,16 @@ The focused artifact also contains the Board TypeDefIndex 846 declaration and th
 - `Board.GetPlane()`: RVA `0x21863F0`.
 
 In the native GetPlane body, the method clears/rebuilds the `plane` and `planeRoof` collections and accesses the `background` object while discovering scene components. This makes the Board plane/roof Transform collections and background hierarchy the next concrete scene-data targets to inspect. It does **not yet prove** that either Transform collection directly supplies the cached `UnityEngine.Plane` coefficients used by GridManager; keep that relationship unconfirmed until the relevant transform-to-plane construction and assignment are traced.
+
+### Native static-reference trace refinement (ARM64 artifact 17985331401)
+
+A second pass over the full `TryGetGridFromScreenPoint` body confirms that the cached plane coefficients are not loaded from a `GridManager` instance field:
+
+- The method begins with an IL2CPP class-initialization guard associated with a static storage slot at image-relative address `0x4E7B6C0`.
+- The plane-related coefficient path separately checks a one-time initialization byte and then loads a static object reference through image-relative slot `0x4E7B918`.
+- It dereferences that object and reads a vector-like triplet from an object region at offset `0xB8`; a related fallback/normalization branch references the same static slot.
+- The resulting three coefficients feed the ray/plane denominator and numerator arithmetic; the fourth plane coefficient is carried in the stack-local plane representation built earlier in the method.
+
+These are useful native data-flow anchors, but the dump does not yet map `0x4E7B918` to a managed declaring type/field name or to a specific serialized scene component. Do not label it as `Board.plane`, `Board.background`, a Transform, or any other concrete owner without resolving the IL2CPP static-field metadata and its initialization path. The managed `NewPVZ.GridManager` declaration still contains no Plane field, and the legacy global `Board.GetPlane()` remains unrelated evidence until a direct reference is established.
+
+Next reverse-engineering step: map the static storage slot back to the IL2CPP type/field using the binary's global metadata and registration tables, then follow its initializer to the scene object or transform that supplies the coefficients. Only after that mapping should the iOS scene adapter own/cache the plane.
