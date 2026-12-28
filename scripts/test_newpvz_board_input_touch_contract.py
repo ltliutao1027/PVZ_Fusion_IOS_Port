@@ -76,8 +76,10 @@ class NewPVZBoardInputTouchContractTests(unittest.TestCase):
                       "PlaceLayer.LilyPad", "PlaceLayer.Water",
                       "PlaceLayer.Pumpkin", "PlaceLayer.Pot",
                       "PlaceLayer.Fly", "IsMushroom",
-                      "plantType >= 8 && plantType <= 15",
-                      "plantType == 24 || plantType == 31 || plantType == 42",
+                      "case 8:", "case 9:", "case 10:", "case 12:",
+                      "case 13:", "case 14:", "case 15:",
+                      "case 24:", "case 31:", "case 42:", "default:",
+                      "GraveBuster (11) is explicitly excluded.",
                       "OccupiesCell", "MatchesLayerOccupant",
                       "MatchesNormalPlantOccupant", "GetFirstSupportLayer",
                       "GetSecondSupportLayer"):
