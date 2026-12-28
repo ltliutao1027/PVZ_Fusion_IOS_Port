@@ -18,7 +18,7 @@ targets = {
     "GameManager", "SpatialGrid2D", "PlantType", "ZombieType", "BulletType",
     "LevelType", "DamageType", "Layer", "BoxType", "SceneType", "GameMode",
     "ArmorType", "Team", "Board", "BoardManager", "BoardEntity",
-    "Shooter", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity",
+    "Shooter", "ShootComponent", "IDamageable", "BulletHelper", "PlantEntity", "ZombieEntity",
     "SpawnData", "Sun", "SunManager", "PlantManager", "ZombieManager",
     "LevelManager", "SeedChooser", "SeedBank", "InGameUI", "HealthSlider",
     "EffectManager", "PlantEffect", "ZombieEffect", "PlantData", "ZombieData",

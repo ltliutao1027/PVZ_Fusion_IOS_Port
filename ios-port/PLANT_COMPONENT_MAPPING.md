@@ -126,6 +126,10 @@ The `IsMet` body at RVA `0x3EFEAD0` obtains the level-progress context and calls
 - Resource path strings found in the dump are not sufficient proof of `ResourcesManager.LoadPlant` path arguments.
 - Do not invent PlantType component lists, prefab catalog entries, or default serialized values.
 
+## ShootComponent evidence collection scope
+
+`ShootComponent` remains **Missing** on the port side. The IL2CPP analysis pipeline now explicitly includes this native type in the focused gameplay system map, combat-core method inventory, and declaration-level reference map. These reports can expose its declared fields, method signatures, and static type references when the original dump is available; they do not prove runtime call order or behavior. Do not implement cooldown, target selection, projectile creation, or notice handling until method bodies and relevant serialized configuration are verified.
+
 ## Next implementation sequence
 
 1. Recover exact field declarations for every concrete native component and build explicit DTOs/adapters.

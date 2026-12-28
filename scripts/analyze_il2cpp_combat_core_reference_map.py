@@ -20,7 +20,7 @@ entrypoints = load(ENTRYPOINTS)
 combat = load(COMBAT)
 
 core_types = {
-    "Plant", "Bullet", "Zombie", "Shooter", "IDamageable", "PlantEntity",
+    "Plant", "Bullet", "Zombie", "Shooter", "ShootComponent", "IDamageable", "PlantEntity",
     "ZombieEntity", "PlantManager", "ZombieManager", "PlantFactory",
     "ZombieFactory", "Board", "BoardSpawner", "GridSystem", "PlantFusionRecipes",
     "InGameUI", "Card", "EffectManager", "BulletHelper", "PlantDevelopData",

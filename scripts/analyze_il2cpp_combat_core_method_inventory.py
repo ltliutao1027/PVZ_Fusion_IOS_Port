@@ -10,7 +10,7 @@ if not SOURCE.exists():
 data = json.loads(SOURCE.read_text(encoding="utf-8"))
 CORE = [
     "Board", "BoardSpawner", "Plant", "PlantEntity", "PlantData", "PlantFactory",
-    "PlantManager", "Shooter", "Bullet", "BulletHelper", "Zombie", "ZombieEntity",
+    "PlantManager", "Shooter", "ShootComponent", "Bullet", "BulletHelper", "Zombie", "ZombieEntity",
     "ZombieData", "ZombieFactory", "ZombieManager", "IDamageable", "Damageable",
     "DamageData", "InGameUI", "Card", "PlantFusionRecipes",
 ]
