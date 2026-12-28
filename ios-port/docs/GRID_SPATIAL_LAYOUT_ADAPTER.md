@@ -199,3 +199,24 @@ The scene reconstruction artifact identifies the NewPVZ `GridManager` MonoBehavi
 Implementation update: `PVZGridScreenProjection` now constructs `new Plane(Vector3.forward, layout.GridStart)` internally, retaining pixelRect rejection, camera ray projection, positive intersection distance, and world-to-grid conversion. Its static contract test now checks this recovered plane definition. Repository validation workflow run #559 passed, including the NewPVZ screen projection contract.
 
 Next task: recover the `level1` GridManager MonoBehaviour raw serialized payload with a parser path that can read its 196-byte field layout, or recover its field values from the original Unity scene bundle. Do not substitute constructor defaults for serialized values. Once those values are recovered, wire the projection adapter into the board input path and add a deterministic test for a non-zero gridStart/Z plane.
+
+
+### NewPVZ level1 GridManager serialized values recovered (2026-12-28)
+
+The focused raw-payload workflow completed successfully (run #1, artifact `18017664834`). It exported the full 196-byte MonoBehaviour payload for `level1/GameAPP`, component path ID 24. The IL2CPP bridge confirms the script identity is `NewPVZ.GridManager` (TypeDefIndex 14218). Although UnityPy's typetree read had been marked `read_check_disabled`, `get_raw_data()` returned the complete 196 bytes; the payload was decoded in declaration order against the matched field schema.
+
+Actual serialized board configuration:
+- `gridStart = (0, 0, 0)`
+- `columnDirection = (1, 0, 0)`
+- `rowDirection = (0, -1, 0)`
+- `gridSize = (10, 5)`
+- `columnWidth = 1.0`
+- `rowWidth = 1.2`
+- `showGrid = true`
+- `gridLineWidth = 0.0`
+
+The serialized `groundView` and `mapPrefab` PPtrs are also preserved in the decoded record. All serialized values and raw offsets are recorded in `ios-port/docs/NEWPVZ_GRIDMANAGER_LEVEL1_SERIALIZED.json`.
+
+The port now carries these settings into `PVZBoardRuntimeHost` as serialized configuration. The host builds `PVZGridSpatialLayout` during Awake and exposes `TryGetGridFromScreenPoint`; the evidence-based scene shell generator configures the same 10×5, 1×1.2 layout. Editor tests now cover the recovered first/last cell centers, edge rejection, camera ray projection onto Z=0, and the board-host integration. Static repository validation is being run for these changes.
+
+This resolves the prior scene-data blocker: constructor defaults are no longer being substituted for the original scene's actual grid settings.
