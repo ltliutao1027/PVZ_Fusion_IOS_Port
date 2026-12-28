@@ -29,6 +29,41 @@ namespace PVZFusion.IOSPort.Tests
             Assert.AreEqual(expected, PVZPlantPlacementRules.GetColumnSpan(plantType));
         }
 
+        [Test]
+        public void OccupiesCell_RejectsMissingDyingAndOffGroundPlants()
+        {
+            Assert.IsFalse(PVZPlantPlacementRules.OccupiesCell(false, false, false));
+            Assert.IsFalse(PVZPlantPlacementRules.OccupiesCell(true, true, false));
+            Assert.IsFalse(PVZPlantPlacementRules.OccupiesCell(true, false, true));
+            Assert.IsTrue(PVZPlantPlacementRules.OccupiesCell(true, false, false));
+        }
+
+        [Test]
+        public void LayerOccupant_ExcludesIgnoredMovingAndNonOccupyingEntities()
+        {
+            Assert.IsTrue(PVZPlantPlacementRules.MatchesLayerOccupant(
+                30, 2, false, false, true, false, false));
+            Assert.IsFalse(PVZPlantPlacementRules.MatchesLayerOccupant(
+                30, 2, true, false, true, false, false));
+            Assert.IsFalse(PVZPlantPlacementRules.MatchesLayerOccupant(
+                30, 2, false, true, true, false, false));
+            Assert.IsFalse(PVZPlantPlacementRules.MatchesLayerOccupant(
+                30, 2, false, false, true, true, false));
+        }
+
+        [Test]
+        public void NormalAndSupportLayers_MatchNativeLayerFilters()
+        {
+            Assert.IsTrue(PVZPlantPlacementRules.MatchesNormalPlantOccupant(
+                0, false, false, true, false, false));
+            Assert.IsTrue(PVZPlantPlacementRules.MatchesNormalPlantOccupant(
+                24, false, false, true, false, false));
+            Assert.IsFalse(PVZPlantPlacementRules.MatchesNormalPlantOccupant(
+                30, false, false, true, false, false));
+            Assert.AreEqual(5, PVZPlantPlacementRules.GetFirstSupportLayer());
+            Assert.AreEqual(3, PVZPlantPlacementRules.GetSecondSupportLayer());
+        }
+
         [TestCase(8)]
         [TestCase(11)]
         [TestCase(12)]
