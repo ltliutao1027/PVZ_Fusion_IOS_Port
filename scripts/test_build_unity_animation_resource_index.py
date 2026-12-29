@@ -22,7 +22,7 @@ class ResourceIndexTests(unittest.TestCase):
                 mod.ATLAS: {"atlas_reports": [{"file": "atlas.json", "name": "Atlas", "sprite_entries": [{"index": 0, "sprite_name": "Same", "packed_sprite_entry": {"m_Collection": "b.assets", "m_PathID": 2}}]}]},
                 mod.ATLAS_CROPS: {"sprite_records": [{"atlas_file": "atlas.json", "sprite_index": 0, "status": "cropped", "output_file": "atlas.png"}]},
                 mod.PPTR: {"clips": [{"clip_key": ["c.assets", 3], "clip_name": "clip", "streamed_pptr_curves": [{"keyframes": [{"time": 0, "mapping_index": 0, "sprite_key": ["z.assets", 99], "sprite_name": "Same", "resolution": "same-file"}]}]}]},
-                mod.BINDINGS: {"rows": []},
+                mod.BINDINGS: {"rows": [{"clip_key": ["c.assets", 3], "controller_name": "ZombieController", "state_name": "Walk", "animator_path_id": "42", "animator_game_object_name": "Zombie", "hierarchy_coverage": 0.75, "generic_binding_index": 4, "path_hash": 123, "candidate_relative_paths": ["Root/Body"], "candidate_component_types": ["SpriteRenderer"], "mapping_index": 0, "initial_sprite_name": "Same", "initial_sprite_object_key": ["z.assets", 99], "initial_frame_indices": {"0": [0]}, "initial_resolution": "same-file"}]},
                 mod.STATES: {"controllers": []},
             }
             for path, data in payloads.items():
@@ -36,6 +36,12 @@ class ResourceIndexTests(unittest.TestCase):
             self.assertEqual(report["summary"]["animated_sprite_objects_without_crop"], 1)
             self.assertEqual(report["summary"]["animated_sprite_objects_with_crop"], 0)
             self.assertEqual(report["clips"][0]["sprite_objects"][0]["assets"], [])
+            evidence = report["clips"][0]["binding_evidence"][0]
+            self.assertEqual(evidence["candidate_relative_paths"], ["Root/Body"])
+            self.assertEqual(evidence["candidate_component_types"], ["SpriteRenderer"])
+            self.assertEqual(evidence["generic_binding_index"], 4)
+            self.assertEqual(evidence["initial_sprite_object_key"], ["z.assets", "99"])
+            self.assertEqual(evidence["initial_frame_indices"], {"0": [0]})
 
 
 if __name__ == "__main__":
