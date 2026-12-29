@@ -91,6 +91,7 @@ namespace PVZFusion.IOSPort.Editor
         public int mapping_index;
         public string initial_sprite_name;
         public string[] initial_sprite_object_key;
+        public string initial_frame_indices_json;
         public string initial_resolution;
     }
 
@@ -201,7 +202,7 @@ namespace PVZFusion.IOSPort.Editor
             }
 
             StringBuilder csv = new StringBuilder();
-            csv.AppendLine("clip_name,controller,state,animator_path_id,animator_game_object_name,hierarchy_coverage,generic_binding_index,path_hash,candidate_relative_paths,candidate_component_types,mapping_index,initial_sprite_name,initial_sprite_collection,initial_sprite_path_id,initial_resolution");
+            csv.AppendLine("clip_name,controller,state,animator_path_id,animator_game_object_name,hierarchy_coverage,generic_binding_index,path_hash,candidate_relative_paths,candidate_component_types,mapping_index,initial_sprite_name,initial_sprite_collection,initial_sprite_path_id,initial_resolution,initial_frame_indices_json");
             foreach (UnityAnimationResourceIndexClip clip in document.clips)
             {
                 if (clip.binding_evidence == null) continue;
@@ -220,7 +221,7 @@ namespace PVZFusion.IOSPort.Editor
                         Csv(string.Join(";", evidence.candidate_component_types ?? new string[0])) + "," +
                         evidence.mapping_index.ToString(CultureInfo.InvariantCulture) + "," +
                         Csv(evidence.initial_sprite_name) + "," + Csv(spriteCollection) + "," +
-                        Csv(spritePathId) + "," + Csv(evidence.initial_resolution));
+                        Csv(spritePathId) + "," + Csv(evidence.initial_resolution) + "," + Csv(evidence.initial_frame_indices_json));
                 }
             }
 
