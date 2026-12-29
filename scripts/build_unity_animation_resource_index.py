@@ -148,6 +148,30 @@ def build_index():
     atlas_count = sum(len(v) for v in atlas_by_sprite.values())
     all_keys = set(direct_by_sprite) | set(atlas_by_sprite)
     matched = sum(1 for k in sprite_key_counts if k in all_keys)
+    # Explain coverage gaps per unique animated Sprite identity instead of
+    # collapsing every missing crop into one undifferentiated number.
+    crop_status_counts = Counter()
+    for sprite_id in sprite_key_counts:
+        linked_assets = []
+        linked_assets.extend(direct_by_sprite.get(sprite_id, []))
+        linked_assets.extend(atlas_by_sprite.get(sprite_id, []))
+        if not linked_assets:
+            crop_status_counts["no_crop_link"] += 1
+            continue
+        crop_files = []
+        for asset in linked_assets:
+            if asset.get("kind") == "atlas":
+                crop_status = asset.get("crop_status")
+                crop_file = asset.get("crop_file")
+            else:
+                crop_status = asset.get("status")
+                crop_file = asset.get("output_file") if crop_status == "cropped_direct_texture" else None
+            if crop_file:
+                crop_files.append(crop_file)
+            else:
+                crop_status_counts[str(crop_status or "crop_status_missing")] += 1
+        if crop_files:
+            crop_status_counts["has_crop"] += 1
     report = {
         "schema_version": 1,
         "identity_policy": "Exact serialized Sprite object identity (normalized collection + PathID); no name-only joins.",
@@ -156,7 +180,7 @@ def build_index():
             "streamed_sprite_keyframe_count": sum(len(c["keyframes"]) for c in clip_rows.values()),
             "unique_animated_sprite_object_count": len(sprite_key_counts),
             "animated_sprite_objects_with_crop": matched,
-            "animated_sprite_objects_without_crop": len(sprite_key_counts) - matched,
+            "animated_sprite_objects_without_crop": len(sprite_key_counts) - matched,\n            "animated_sprite_crop_status_counts": dict(sorted(crop_status_counts.items())),
             "direct_sprite_crop_records": direct_count,
             "exact_atlas_sprite_crop_records": atlas_count,
             "binding_evidence_rows": len(binding_rows),
