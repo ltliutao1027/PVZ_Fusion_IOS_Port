@@ -35,6 +35,15 @@ def ref_key(value):
                 value.get("m_PathID", value.get("path_id"))))
 
 
+def atlas_crop_is_usable(crop):
+    """Both rectangle and tight-mesh atlas crops produce usable PNG files."""
+    return bool(
+        isinstance(crop, dict)
+        and crop.get("status") in ("cropped", "cropped_tight_mesh")
+        and crop.get("output_file")
+    )
+
+
 def classify_animated_sprite_crop_status(sprite_ids, direct_by_sprite, atlas_by_sprite):
     """Count each animated Sprite identity exactly once by its crop outcome."""
     counts = Counter()
@@ -98,7 +107,7 @@ def build_index():
                 "sprite_name": entry.get("sprite_name"),
                 "link_confidence": "exact",
                 "link_basis": "packed Sprite PPtr collection + PathID",
-                "crop_file": crop.get("output_file") if crop and crop.get("status") == "cropped" else None,
+                "crop_file": crop.get("output_file") if atlas_crop_is_usable(crop) else None,
                 "crop_status": crop.get("status") if crop else "crop_record_missing",
             })
 
