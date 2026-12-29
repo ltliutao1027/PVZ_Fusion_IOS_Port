@@ -12,6 +12,10 @@ on:
       - 'scripts/test_unity_animation_direct_sprite_crops.py'
       - 'scripts/build_unity_animation_resource_index.py'
       - 'scripts/test_build_unity_animation_resource_index.py'
+      - 'scripts/build_unity_animation_unmatched_sprite_texture_map.py'
+      - 'scripts/test_build_unity_animation_unmatched_sprite_texture_map.py'
+      - 'scripts/extract_unity_animation_unmatched_sprite_crops.py'
+      - 'scripts/test_extract_unity_animation_unmatched_sprite_crops.py'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -944,6 +948,26 @@ jobs:
           PYTHONPATH=. python3 -m unittest scripts.test_build_unity_animation_resource_index -v
           python3 scripts/build_unity_animation_resource_index.py
 
+      - name: Build exact Sprite-to-Texture2D map for unmatched animated Sprites
+        if: success()
+        run: |
+          python3 -m py_compile scripts/build_unity_animation_unmatched_sprite_texture_map.py scripts/test_build_unity_animation_unmatched_sprite_texture_map.py
+          PYTHONPATH=. python3 -m unittest scripts.test_build_unity_animation_unmatched_sprite_texture_map -v
+          python3 scripts/build_unity_animation_unmatched_sprite_texture_map.py
+
+      - name: Extract newly referenced unmatched Sprite Texture2D objects
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_referenced_texture2d_raw.py
+          python3 scripts/extract_unity_referenced_texture2d_raw.py
+
+      - name: Crop unmatched animated Sprites from decoded Texture2D images
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_animation_unmatched_sprite_crops.py scripts/test_extract_unity_animation_unmatched_sprite_crops.py
+          PYTHONPATH=. python3 -m unittest scripts.test_extract_unity_animation_unmatched_sprite_crops -v
+          python3 scripts/extract_unity_animation_unmatched_sprite_crops.py
+
       - name: Upload compact analysis reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -1029,6 +1053,9 @@ jobs:
             unity-animation-direct-sprite-texture-report.json
             unity-animation-direct-sprite-crop-report.json
             unity-animation-resource-index.json
+            unity-animation-unmatched-sprite-texture-map.json
+            unity-animation-unmatched-sprite-crop-report.json
+            work/unmatched-animation-sprite-crops/
             work/direct-sprite-crops/
             unity-plant-animation-state-sprite-report.json
             unity-plant-animation-runtime-logic-report.json
