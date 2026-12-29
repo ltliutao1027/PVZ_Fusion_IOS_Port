@@ -24,6 +24,16 @@ required_contracts = (
     "sprite.sprite_key[0] != spriteCollection",
     "sprite.sprite_key[1] != spritePathId",
     "CultureInfo.InvariantCulture",
+    "UnityAnimationResourceIndexBindingEvidence[] binding_evidence",
+    "Export Animation Binding Path Evidence CSV",
+    "UnityAnimationBindingPathEvidence.csv",
+    "contains a null binding evidence entry",
+    "negative binding evidence index",
+    "candidate_relative_paths",
+    "candidate_component_types",
+    "generic_binding_index",
+    "initial_sprite_object_key",
+    "serialized candidates, not confirmed runtime renderer assignments.",
 )
 if "\\n" in source:
     raise SystemExit("Animation index importer contains literal \\n escape sequences instead of source newlines")
