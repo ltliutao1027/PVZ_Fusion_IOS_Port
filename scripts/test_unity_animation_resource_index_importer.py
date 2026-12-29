@@ -25,6 +25,9 @@ required_contracts = (
     "sprite.sprite_key[1] != spritePathId",
     "CultureInfo.InvariantCulture",
 )
+if "\\n" in source:
+    raise SystemExit("Animation index importer contains literal \\n escape sequences instead of source newlines")
+
 for contract in required_contracts:
     if contract not in source:
         raise SystemExit("Animation index importer is missing validation contract: " + contract)
