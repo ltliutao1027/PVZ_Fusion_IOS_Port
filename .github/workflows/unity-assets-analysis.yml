@@ -968,6 +968,13 @@ jobs:
           PYTHONPATH=. python3 -m unittest scripts.test_extract_unity_animation_unmatched_sprite_crops -v
           python3 scripts/extract_unity_animation_unmatched_sprite_crops.py
 
+      - name: Merge unmatched Sprite crop evidence into animation resource index
+        if: success()
+        run: |
+          python3 -m py_compile scripts/merge_unity_animation_unmatched_sprite_crops.py scripts/test_merge_unity_animation_unmatched_sprite_crops.py
+          PYTHONPATH=. python3 -m unittest scripts.test_merge_unity_animation_unmatched_sprite_crops -v
+          python3 scripts/merge_unity_animation_unmatched_sprite_crops.py
+
       - name: Upload compact analysis reports
         if: always()
         uses: actions/upload-artifact@v4
