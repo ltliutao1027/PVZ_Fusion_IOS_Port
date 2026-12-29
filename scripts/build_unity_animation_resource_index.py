@@ -124,6 +124,7 @@ def build_index():
                 "initial_sprite_name": row.get("initial_sprite_name"),
                 "initial_sprite_object_key": list(initial_sprite_key) if initial_sprite_key else None,
                 "initial_frame_indices": row.get("initial_frame_indices", {}),
+                "initial_frame_indices_json": json.dumps(row.get("initial_frame_indices", {}), ensure_ascii=False, sort_keys=True),
                 "initial_resolution": row.get("initial_resolution"),
             })
 
