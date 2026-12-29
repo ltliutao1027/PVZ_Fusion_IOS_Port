@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import re
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw\nfrom unity_sprite_crop_linkage import build_texture_index, resolve_texture, validate_crop_link
 
 ATLAS_REPORT = Path("unity-sprite-atlas-map-report.json")
 RAW_REPORT = Path("unity-texture2d-raw-extraction-report.json")
@@ -61,17 +61,19 @@ if not ATLAS_REPORT.exists() or not RAW_REPORT.exists():
 
 atlas_report = json.loads(ATLAS_REPORT.read_text(encoding="utf-8"))
 raw_report = json.loads(RAW_REPORT.read_text(encoding="utf-8"))
+texture_index = build_texture_index(raw_report.get("texture_records", []))
 texture_images = {}
-for record in raw_report.get("texture_records", []):
-    decoded = record.get("decoded_image") or {}
-    if decoded.get("status") != "decoded":
-        continue
-    image_path = Path(decoded.get("path", ""))
-    if not image_path.is_file():
-        continue
-    texture_images[key(record.get("assets_file"), record.get("path_id"))] = {
-        "path": image_path, "record": record
-    }
+for identity, candidates in texture_index.items():
+    # Keep all records in the index; duplicate normalized serialized identities
+    # are treated as ambiguous at lookup time, never silently overwritten.
+    if len(candidates) == 1:
+        resolution = resolve_texture(texture_index, {
+            "m_Collection": identity[0], "m_PathID": identity[1]
+        })
+        if resolution.get("status") == "resolved":
+            texture_images[identity] = {
+                "path": resolution["path"], "record": resolution["record"]
+            }
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 rows = []
@@ -80,8 +82,9 @@ for atlas in atlas_report.get("atlas_reports", []):
     atlas_name = safe(atlas.get("name") or Path(atlas.get("file", "atlas")).stem)
     for sprite in atlas.get("sprite_entries", []):
         texture_ref = sprite.get("texture_ref") or {}
-        texture_key = key(texture_ref.get("m_Collection"), texture_ref.get("m_PathID"))
-        source = texture_images.get(texture_key)
+        texture_resolution = resolve_texture(texture_index, texture_ref)
+        source = ({"path": texture_resolution["path"], "record": texture_resolution["record"]}
+                  if texture_resolution.get("status") == "resolved" else None)
         rect = sprite.get("texture_rect") or {}
         row = {
             "atlas": atlas.get("name"), "atlas_file": atlas.get("file"),
@@ -94,7 +97,7 @@ for atlas in atlas_report.get("atlas_reports", []):
             "source_texture_png": str(source["path"]) if source else None,
         }
         if source is None:
-            row.update(status="missing_decoded_texture", detail="Referenced Texture2D has no decoded PNG")
+            row.update(status=("ambiguous_texture_identity" if texture_resolution.get("status") == "ambiguous_duplicate_identity" else "missing_decoded_texture"), detail=f"Texture2D exact reference resolution status: {texture_resolution.get('status')}")
             statuses[row["status"]] += 1
             rows.append(row)
             continue
@@ -102,10 +105,12 @@ for atlas in atlas_report.get("atlas_reports", []):
         # applies packing rotation only when packed, and masks Tight packing
         # with the Sprite.m_RD mesh when UV0 is absent.
         alpha_ref = sprite.get("alpha_texture_ref") or {}
-        alpha_source = texture_images.get(key(alpha_ref.get("m_Collection"), alpha_ref.get("m_PathID"))) if has_reference(alpha_ref) else None
+        alpha_resolution = resolve_texture(texture_index, alpha_ref) if has_reference(alpha_ref) else {"status": "not_referenced"}
+        alpha_source = ({"path": alpha_resolution["path"], "record": alpha_resolution["record"]}
+                        if alpha_resolution.get("status") == "resolved" else None)
         if has_reference(alpha_ref) and alpha_source is None:
             row.update(status="missing_decoded_alpha_texture",
-                detail="Separate alpha Texture2D is referenced but has no decoded PNG")
+                detail=f"Separate alpha Texture2D exact reference resolution status: {alpha_resolution.get('status')}")
             statuses[row["status"]] += 1
             rows.append(row)
             continue
@@ -133,6 +138,9 @@ for atlas in atlas_report.get("atlas_reports", []):
             rows.append(row)
             continue
         try:
+            link_status = validate_crop_link(sprite, source["record"], str(source["path"]))
+            if link_status != "valid":
+                raise ValueError(f"Texture2D/Sprite crop linkage rejected: {link_status}")
             x, y = float(rect["m_X"]), float(rect["m_Y"])
             width, height = float(rect["m_Width"]), float(rect["m_Height"])
             if width <= 0 or height <= 0 or min(x, y) < 0:
