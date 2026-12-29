@@ -14,6 +14,20 @@ class ResourceIndexTests(unittest.TestCase):
         self.assertIsNone(mod.key(["", 12]))
         self.assertIsNone(mod.key(["only-one"]))
 
+    def test_tight_mesh_atlas_crop_is_usable(self):
+        self.assertTrue(mod.atlas_crop_is_usable({
+            "status": "cropped_tight_mesh", "output_file": "tight.png"
+        }))
+        self.assertTrue(mod.atlas_crop_is_usable({
+            "status": "cropped", "output_file": "rect.png"
+        }))
+        self.assertFalse(mod.atlas_crop_is_usable({
+            "status": "cropped_tight_mesh", "output_file": None
+        }))
+        self.assertFalse(mod.atlas_crop_is_usable({
+            "status": "tight_mesh_error", "output_file": "bad.png"
+        }))
+
     def test_crop_status_counts_each_sprite_once_across_direct_and_atlas_routes(self):
         counts = mod.classify_animated_sprite_crop_status(
             {("a.assets", "1"), ("b.assets", "2"), ("c.assets", "3"), ("d.assets", "4")},
