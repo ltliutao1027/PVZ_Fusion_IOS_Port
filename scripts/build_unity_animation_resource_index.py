@@ -110,10 +110,19 @@ def build_index():
         ck = key(row.get("clip_key"))
         if ck in clip_rows:
             clip_rows[ck].setdefault("binding_evidence", []).append({
-                "controller": row.get("controller_name"), "state": row.get("state_name"),
+                "controller": row.get("controller_name"),
+                "state": row.get("state_name"),
                 "animator_path_id": row.get("animator_path_id"),
-                "relative_paths": row.get("candidate_relative_paths", []),
-                "sprite_key": row.get("initial_sprite_object_key"),
+                "animator_game_object_name": row.get("animator_game_object_name"),
+                "hierarchy_coverage": row.get("hierarchy_coverage"),
+                "generic_binding_index": row.get("generic_binding_index"),
+                "path_hash": row.get("path_hash"),
+                "candidate_relative_paths": row.get("candidate_relative_paths", []),
+                "candidate_component_types": row.get("candidate_component_types", []),
+                "mapping_index": row.get("mapping_index"),
+                "initial_sprite_name": row.get("initial_sprite_name"),
+                "initial_sprite_object_key": row.get("initial_sprite_object_key"),
+                "initial_frame_indices": row.get("initial_frame_indices", {}),
                 "initial_resolution": row.get("initial_resolution"),
             })
 
