@@ -12,4 +12,6 @@ Importer validation checks the declared schema and identity policy, summary-to-a
 
 The generated index summary also classifies animated Sprite crop coverage by status, separating identities with no crop link from linked-but-uncropped assets and successfully cropped assets. Both rectangular atlas crops (`cropped`) and tight-mesh atlas crops (`cropped_tight_mesh`) count as usable when an output PNG is present. This makes extraction gaps actionable without treating missing files as successful matches.
 
+After building `unity-animation-resource-index.json`, run `python scripts/export_unmatched_animation_sprites.py` to write `unity-animation-unmatched-sprites.json` and `unity-animation-unmatched-sprites.csv`. The manifest groups missing crops by exact collection + PathID, distinguishes identities with no crop link from linked assets without a usable crop, and includes clip names and keyframe times so extraction gaps can be traced without name-based matching.
+
 The CI source-contract test `scripts/test_unity_animation_resource_index_importer.py` guards these importer validation conditions. Static CI does not compile C# with Unity or verify rendered gameplay. Original runtime bindings, Unity Editor compile/play-mode validation, iOS build/Xcode validation, and device testing remain outstanding.
