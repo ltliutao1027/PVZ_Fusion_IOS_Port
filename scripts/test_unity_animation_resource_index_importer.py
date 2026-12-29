@@ -5,6 +5,8 @@ from pathlib import Path
 source = Path("ios-port/Assets/Editor/UnityAnimationResourceIndexImporter.cs").read_text(encoding="utf-8")
 
 required_contracts = (
+    "using System.Collections.Generic;",
+    "List<string> cropFiles = new List<string>();",
     "observedKeyframeCount",
     "summary.streamed_sprite_keyframe_count does not match total clip keyframes.",
     "clips array contains a null entry",
