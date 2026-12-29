@@ -109,6 +109,7 @@ def build_index():
     for row in binding_rows:
         ck = key(row.get("clip_key"))
         if ck in clip_rows:
+            initial_sprite_key = key(row.get("initial_sprite_object_key"))
             clip_rows[ck].setdefault("binding_evidence", []).append({
                 "controller": row.get("controller_name"),
                 "state": row.get("state_name"),
@@ -121,7 +122,7 @@ def build_index():
                 "candidate_component_types": row.get("candidate_component_types", []),
                 "mapping_index": row.get("mapping_index"),
                 "initial_sprite_name": row.get("initial_sprite_name"),
-                "initial_sprite_object_key": row.get("initial_sprite_object_key"),
+                "initial_sprite_object_key": list(initial_sprite_key) if initial_sprite_key else None,
                 "initial_frame_indices": row.get("initial_frame_indices", {}),
                 "initial_resolution": row.get("initial_resolution"),
             })
