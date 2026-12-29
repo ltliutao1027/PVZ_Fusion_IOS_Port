@@ -8,4 +8,6 @@ Importer validation checks the declared schema and identity policy, summary-to-a
 
 `PVZ Fusion iOS/Export Animation Evidence CSV` exports the validated serialized keyframe and crop evidence to `Assets/StreamingAssets/UnityAnimationEvidence.csv`. This CSV is an evidence handoff, not a runtime Animator/SpriteRenderer binding.
 
+`PVZ Fusion iOS/Export Animation Binding Path Evidence CSV` exports the separate Animator-relative hierarchy-path correlation to `Assets/StreamingAssets/UnityAnimationBindingPathEvidence.csv`. It includes controller/state, candidate Transform-relative paths and component types, serialized initial Sprite identity, and mapping indices. These are correlation candidates reconstructed from serialized evidence, not confirmed runtime renderer assignments; CRC32/path-hash matching and runtime reassignment remain caveats.
+
 The CI source-contract test `scripts/test_unity_animation_resource_index_importer.py` guards these importer validation conditions. Static CI does not compile C# with Unity or verify rendered gameplay. Original runtime bindings, Unity Editor compile/play-mode validation, iOS build/Xcode validation, and device testing remain outstanding.
