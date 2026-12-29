@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEngine;
 
@@ -34,6 +35,34 @@ namespace PVZFusion.IOSPort.Editor
     internal sealed class UnityAnimationResourceIndexClip
     {
         public string clip_name;
+        public UnityAnimationResourceIndexKeyframe[] keyframes;
+        public UnityAnimationResourceIndexSpriteObject[] sprite_objects;
+    }
+
+    [Serializable]
+    internal sealed class UnityAnimationResourceIndexKeyframe
+    {
+        public float time;
+        public int mapping_index;
+        public string[] sprite_key;
+        public string sprite_name;
+        public string resolution;
+    }
+
+    [Serializable]
+    internal sealed class UnityAnimationResourceIndexSpriteObject
+    {
+        public string[] sprite_key;
+        public string sprite_name;
+        public UnityAnimationResourceIndexAsset[] assets;
+    }
+
+    [Serializable]
+    internal sealed class UnityAnimationResourceIndexAsset
+    {
+        public string kind;
+        public string crop_file;
+        public string crop_status;
     }
 
     [Serializable]
@@ -81,6 +110,60 @@ namespace PVZFusion.IOSPort.Editor
                 ", without crop=" + summary.animated_sprite_objects_without_crop +
                 ", state-motion links=" + summary.state_motion_links +
                 ". This is serialized evidence, not runtime parity.");
+        }
+
+        [MenuItem("PVZ Fusion iOS/Export Animation Evidence CSV")]
+        public static void ExportEvidenceCsv()
+        {
+            if (!File.Exists(Destination))
+            {
+                Debug.LogWarning("[PVZ iOS] Import the animation index before exporting evidence CSV.");
+                return;
+            }
+
+            string issue = Validate(File.ReadAllText(Destination),
+                out UnityAnimationResourceIndexDocument document);
+            if (!string.IsNullOrEmpty(issue))
+            {
+                Debug.LogError("[PVZ iOS] CSV export stopped: " + issue);
+                return;
+            }
+
+            StringBuilder csv = new StringBuilder();
+            csv.AppendLine("clip_name,keyframe_time,mapping_index,sprite_name,sprite_key,resolution,crop_files");
+            foreach (UnityAnimationResourceIndexClip clip in document.clips)
+            {
+                if (clip.keyframes == null) continue;
+                foreach (UnityAnimationResourceIndexKeyframe frame in clip.keyframes)
+                {
+                    string spriteKey = frame.sprite_key == null ? "" : string.Join(":", frame.sprite_key);
+                    List<string> cropFiles = new List<string>();
+                    if (frame.sprite_key != null && clip.sprite_objects != null)
+                    {
+                        foreach (UnityAnimationResourceIndexSpriteObject sprite in clip.sprite_objects)
+                        {
+                            if (sprite.sprite_key == null || string.Join(":", sprite.sprite_key) != spriteKey || sprite.assets == null) continue;
+                            foreach (UnityAnimationResourceIndexAsset asset in sprite.assets)
+                                if (!string.IsNullOrEmpty(asset.crop_file) && asset.crop_status == "cropped")
+                                    cropFiles.Add(asset.crop_file);
+                        }
+                    }
+                    csv.AppendLine(Csv(clip.clip_name) + "," + frame.time + "," + frame.mapping_index + "," +
+                        Csv(frame.sprite_name) + "," + Csv(spriteKey) + "," + Csv(frame.resolution) + "," +
+                        Csv(string.Join(";", cropFiles.ToArray())));
+                }
+            }
+
+            string output = "Assets/StreamingAssets/UnityAnimationEvidence.csv";
+            File.WriteAllText(output, csv.ToString(), new UTF8Encoding(true));
+            AssetDatabase.Refresh();
+            Debug.Log("[PVZ iOS] Animation evidence CSV exported: " + output + ". CSV records serialized keyframes and exact Sprite identity; it does not bind runtime renderers.");
+        }
+
+        private static string Csv(string value)
+        {
+            if (value == null) return "";
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         [MenuItem("PVZ Fusion iOS/Validate Imported Animation Resource Index")]
