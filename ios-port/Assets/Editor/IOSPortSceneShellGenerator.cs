@@ -32,7 +32,12 @@ public static class IOSPortSceneShellGenerator
         };
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[PVZ iOS] Evidence-based scene hierarchy generated. Unknown scripts/assets remain intentionally unresolved.");
+        string indexIssue = PVZFusion.IOSPort.Editor.UnityAnimationResourceIndexImporter.GetImportedIndexValidation();
+        if (string.IsNullOrEmpty(indexIssue))
+            Debug.Log("[PVZ iOS] Scene shells generated; imported animation evidence index is present and schema-valid. Renderer/controller bindings remain pending.");
+        else
+            Debug.LogWarning("[PVZ iOS] Scene shells generated; animation index handoff is not yet valid: " + indexIssue);
+        Debug.Log("[PVZ iOS] Unknown scripts/assets remain intentionally unresolved.");
     }
 
     private static void CreateMainScene()
