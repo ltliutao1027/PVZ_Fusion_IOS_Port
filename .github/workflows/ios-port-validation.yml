@@ -88,6 +88,9 @@ jobs:
       - name: Verify Unity animation resource index importer integrity contracts
         run: python3 scripts/test_unity_animation_resource_index_importer.py
 
+      - name: Test conservative serialized animation binding candidate audit
+        run: PYTHONPATH=scripts python3 -m unittest scripts/test_audit_unity_animation_binding_candidates.py -v
+
       - name: Test exact-identity unmatched animation Sprite manifest generation
         run: PYTHONPATH=scripts python3 -m unittest scripts/test_export_unmatched_animation_sprites.py -v
 
