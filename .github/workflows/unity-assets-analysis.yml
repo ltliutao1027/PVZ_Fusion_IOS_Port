@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/unity-assets-analysis.yml'
       - 'scripts/extract_camera_animation_binding_inventory.py'
+      - 'scripts/analyze_unity_direct_sprite_texture_refs.py'
+      - 'scripts/test_unity_direct_sprite_texture_refs.py'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -501,6 +503,13 @@ jobs:
           python3 -m py_compile scripts/analyze_unity_sprite_binding_paths.py
           python3 scripts/analyze_unity_sprite_binding_paths.py
 
+      - name: Resolve animation-bound direct Sprite texture references
+        if: success()
+        run: |
+          python3 -m py_compile scripts/analyze_unity_direct_sprite_texture_refs.py scripts/test_unity_direct_sprite_texture_refs.py
+          python3 -m unittest scripts/test_unity_direct_sprite_texture_refs.py -v
+          python3 scripts/analyze_unity_direct_sprite_texture_refs.py
+
       - name: Re-download APK for IL2CPP metadata
         if: success()
         env:
@@ -992,6 +1001,7 @@ jobs:
             unity-animation-relative-path-report.json
             unity-animation-pptr-curve-report.json
             unity-animation-sprite-binding-report.json
+            unity-animation-direct-sprite-texture-report.json
             unity-plant-animation-state-sprite-report.json
             unity-plant-animation-runtime-logic-report.json
             unity-runtime-summary.txt
