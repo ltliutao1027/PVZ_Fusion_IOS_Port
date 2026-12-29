@@ -7,7 +7,7 @@ import export_unmatched_animation_sprites as exporter
 
 class UnmatchedSpriteReportTests(unittest.TestCase):
     def test_identity_requires_exact_collection_and_path_id(self):
-        self.assertEqual(exporter.identity(["A\\\\B.assets", 12]), ("a/b.assets", "12"))
+        self.assertEqual(exporter.identity(["A\\B.assets", 12]), ("a/b.assets", "12"))
         self.assertIsNone(exporter.identity(["only-one"]))
         self.assertIsNone(exporter.identity(["collection", 0]))
 
