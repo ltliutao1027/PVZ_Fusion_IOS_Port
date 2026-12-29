@@ -34,7 +34,6 @@ namespace PVZFusion.IOSPort.Editor
     internal sealed class UnityAnimationResourceIndexClip
     {
         public string clip_name;
-        public string[] keyframes;
     }
 
     [Serializable]
