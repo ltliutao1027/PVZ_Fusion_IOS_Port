@@ -10,6 +10,8 @@ on:
       - 'scripts/extract_unity_referenced_texture2d_raw.py'
       - 'scripts/extract_unity_animation_direct_sprite_crops.py'
       - 'scripts/test_unity_animation_direct_sprite_crops.py'
+      - 'scripts/build_unity_animation_resource_index.py'
+      - 'scripts/test_build_unity_animation_resource_index.py'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -935,6 +937,13 @@ jobs:
           p.write_text(json.dumps(data, indent=2), encoding="utf-8")
           PY
 
+      - name: Build exact-identity Unity animation resource index
+        if: success()
+        run: |
+          python3 -m py_compile scripts/build_unity_animation_resource_index.py scripts/test_build_unity_animation_resource_index.py
+          PYTHONPATH=. python3 -m unittest scripts.test_build_unity_animation_resource_index -v
+          python3 scripts/build_unity_animation_resource_index.py
+
       - name: Upload compact analysis reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -1019,6 +1028,7 @@ jobs:
             unity-animation-sprite-binding-report.json
             unity-animation-direct-sprite-texture-report.json
             unity-animation-direct-sprite-crop-report.json
+            unity-animation-resource-index.json
             work/direct-sprite-crops/
             unity-plant-animation-state-sprite-report.json
             unity-plant-animation-runtime-logic-report.json
