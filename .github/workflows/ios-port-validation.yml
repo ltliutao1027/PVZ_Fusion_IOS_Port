@@ -95,7 +95,7 @@ jobs:
         run: python3 scripts/test_texture_stream_extraction_contracts.py
 
       - name: Test Texture2D stream range validator behavior
-        run: python3 -m unittest scripts/test_unity_texture_stream_ranges.py -v
+        run: python3 -m unittest scripts/test_unity_texture_stream_ranges.py -v\n\n      - name: Test exact Texture2D to Sprite crop linkage behavior\n        run: python3 -m unittest scripts/test_texture_sprite_crop_linkage.py -v
 
       - name: Verify legacy scene save-once lifecycle contracts
         run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
