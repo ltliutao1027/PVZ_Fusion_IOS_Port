@@ -44,7 +44,7 @@ class LinkageTests(unittest.TestCase):
                          "texture_not_decoded")
         missing = dict(self.record, decoded_image={"status": "decoded", "path": str(self.png) + ".missing"})
         self.assertEqual(resolve_texture(build_texture_index([missing]),
-                         {"m_Collection": "Assets/Shared.assets", "m_PathID": 12})["status],
+                         {"m_Collection": "Assets/Shared.assets", "m_PathID": 12})["status"],
                          "decoded_png_missing")
 
     def test_crop_rect_must_fit_and_source_path_match(self):
