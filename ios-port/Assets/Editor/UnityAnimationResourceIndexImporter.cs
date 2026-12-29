@@ -168,7 +168,8 @@ namespace PVZFusion.IOSPort.Editor
                             if (sprite.sprite_key == null || sprite.sprite_key.Length != frame.sprite_key.Length ||
                                 sprite.sprite_key[0] != spriteCollection || sprite.sprite_key[1] != spritePathId || sprite.assets == null) continue;
                             foreach (UnityAnimationResourceIndexAsset asset in sprite.assets)
-                                if (!string.IsNullOrEmpty(asset.crop_file) && asset.crop_status == "cropped")
+                                if (!string.IsNullOrEmpty(asset.crop_file) &&
+                                    (asset.crop_status == "cropped" || asset.crop_status == "cropped_tight_mesh"))
                                     cropFiles.Add(asset.crop_file);
                         }
                     }
