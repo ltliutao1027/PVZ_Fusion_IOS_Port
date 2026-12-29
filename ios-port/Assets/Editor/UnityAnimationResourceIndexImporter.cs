@@ -134,6 +134,96 @@ namespace PVZFusion.IOSPort.Editor
                 ". This is serialized evidence, not runtime parity.");
         }
 
+        [MenuItem("PVZ Fusion iOS/Import Recovered Animation Sprite Crops")]
+        public static void ImportRecoveredSpriteCrops()
+        {
+            if (!File.Exists(Destination))
+            {
+                Debug.LogWarning("[PVZ iOS] Import the animation index before importing recovered Sprite crops.");
+                return;
+            }
+
+            string issue = Validate(File.ReadAllText(Destination),
+                out UnityAnimationResourceIndexDocument document);
+            if (!string.IsNullOrEmpty(issue))
+            {
+                Debug.LogError("[PVZ iOS] Sprite crop import stopped: " + issue);
+                return;
+            }
+
+            string sourceRoot = EditorUtility.OpenFolderPanel(
+                "Select extracted Unity analysis artifact root (contains work/)", "", "");
+            if (string.IsNullOrEmpty(sourceRoot)) return;
+            sourceRoot = Path.GetFullPath(sourceRoot);
+            const string destinationRoot = "Assets/RecoveredAnimationSprites";
+            if (!Directory.Exists(destinationRoot)) Directory.CreateDirectory(destinationRoot);
+
+            HashSet<string> copied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int missing = 0;
+            int invalid = 0;
+            int duplicate = 0;
+            foreach (UnityAnimationResourceIndexClip clip in document.clips)
+            {
+                if (clip.sprite_objects == null) continue;
+                foreach (UnityAnimationResourceIndexSpriteObject sprite in clip.sprite_objects)
+                {
+                    if (sprite == null || sprite.assets == null) continue;
+                    foreach (UnityAnimationResourceIndexAsset asset in sprite.assets)
+                    {
+                        if (asset == null || string.IsNullOrEmpty(asset.crop_file) ||
+                            (asset.crop_status != "cropped" &&
+                             asset.crop_status != "cropped_tight_mesh" &&
+                             asset.crop_status != "cropped_unmatched_sprite"))
+                            continue;
+
+                        string relative = asset.crop_file.Replace('\\\\', '/');
+                        if (Path.IsPathRooted(relative) || relative.Contains("../") ||
+                            relative.StartsWith("/", StringComparison.Ordinal))
+                        {
+                            invalid++;
+                            continue;
+                        }
+                        string source = Path.GetFullPath(Path.Combine(sourceRoot, relative));
+                        if (!source.StartsWith(sourceRoot + Path.DirectorySeparatorChar,
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            invalid++;
+                            continue;
+                        }
+                        if (!File.Exists(source))
+                        {
+                            missing++;
+                            continue;
+                        }
+
+                        string targetRelative = relative.StartsWith("work/", StringComparison.Ordinal)
+                            ? relative.Substring("work/".Length)
+                            : relative;
+                        string target = Path.Combine(destinationRoot,
+                            targetRelative.Replace('/', Path.DirectorySeparatorChar));
+                        string targetDirectory = Path.GetDirectoryName(target);
+                        if (!Directory.Exists(targetDirectory)) Directory.CreateDirectory(targetDirectory);
+                        if (copied.Contains(target))
+                        {
+                            duplicate++;
+                            continue;
+                        }
+                        File.Copy(source, target, true);
+                        copied.Add(target);
+                    }
+                }
+            }
+
+            AssetDatabase.Refresh();
+            foreach (string target in copied)
+                AssetDatabase.ImportAsset(target.Replace('\\\\', '/'),
+                    ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log("[PVZ iOS] Recovered Sprite crop import finished. copied=" + copied.Count +
+                ", missing=" + missing + ", invalid_paths=" + invalid +
+                ", duplicate_references=" + duplicate +
+                ". Imported PNGs are assets only; runtime Animator bindings are not assigned.");
+        }
+
         [MenuItem("PVZ Fusion iOS/Export Animation Evidence CSV")]
         public static void ExportEvidenceCsv()
         {
