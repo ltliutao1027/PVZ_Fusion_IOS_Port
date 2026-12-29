@@ -7,6 +7,8 @@ on:
       - 'scripts/extract_camera_animation_binding_inventory.py'
       - 'scripts/analyze_unity_direct_sprite_texture_refs.py'
       - 'scripts/test_unity_direct_sprite_texture_refs.py'
+      - 'scripts/extract_unity_animation_direct_sprite_crops.py'
+      - 'scripts/test_unity_animation_direct_sprite_crops.py'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -510,6 +512,13 @@ jobs:
           python3 -m unittest scripts/test_unity_direct_sprite_texture_refs.py -v
           python3 scripts/analyze_unity_direct_sprite_texture_refs.py
 
+      - name: Crop animation-bound direct Sprite textures
+        if: success()
+        run: |
+          python3 -m py_compile scripts/extract_unity_animation_direct_sprite_crops.py scripts/test_unity_animation_direct_sprite_crops.py
+          python3 -m unittest scripts/test_unity_animation_direct_sprite_crops.py -v
+          python3 scripts/extract_unity_animation_direct_sprite_crops.py
+
       - name: Re-download APK for IL2CPP metadata
         if: success()
         env:
@@ -1002,6 +1011,8 @@ jobs:
             unity-animation-pptr-curve-report.json
             unity-animation-sprite-binding-report.json
             unity-animation-direct-sprite-texture-report.json
+            unity-animation-direct-sprite-crop-report.json
+            work/direct-sprite-crops/
             unity-plant-animation-state-sprite-report.json
             unity-plant-animation-runtime-logic-report.json
             unity-runtime-summary.txt
