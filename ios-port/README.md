@@ -49,8 +49,9 @@ To hand the generated report into this scaffold:
 1. In the Unity Editor, use `PVZ Fusion iOS > Import Animation Resource Index` and select the workflow artifact's `unity-animation-resource-index.json`.
 2. Use `PVZ Fusion iOS > Validate Imported Animation Resource Index` to check schema version, exact-identity policy, clip/state-motion counts, and crop-coverage arithmetic.
 3. The validated report is copied to `Assets/StreamingAssets/UnityAnimationResourceIndex.json`.
+4. Use `PVZ Fusion iOS > Export Animation Evidence CSV` to emit `Assets/StreamingAssets/UnityAnimationEvidence.csv`. Rows include clip/keyframe timing, mapping index, serialized Sprite identity, resolution status, and crop paths when exact crop evidence exists.
 
-This importer is a data handoff and consistency validator only. It does not instantiate AnimatorControllers, restore original SpriteRenderer bindings, or establish runtime visual parity. Scene generator integration and Unity Editor compilation remain pending.
+This importer is a data handoff and consistency validator only. It does not instantiate AnimatorControllers, restore original SpriteRenderer bindings, or establish runtime visual parity. Scene generator integration, actual renderer/controller binding, and Unity Editor compilation remain pending. CSV export is an evidence listing only; it does not reconstruct the animation graph.
 
 ## Current blockers
 
