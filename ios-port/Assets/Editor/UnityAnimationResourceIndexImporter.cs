@@ -183,6 +183,53 @@ namespace PVZFusion.IOSPort.Editor
             Debug.Log("[PVZ iOS] Animation evidence CSV exported: " + output + ". CSV records serialized keyframes and exact Sprite identity; it does not bind runtime renderers.");
         }
 
+        [MenuItem("PVZ Fusion iOS/Export Animation Binding Path Evidence CSV")]
+        public static void ExportBindingPathEvidenceCsv()
+        {
+            if (!File.Exists(Destination))
+            {
+                Debug.LogWarning("[PVZ iOS] Import the animation index before exporting binding path evidence.");
+                return;
+            }
+
+            string issue = Validate(File.ReadAllText(Destination),
+                out UnityAnimationResourceIndexDocument document);
+            if (!string.IsNullOrEmpty(issue))
+            {
+                Debug.LogError("[PVZ iOS] Binding path evidence export stopped: " + issue);
+                return;
+            }
+
+            StringBuilder csv = new StringBuilder();
+            csv.AppendLine("clip_name,controller,state,animator_path_id,animator_game_object_name,hierarchy_coverage,generic_binding_index,path_hash,candidate_relative_paths,candidate_component_types,mapping_index,initial_sprite_name,initial_sprite_collection,initial_sprite_path_id,initial_resolution");
+            foreach (UnityAnimationResourceIndexClip clip in document.clips)
+            {
+                if (clip.binding_evidence == null) continue;
+                foreach (UnityAnimationResourceIndexBindingEvidence evidence in clip.binding_evidence)
+                {
+                    if (evidence == null) continue;
+                    string[] spriteKey = evidence.initial_sprite_object_key;
+                    string spriteCollection = spriteKey == null || spriteKey.Length < 1 ? "" : spriteKey[0];
+                    string spritePathId = spriteKey == null || spriteKey.Length < 2 ? "" : spriteKey[1];
+                    csv.AppendLine(Csv(clip.clip_name) + "," + Csv(evidence.controller) + "," + Csv(evidence.state) + "," +
+                        Csv(evidence.animator_path_id) + "," + Csv(evidence.animator_game_object_name) + "," +
+                        evidence.hierarchy_coverage.ToString(CultureInfo.InvariantCulture) + "," +
+                        evidence.generic_binding_index.ToString(CultureInfo.InvariantCulture) + "," +
+                        evidence.path_hash.ToString(CultureInfo.InvariantCulture) + "," +
+                        Csv(string.Join(";", evidence.candidate_relative_paths ?? new string[0])) + "," +
+                        Csv(string.Join(";", evidence.candidate_component_types ?? new string[0])) + "," +
+                        evidence.mapping_index.ToString(CultureInfo.InvariantCulture) + "," +
+                        Csv(evidence.initial_sprite_name) + "," + Csv(spriteCollection) + "," +
+                        Csv(spritePathId) + "," + Csv(evidence.initial_resolution));
+                }
+            }
+
+            string output = "Assets/StreamingAssets/UnityAnimationBindingPathEvidence.csv";
+            File.WriteAllText(output, csv.ToString(), new UTF8Encoding(true));
+            AssetDatabase.Refresh();
+            Debug.Log("[PVZ iOS] Binding path evidence CSV exported: " + output +
+                + ". Paths and hierarchy coverage are serialized candidates, not confirmed runtime renderer assignments.");
+        }
         private static string Csv(string value)
         {
             if (value == null) return "";
