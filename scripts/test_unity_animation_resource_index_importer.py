@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Static regression checks for the Unity Editor animation evidence importer."""
+from pathlib import Path
+
+source = Path("ios-port/Assets/Editor/UnityAnimationResourceIndexImporter.cs").read_text(encoding="utf-8")
+
+required_contracts = (
+    "observedKeyframeCount",
+    "summary.streamed_sprite_keyframe_count does not match total clip keyframes.",
+    "clips array contains a null entry",
+    "contains a null keyframe",
+    "float.IsNaN(frame.time)",
+    "float.IsInfinity(frame.time)",
+    "frame.time < 0f",
+    "frame.mapping_index < 0",
+    "frame.sprite_key.Length != 2",
+    "frame.sprite_key[1] == \"0\"",
+    "GetImportedIndexValidation",
+    "Export Animation Evidence CSV",
+    "CultureInfo.InvariantCulture",
+)
+for contract in required_contracts:
+    if contract not in source:
+        raise SystemExit("Animation index importer is missing validation contract: " + contract)
+
+print("Animation index importer static integrity contracts: passed")
