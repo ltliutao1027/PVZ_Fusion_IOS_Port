@@ -35,6 +35,7 @@ required_contracts = (
     "initial_sprite_object_key",
     "initial_frame_indices_json",
     "Csv(evidence.initial_frame_indices_json)",
+    'asset.crop_status == "cropped_tight_mesh"',
     "serialized candidates, not confirmed runtime renderer assignments.",
 )
 if "\\n" in source:
