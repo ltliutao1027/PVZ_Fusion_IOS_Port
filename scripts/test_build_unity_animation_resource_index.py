@@ -35,6 +35,7 @@ class ResourceIndexTests(unittest.TestCase):
             self.assertEqual(frame["sprite_key"], ["z.assets", "99"])
             self.assertEqual(report["summary"]["animated_sprite_objects_without_crop"], 1)
             self.assertEqual(report["summary"]["animated_sprite_objects_with_crop"], 0)
+            self.assertEqual(report["summary"]["animated_sprite_crop_status_counts"], {"no_crop_link": 1})
             self.assertEqual(report["clips"][0]["sprite_objects"][0]["assets"], [])
             evidence = report["clips"][0]["binding_evidence"][0]
             self.assertEqual(evidence["candidate_relative_paths"], ["Root/Body"])
