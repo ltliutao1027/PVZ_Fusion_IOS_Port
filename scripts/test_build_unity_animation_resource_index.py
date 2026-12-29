@@ -42,6 +42,7 @@ class ResourceIndexTests(unittest.TestCase):
             self.assertEqual(evidence["generic_binding_index"], 4)
             self.assertEqual(evidence["initial_sprite_object_key"], ["z.assets", "99"])
             self.assertEqual(evidence["initial_frame_indices"], {"0": [0]})
+            self.assertEqual(evidence["initial_frame_indices_json"], '{"0": [0]}')
 
 
 if __name__ == "__main__":
