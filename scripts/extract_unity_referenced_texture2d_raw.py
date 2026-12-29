@@ -7,6 +7,7 @@ from unity_texture_stream_ranges import classify_stream_range
 
 INPUT=Path("work/unity-input/data.unity3d")
 REPORT=Path("unity-sprite-texture-validation-report.json")
+DIRECT_REPORT=Path("unity-animation-direct-sprite-texture-report.json")
 OUT=Path("work/texture2d-raw")
 OUT_REPORT=Path("unity-texture2d-raw-extraction-report.json")
 if not INPUT.is_file(): raise SystemExit(f"Missing Unity bundle: {INPUT}")
@@ -21,7 +22,21 @@ for row in validation.get("atlas_sprite_validation",[]):
             object_key=(str(obj.get("assets_file")),str(obj.get("path_id")))
             wanted[object_key]=obj
             wanted_roles[role]+=1
-if not wanted: raise SystemExit("No resolved Texture2D objects in SpriteAtlas report")
+# Include direct Sprite texture refs on the later workflow pass.
+if DIRECT_REPORT.is_file():
+    direct=json.loads(DIRECT_REPORT.read_text(encoding="utf-8"))
+    for row in direct.get("direct_sprite_records", []):
+        if row.get("status") != "direct_texture_resolved":
+            continue
+        obj=row.get("texture_ref") or {}
+        if not obj.get("assets_file") or obj.get("path_id") in (None, "", "0"):
+            continue
+        key=(str(obj["assets_file"]),str(obj["path_id"]))
+        wanted.setdefault(key,{"assets_file":key[0],"path_id":key[1],
+            "name":row.get("texture_name"),"width":row.get("texture_width"),
+            "height":row.get("texture_height")})
+        wanted_roles["animation_direct"] += 1
+if not wanted: raise SystemExit("No resolved Texture2D objects in SpriteAtlas or direct Sprite reports")
 try: import UnityPy
 except Exception as exc: raise SystemExit(f"UnityPy import failed: {exc}")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -332,7 +347,7 @@ out={"input":str(INPUT),"unitypy_version":getattr(UnityPy,"__version__","unknown
  "texture_records":results,
  "limitations":[".bin contains UnityPy-resolved Texture2D image_data raw payload; compressed formats are not converted to PNG.",
  "Stream size and CompleteImageSize checks are distinct because their meanings may differ for mip-chain layouts.",
- "Only Texture2D objects referenced by SpriteAtlas Sprite inventory are extracted."]}
+ "Texture2D objects referenced by SpriteAtlas entries and animation-bound direct Sprite objects are extracted when their reports are available."]}
 OUT_REPORT.write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps({"referenced_unique_texture_count":len(wanted),"processed_texture_count":len(results),
  "missing_texture_object_count":len(missing),"status_counts":dict(statuses),
