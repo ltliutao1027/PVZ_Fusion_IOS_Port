@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEditor;
@@ -148,7 +149,7 @@ namespace PVZFusion.IOSPort.Editor
                                     cropFiles.Add(asset.crop_file);
                         }
                     }
-                    csv.AppendLine(Csv(clip.clip_name) + "," + frame.time + "," + frame.mapping_index + "," +
+                    csv.AppendLine(Csv(clip.clip_name) + "," + frame.time.ToString(CultureInfo.InvariantCulture) + "," + frame.mapping_index.ToString(CultureInfo.InvariantCulture) + "," +
                         Csv(frame.sprite_name) + "," + Csv(spriteKey) + "," + Csv(frame.resolution) + "," +
                         Csv(string.Join(";", cropFiles.ToArray())));
                 }
