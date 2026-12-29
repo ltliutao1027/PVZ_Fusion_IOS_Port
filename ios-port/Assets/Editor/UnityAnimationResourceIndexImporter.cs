@@ -166,6 +166,12 @@ namespace PVZFusion.IOSPort.Editor
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
+        public static string GetImportedIndexValidation()
+        {
+            if (!File.Exists(Destination)) return "Animation index not imported: " + Destination;
+            return Validate(File.ReadAllText(Destination), out UnityAnimationResourceIndexDocument document);
+        }
+
         [MenuItem("PVZ Fusion iOS/Validate Imported Animation Resource Index")]
         public static void ValidateImported()
         {
