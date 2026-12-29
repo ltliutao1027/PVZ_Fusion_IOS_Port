@@ -44,7 +44,7 @@ def build_report(document):
                 continue
             record = sprites.setdefault(sid, {
                 "sprite_key": list(sid), "sprite_names": set(),
-                "assets": [], "clips": {},
+                "assets": [], "_asset_signatures": set(), "clips": {},
             })
             if sprite.get("sprite_name"):
                 record["sprite_names"].add(str(sprite["sprite_name"]))
@@ -52,7 +52,8 @@ def build_report(document):
                 if isinstance(asset, dict):
                     signature = (asset.get("kind"), asset.get("crop_status"),
                                  asset.get("crop_file"), asset.get("atlas_file"))
-                    if signature not in record["assets"]:
+                    if signature not in record["_asset_signatures"]:
+                        record["_asset_signatures"].add(signature)
                         record["assets"].append({
                             "kind": asset.get("kind"),
                             "crop_status": asset.get("crop_status"),
@@ -103,7 +104,7 @@ def build_report(document):
 
 
 def write_report(report):
-    JSON_OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+    JSON_OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8")
     with CSV_OUT.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
