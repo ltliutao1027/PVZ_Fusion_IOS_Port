@@ -105,6 +105,8 @@ def main():
                       "report": str(OUT), "output_directory": str(OUT_DIR)}, ensure_ascii=False, indent=2))
     if counts.get("crop_error", 0):
         raise SystemExit("One or more direct Sprite crops failed bounds or image validation")
+    if counts.get("missing_texture_record", 0) or counts.get("decoded_png_missing", 0):
+        raise SystemExit("Direct Sprite crop inputs are incomplete; refusing a false-success report")
 
 if __name__ == "__main__":
     main()
