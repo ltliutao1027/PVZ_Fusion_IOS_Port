@@ -176,7 +176,7 @@ namespace PVZFusion.IOSPort.Editor
                              asset.crop_status != "cropped_unmatched_sprite"))
                             continue;
 
-                        string relative = asset.crop_file.Replace('\\\\', '/');
+                        string relative = asset.crop_file.Replace('\\', '/');
                         if (Path.IsPathRooted(relative) || relative.Contains("../") ||
                             relative.StartsWith("/", StringComparison.Ordinal))
                         {
@@ -216,7 +216,7 @@ namespace PVZFusion.IOSPort.Editor
 
             AssetDatabase.Refresh();
             foreach (string target in copied)
-                AssetDatabase.ImportAsset(target.Replace('\\\\', '/'),
+                AssetDatabase.ImportAsset(target.Replace('\\', '/'),
                     ImportAssetOptions.ForceSynchronousImport);
             Debug.Log("[PVZ iOS] Recovered Sprite crop import finished. copied=" + copied.Count +
                 ", missing=" + missing + ", invalid_paths=" + invalid +
