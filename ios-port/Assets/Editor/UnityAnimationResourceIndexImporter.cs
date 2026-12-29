@@ -132,26 +132,26 @@ namespace PVZFusion.IOSPort.Editor
             }
 
             StringBuilder csv = new StringBuilder();
-            csv.AppendLine("clip_name,keyframe_time,mapping_index,sprite_name,sprite_key,resolution,crop_files");
+            csv.AppendLine("clip_name,keyframe_time,mapping_index,sprite_name,sprite_collection,sprite_path_id,resolution,crop_files");
             foreach (UnityAnimationResourceIndexClip clip in document.clips)
             {
                 if (clip.keyframes == null) continue;
                 foreach (UnityAnimationResourceIndexKeyframe frame in clip.keyframes)
                 {
-                    string spriteKey = frame.sprite_key == null ? "" : string.Join(":", frame.sprite_key);
+                    string spriteCollection = frame.sprite_key == null || frame.sprite_key.Length < 1 ? "" : frame.sprite_key[0];\n                    string spritePathId = frame.sprite_key == null || frame.sprite_key.Length < 2 ? "" : frame.sprite_key[1];
                     List<string> cropFiles = new List<string>();
                     if (frame.sprite_key != null && clip.sprite_objects != null)
                     {
                         foreach (UnityAnimationResourceIndexSpriteObject sprite in clip.sprite_objects)
                         {
-                            if (sprite.sprite_key == null || string.Join(":", sprite.sprite_key) != spriteKey || sprite.assets == null) continue;
+                            if (sprite.sprite_key == null || sprite.sprite_key.Length != frame.sprite_key.Length ||\n                                sprite.sprite_key[0] != spriteCollection || sprite.sprite_key[1] != spritePathId || sprite.assets == null) continue;
                             foreach (UnityAnimationResourceIndexAsset asset in sprite.assets)
                                 if (!string.IsNullOrEmpty(asset.crop_file) && asset.crop_status == "cropped")
                                     cropFiles.Add(asset.crop_file);
                         }
                     }
                     csv.AppendLine(Csv(clip.clip_name) + "," + frame.time.ToString(CultureInfo.InvariantCulture) + "," + frame.mapping_index.ToString(CultureInfo.InvariantCulture) + "," +
-                        Csv(frame.sprite_name) + "," + Csv(spriteKey) + "," + Csv(frame.resolution) + "," +
+                        Csv(frame.sprite_name) + "," + Csv(spriteCollection) + "," + Csv(spritePathId) + "," + Csv(frame.resolution) + "," +
                         Csv(string.Join(";", cropFiles.ToArray())));
                 }
             }
