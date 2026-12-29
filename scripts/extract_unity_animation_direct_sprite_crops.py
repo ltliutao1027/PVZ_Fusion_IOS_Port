@@ -14,7 +14,7 @@ OUT_DIR = Path("work/direct-sprite-crops")
 def identity(file_name, path_id):
     if not file_name or path_id in (None, "", 0, "0"):
         return None
-    return (str(file_name).replace("\\\\", "/").casefold(), str(path_id))
+    return (str(file_name).replace("\\", "/").casefold(), str(path_id))
 
 def safe(value):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value or "unnamed")).strip("_") or "unnamed"
