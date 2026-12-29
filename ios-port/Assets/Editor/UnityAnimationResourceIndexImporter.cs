@@ -313,6 +313,18 @@ namespace PVZFusion.IOSPort.Editor
                 if (clip == null) return "clips array contains a null entry at index " + clipIndex + ".";
                 if (string.IsNullOrWhiteSpace(clip.clip_name))
                     return "clips array contains an entry without clip_name at index " + clipIndex + ".";
+                if (clip.binding_evidence != null)
+                {
+                    for (int evidenceIndex = 0; evidenceIndex < clip.binding_evidence.Length; evidenceIndex++)
+                    {
+                        UnityAnimationResourceIndexBindingEvidence evidence = clip.binding_evidence[evidenceIndex];
+                        if (evidence == null)
+                            return "Clip " + clip.clip_name + " contains a null binding evidence entry at index " + evidenceIndex + ".";
+                        if (evidence.generic_binding_index < 0 || evidence.mapping_index < 0)
+                            return "Clip " + clip.clip_name + " contains a negative binding evidence index at index " + evidenceIndex + ".";
+                    }
+                }
+
                 if (clip.keyframes == null) continue;
 
                 observedKeyframeCount += clip.keyframes.Length;
