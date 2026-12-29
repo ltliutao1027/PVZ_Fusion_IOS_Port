@@ -100,6 +100,9 @@ jobs:
       - name: Test exact Texture2D to Sprite crop linkage behavior
         run: python3 -m unittest scripts/test_texture_sprite_crop_linkage.py -v
 
+      - name: Test animation-bound direct Sprite texture identity behavior
+        run: python3 -m unittest scripts/test_unity_direct_sprite_texture_refs.py -v
+
       - name: Verify legacy scene save-once lifecycle contracts
         run: python3 scripts/test_legacy_scene_lifecycle_contracts.py
 
