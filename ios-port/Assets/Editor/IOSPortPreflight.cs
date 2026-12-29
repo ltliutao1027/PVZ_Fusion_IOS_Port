@@ -16,6 +16,7 @@ namespace PVZFusion.IOSPort.Editor
     {
         private static readonly string[] RequiredFiles =
         {
+            "Assets/Editor/UnityAnimationResourceIndexImporter.cs",
             "Assets/Scripts/Compatibility/LegacySceneLifecycleBridge.cs",
             "Assets/Scripts/Compatibility/LegacySceneLifetimeHost.cs",
             "Assets/Scenes/Main.unity",
