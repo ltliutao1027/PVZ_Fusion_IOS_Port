@@ -41,6 +41,17 @@ These manager contracts are **new port architecture**, not recovered original me
 
 The data DTOs match inspected exported samples: leveldata uses `prePlant` and `zombiesToAppear`; IZ mode has a separate `plants` / `zombietTypes` schema; evolution stages use string `plantType` names and numeric combat fields. The fusion recipe DTO matches the serialized `PlantFusionRecipes` object and its 23 recovered recipes. Its recovered field tooltips identify `incoming` as the plant held by the player, `existing` as the plant replaced in the cell, and `unordered` as allowing those two inputs to be swapped. `PVZPlantFusionService` therefore previews and commits only an explicitly selected existing plant against that recipe; it does not guess inventory or sun-cost rules. Numeric plant IDs and enum names are grounded in the recovered IL2CPP enum. Unity's built-in JsonUtility is used to avoid introducing an unverified package dependency. These loaders/indexes, grid model, fusion service, placement catalog and fusion target resolver are not yet Unity-compiled or gameplay-tested. Native-body findings for Board plant registration, grid occupancy, fusion target lookup, support/normal layer lookup and repair eligibility are recorded in `docs/NEWPVZ_GRID_AND_PLANT_RUNTIME.md`.
 
+## Animation resource index handoff
+
+The Unity asset-analysis workflow emits `unity-animation-resource-index.json` using exact serialized Sprite object identity (normalized collection + PathID); Sprite names are descriptive only and are never join keys. The report currently records clip/keyframe links, direct texture crops, exact packed Atlas Sprite links, and Animator state-to-motion evidence. Unmatched Sprite objects remain explicitly unresolved.
+
+To hand the generated report into this scaffold:
+1. In the Unity Editor, use `PVZ Fusion iOS > Import Animation Resource Index` and select the workflow artifact's `unity-animation-resource-index.json`.
+2. Use `PVZ Fusion iOS > Validate Imported Animation Resource Index` to check schema version, exact-identity policy, clip/state-motion counts, and crop-coverage arithmetic.
+3. The validated report is copied to `Assets/StreamingAssets/UnityAnimationResourceIndex.json`.
+
+This importer is a data handoff and consistency validator only. It does not instantiate AnimatorControllers, restore original SpriteRenderer bindings, or establish runtime visual parity. Scene generator integration and Unity Editor compilation remain pending.
+
 ## Current blockers
 
 The original export did not recover Unity `.unity` scene files, `.prefab` files, C# source, or managed assemblies. The two expected scene paths are therefore placeholders in the required build layout, not recovered scenes. The original game logic and native Android libraries also still need iOS-compatible implementations.
