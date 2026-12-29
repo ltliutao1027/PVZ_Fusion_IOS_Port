@@ -19,7 +19,11 @@ required_contracts = (
     "frame.sprite_key[1] == \"0\"",
     "GetImportedIndexValidation",
     "Export Animation Evidence CSV",
-    "sprite_collection,sprite_path_id",\n    "sprite.sprite_key.Length != frame.sprite_key.Length",\n    "sprite.sprite_key[0] != spriteCollection",\n    "sprite.sprite_key[1] != spritePathId",\n    "CultureInfo.InvariantCulture",
+    "sprite_collection,sprite_path_id",
+    "sprite.sprite_key.Length != frame.sprite_key.Length",
+    "sprite.sprite_key[0] != spriteCollection",
+    "sprite.sprite_key[1] != spritePathId",
+    "CultureInfo.InvariantCulture",
 )
 for contract in required_contracts:
     if contract not in source:
