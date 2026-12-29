@@ -35,6 +35,37 @@ def ref_key(value):
                 value.get("m_PathID", value.get("path_id"))))
 
 
+def classify_animated_sprite_crop_status(sprite_ids, direct_by_sprite, atlas_by_sprite):
+    """Count each animated Sprite identity exactly once by its crop outcome."""
+    counts = Counter()
+    for sprite_id in sprite_ids:
+        linked_assets = list(direct_by_sprite.get(sprite_id, []))
+        linked_assets.extend(atlas_by_sprite.get(sprite_id, []))
+        if not linked_assets:
+            counts["no_crop_link"] += 1
+            continue
+        statuses = set()
+        has_crop = False
+        for asset in linked_assets:
+            if "atlas_file" in asset:
+                status = asset.get("crop_status")
+                crop_file = asset.get("crop_file")
+            else:
+                status = asset.get("status")
+                crop_file = asset.get("output_file") if status == "cropped_direct_texture" else None
+            if crop_file:
+                has_crop = True
+            else:
+                statuses.add(str(status or "crop_status_missing"))
+        if has_crop:
+            counts["has_crop"] += 1
+        else:
+            # A Sprite may have several failed crop routes. Keep the distinct
+            # reasons together so each Sprite contributes to exactly one bucket.
+            counts["crop_unavailable:" + "|".join(sorted(statuses))] += 1
+    return dict(sorted(counts.items()))
+
+
 def build_index():
     direct = load(DIRECT)
     atlas = load(ATLAS)
@@ -148,30 +179,10 @@ def build_index():
     atlas_count = sum(len(v) for v in atlas_by_sprite.values())
     all_keys = set(direct_by_sprite) | set(atlas_by_sprite)
     matched = sum(1 for k in sprite_key_counts if k in all_keys)
-    # Explain coverage gaps per unique animated Sprite identity instead of
-    # collapsing every missing crop into one undifferentiated number.
-    crop_status_counts = Counter()
-    for sprite_id in sprite_key_counts:
-        linked_assets = []
-        linked_assets.extend(direct_by_sprite.get(sprite_id, []))
-        linked_assets.extend(atlas_by_sprite.get(sprite_id, []))
-        if not linked_assets:
-            crop_status_counts["no_crop_link"] += 1
-            continue
-        crop_files = []
-        for asset in linked_assets:
-            if "atlas_file" in asset:
-                crop_status = asset.get("crop_status")
-                crop_file = asset.get("crop_file")
-            else:
-                crop_status = asset.get("status")
-                crop_file = asset.get("output_file") if crop_status == "cropped_direct_texture" else None
-            if crop_file:
-                crop_files.append(crop_file)
-            else:
-                crop_status_counts[str(crop_status or "crop_status_missing")] += 1
-        if crop_files:
-            crop_status_counts["has_crop"] += 1
+    # Each unique animated Sprite identity contributes to exactly one bucket.
+    crop_status_counts = classify_animated_sprite_crop_status(
+        sprite_key_counts, direct_by_sprite, atlas_by_sprite
+    )
     report = {
         "schema_version": 1,
         "identity_policy": "Exact serialized Sprite object identity (normalized collection + PathID); no name-only joins.",
@@ -181,7 +192,7 @@ def build_index():
             "unique_animated_sprite_object_count": len(sprite_key_counts),
             "animated_sprite_objects_with_crop": matched,
             "animated_sprite_objects_without_crop": len(sprite_key_counts) - matched,
-            "animated_sprite_crop_status_counts": dict(sorted(crop_status_counts.items())),
+            "animated_sprite_crop_status_counts": crop_status_counts,
             "direct_sprite_crop_records": direct_count,
             "exact_atlas_sprite_crop_records": atlas_count,
             "binding_evidence_rows": len(binding_rows),
