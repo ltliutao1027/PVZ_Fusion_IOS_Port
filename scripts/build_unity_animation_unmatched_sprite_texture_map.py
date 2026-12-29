@@ -66,6 +66,9 @@ def main():
     animated = {}
     for clip in animation.get("clips", []):
         for item in clip.get("sprite_objects", []):
+            # Only map Sprite identities that have no usable direct or atlas crop yet.
+            if any(asset.get("crop_file") for asset in item.get("assets", []) if isinstance(asset, dict)):
+                continue
             sk = item.get("sprite_key")
             if isinstance(sk, list) and len(sk) == 2:
                 key = identity(sk[0], sk[1])
