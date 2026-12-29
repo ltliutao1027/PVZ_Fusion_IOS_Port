@@ -237,6 +237,37 @@ namespace PVZFusion.IOSPort.Editor
             if (summary.state_motion_links != document.state_motion_links.Length)
                 return "summary.state_motion_links does not match state_motion_links array length.";
 
+            int observedKeyframeCount = 0;
+            for (int clipIndex = 0; clipIndex < document.clips.Length; clipIndex++)
+            {
+                UnityAnimationResourceIndexClip clip = document.clips[clipIndex];
+                if (clip == null) return "clips array contains a null entry at index " + clipIndex + ".";
+                if (string.IsNullOrWhiteSpace(clip.clip_name))
+                    return "clips array contains an entry without clip_name at index " + clipIndex + ".";
+                if (clip.keyframes == null) continue;
+
+                observedKeyframeCount += clip.keyframes.Length;
+                for (int frameIndex = 0; frameIndex < clip.keyframes.Length; frameIndex++)
+                {
+                    UnityAnimationResourceIndexKeyframe frame = clip.keyframes[frameIndex];
+                    if (frame == null)
+                        return "Clip " + clip.clip_name + " contains a null keyframe at index " + frameIndex + ".";
+                    if (float.IsNaN(frame.time) || float.IsInfinity(frame.time) || frame.time < 0f)
+                        return "Clip " + clip.clip_name + " contains an invalid keyframe time at index " + frameIndex + ".";
+                    if (frame.mapping_index < 0)
+                        return "Clip " + clip.clip_name + " contains a negative mapping_index at index " + frameIndex + ".";
+                    if (frame.sprite_key != null &&
+                        (frame.sprite_key.Length != 2 ||
+                         string.IsNullOrWhiteSpace(frame.sprite_key[0]) ||
+                         string.IsNullOrWhiteSpace(frame.sprite_key[1]) ||
+                         frame.sprite_key[1] == "0"))
+                        return "Clip " + clip.clip_name + " contains a malformed exact Sprite identity at keyframe " + frameIndex + ".";
+                }
+            }
+
+            if (observedKeyframeCount != summary.streamed_sprite_keyframe_count)
+                return "summary.streamed_sprite_keyframe_count does not match total clip keyframes.";
+
             return null;
         }
     }
