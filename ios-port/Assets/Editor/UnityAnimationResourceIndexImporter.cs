@@ -228,7 +228,7 @@ namespace PVZFusion.IOSPort.Editor
             File.WriteAllText(output, csv.ToString(), new UTF8Encoding(true));
             AssetDatabase.Refresh();
             Debug.Log("[PVZ iOS] Binding path evidence CSV exported: " + output +
-                + ". Paths and hierarchy coverage are serialized candidates, not confirmed runtime renderer assignments.");
+                ". Paths and hierarchy coverage are serialized candidates, not confirmed runtime renderer assignments.");
         }
         private static string Csv(string value)
         {
