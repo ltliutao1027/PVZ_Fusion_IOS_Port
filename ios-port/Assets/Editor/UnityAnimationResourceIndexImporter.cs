@@ -39,6 +39,7 @@ namespace PVZFusion.IOSPort.Editor
         public string clip_name;
         public UnityAnimationResourceIndexKeyframe[] keyframes;
         public UnityAnimationResourceIndexSpriteObject[] sprite_objects;
+        public UnityAnimationResourceIndexBindingEvidence[] binding_evidence;
     }
 
     [Serializable]
@@ -73,6 +74,24 @@ namespace PVZFusion.IOSPort.Editor
         public string controller;
         public string state;
         public string clip_name;
+    }
+
+    [Serializable]
+    internal sealed class UnityAnimationResourceIndexBindingEvidence
+    {
+        public string controller;
+        public string state;
+        public string animator_path_id;
+        public string animator_game_object_name;
+        public float hierarchy_coverage;
+        public int generic_binding_index;
+        public int path_hash;
+        public string[] candidate_relative_paths;
+        public string[] candidate_component_types;
+        public int mapping_index;
+        public string initial_sprite_name;
+        public string[] initial_sprite_object_key;
+        public string initial_resolution;
     }
 
     /// <summary>
