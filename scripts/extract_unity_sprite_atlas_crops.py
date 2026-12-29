@@ -5,7 +5,8 @@ from pathlib import Path
 import json
 import re
 
-from PIL import Image, ImageDraw\nfrom unity_sprite_crop_linkage import build_texture_index, resolve_texture, validate_crop_link
+from PIL import Image, ImageDraw
+from unity_sprite_crop_linkage import build_texture_index, resolve_texture, validate_crop_link
 
 ATLAS_REPORT = Path("unity-sprite-atlas-map-report.json")
 RAW_REPORT = Path("unity-texture2d-raw-extraction-report.json")
