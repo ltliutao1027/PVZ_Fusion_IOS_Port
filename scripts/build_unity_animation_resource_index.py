@@ -160,7 +160,7 @@ def build_index():
             continue
         crop_files = []
         for asset in linked_assets:
-            if asset.get("kind") == "atlas":
+            if "atlas_file" in asset:
                 crop_status = asset.get("crop_status")
                 crop_file = asset.get("crop_file")
             else:
