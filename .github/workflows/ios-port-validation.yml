@@ -85,6 +85,9 @@ jobs:
       - name: Verify scene UI and Animator resource dependency inventory
         run: python3 scripts/test_scene_resource_dependency_inventory.py
 
+      - name: Verify Unity animation resource index importer integrity contracts
+        run: python3 scripts/test_unity_animation_resource_index_importer.py
+
       - name: Verify SpriteAtlas exact identity and confidence-tier mapping
         run: python3 scripts/test_sprite_atlas_identity_contracts.py
 
