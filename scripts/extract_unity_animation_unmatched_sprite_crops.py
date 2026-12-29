@@ -26,7 +26,10 @@ def crop_bounds(rect, width, height):
     right, top = round(x + w), round(y + h)
     if min(left, bottom) < 0 or right <= left or top <= bottom or right > width or top > height:
         raise ValueError("Sprite rect is outside decoded Texture2D bounds")
-    return (left, height - top, right, height - bottom)
+    # UnityPy-decoded Texture2D PNGs preserve the serialized Sprite Rect row origin.
+    # Visual comparison against source atlases shows that flipping y here selects
+    # unrelated/transparent pixels for many sprites; use rect y directly as PNG rows.
+    return (left, bottom, right, top)
 
 def main():
     for path in (MAP, RAW):
@@ -74,8 +77,8 @@ def main():
                 item.update(status="cropped_unmatched_sprite", source_texture_png=str(png),
                     output_file=str(target), source_dimensions=list(image.size),
                     crop_bounds_top_left=list(bounds), output_dimensions=list(crop.size),
-                    coordinate_conversion="Unity bottom-left Rect to PIL top-left crop",
-                    orientation="preserved after coordinate-origin conversion; visual review required")
+                    coordinate_conversion="serialized Sprite Rect y mapped directly to UnityPy-decoded PNG rows",
+                    orientation="source-texture visual spot checks support direct y mapping; broader visual review required")
         except Exception as exc:
             item.update(status="crop_error", error=f"{type(exc).__name__}: {str(exc)[:300]}")
         counts[item["status"]] += 1
@@ -86,7 +89,8 @@ def main():
         "status_counts": dict(counts), "sprite_records": rows,
         "limitations": [
             "Crop coordinates use the serialized Sprite Rect and exact Texture2D PPtr.",
-            "The pipeline verifies bounds and dimensions, but representative visual orientation and alpha still require inspection.",
+            "Sprite Rect y is applied directly to UnityPy-decoded PNG rows; this was corrected after visual comparison exposed transparent/wrong-region crops with vertical flipping.",
+            "Representative visual orientation, alpha semantics, and all animation frames still require broader review.",
             "This crop report is separate from SpriteAtlas and direct Sprite crop reports.",
         ],
     }
