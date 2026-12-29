@@ -21,6 +21,7 @@ required_contracts = (
     'Import Recovered Animation Sprite Crops',
     "OpenFolderPanel",
     "Path.IsPathRooted(relative)",
+    "Replace('\\\\', '/')",
     'relative.Contains("../")',
     "File.Exists(source)",
     "Assets/RecoveredAnimationSprites",
