@@ -18,6 +18,7 @@ on:
       - 'scripts/test_extract_unity_animation_unmatched_sprite_crops.py'
       - 'scripts/audit_unity_animation_binding_candidates.py'
       - 'scripts/test_audit_unity_animation_binding_candidates.py'
+      - 'scripts/analyze_unity_raw_object_index.py'
   workflow_dispatch:
     inputs:
       release_tag:
