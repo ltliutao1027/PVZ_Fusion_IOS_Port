@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Audit serialized Unity animation binding evidence without assigning runtime curves.
 
-A row can become a reviewable candidate only when it has one hierarchy path,
-one component type, a valid mapping index, and an exact Sprite identity pair.
-Even then, Unity Editor/runtime confirmation is still required.
+A review candidate needs one hierarchy path, exactly one render-target component
+(SpriteRenderer or UnityEngine.UI.Image), a valid mapping index, and an exact
+Sprite identity pair. Transform may coexist with the render component; it is
+not itself a Sprite rendering target. Unity Editor confirmation is still needed.
 """
 from collections import Counter
 from pathlib import Path
@@ -11,6 +12,7 @@ import json
 
 INPUT = Path("unity-animation-resource-index.json")
 OUT = Path("unity-animation-binding-candidate-audit.json")
+RENDER_TARGET_TYPES = {"SpriteRenderer", "UnityEngine.UI.Image", "Image"}
 
 
 def string_values(value):
@@ -46,6 +48,7 @@ def audit_binding_evidence(document):
                 continue
             paths = string_values(evidence.get("candidate_relative_paths"))
             component_types = string_values(evidence.get("candidate_component_types"))
+            render_targets = [t for t in component_types if t in RENDER_TARGET_TYPES]
             sprite_key = evidence.get("initial_sprite_object_key")
             mapping_index = evidence.get("mapping_index")
             valid_mapping = isinstance(mapping_index, int) and not isinstance(mapping_index, bool) and mapping_index >= 0
@@ -54,8 +57,8 @@ def audit_binding_evidence(document):
             reasons = []
             if len(paths) != 1:
                 reasons.append("hierarchy_path_not_unique")
-            if len(component_types) != 1:
-                reasons.append("component_type_not_unique")
+            if len(render_targets) != 1:
+                reasons.append("render_target_component_not_unique_or_missing")
             if not valid_mapping:
                 reasons.append("mapping_index_invalid")
             if not valid_identity:
@@ -73,6 +76,7 @@ def audit_binding_evidence(document):
                 "path_hash": evidence.get("path_hash"),
                 "candidate_relative_paths": paths,
                 "candidate_component_types": component_types,
+                "candidate_render_target_types": render_targets,
                 "mapping_index": mapping_index,
                 "initial_sprite_object_key": sprite_key,
                 "initial_sprite_name": evidence.get("initial_sprite_name"),
@@ -83,8 +87,8 @@ def audit_binding_evidence(document):
             })
 
     return {
-        "schema_version": 1,
-        "policy": "Exact Sprite identity and unique serialized path/type evidence are required for a review candidate; CRC32/path-hash matches are not proof.",
+        "schema_version": 2,
+        "policy": "Exact Sprite identity, one hierarchy path, and exactly one SpriteRenderer or UI Image render target are required; Transform may coexist but is not a render target; CRC32/path-hash matches are not proof.",
         "summary": {
             "binding_evidence_rows": len(rows),
             "candidate_status_counts": dict(sorted(status_counts.items()))
