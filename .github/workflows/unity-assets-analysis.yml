@@ -113,6 +113,9 @@ jobs:
           python3 -m pip install --disable-pip-version-check TypeTreeGeneratorAPI
 
       - name: Preflight IL2CPP-backed MonoBehaviour TypeTree generator
+        # UnityPy's native TypeTree backend can segfault on unsupported IL2CPP types.
+        # This is diagnostic only; the downstream analyzer has raw-header fallbacks.
+        continue-on-error: true
         run: |
           python3 - <<'PY'
           from pathlib import Path
