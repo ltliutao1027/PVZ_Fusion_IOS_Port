@@ -237,114 +237,26 @@ objects=list(env.objects)
 typetree_generator_status={"enabled":False,"unity_version":None,"error":None}
 # The workflow extracts the matching Android IL2CPP binary and metadata before
 # this pass. Use them to synthesize stripped MonoBehaviour TypeTrees.
+# Do not initialize UnityPy's IL2CPP TypeTreeGenerator in this process.
+# Both raw and JSON node-export APIs have triggered native SIGSEGVs on this
+# bundle. This indexer only needs the canonical MonoBehaviour header to retain
+# GameObject/MonoScript pointers; richer custom fields are handled by the
+# independent AssetsTools.NET/Cpp2IL pipeline.
 try:
-    from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
-    from UnityPy.helpers.TypeTreeNode import TypeTreeNode
-    if objects:
-        unity_version = safe_name(getattr(objects[0].assets_file, "unity_version", ""))
-        il2cpp_path = Path("work/il2cpp-input/libil2cpp.so")
-        metadata_path = Path("work/il2cpp-input/global-metadata.dat")
-        if il2cpp_path.is_file() and metadata_path.is_file():
-            generator = TypeTreeGenerator(unity_version)
-            generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes())
-            # Keep UnityPy's canonical MonoBehaviour header nodes. Some generated
-            # backends mark m_GameObject/m_Script alignment differently, shifting
-            # the script PPtr and corrupting every following serialized field.
-            header_alignment_patch = {"enabled":False,"error":None}
-            generator_node_diagnostics = {
-                "raw_api_failure_count": 0,
-                "json_fallback_success_count": 0,
-                "json_fallback_failure_count": 0,
-                "samples": [],
-            }
-            # Never call the native raw-node export here: on this APK it can
-            # terminate the Python process with SIGSEGV, which cannot be caught
-            # by the exception fallback below. The JSON API is managed and gives
-            # us the same serialized node fields needed by the indexer.
-            def get_nodes_from_json(assembly, fullname):
-                try:
-                    json_method = getattr(generator, "get_nodes_as_json", None)
-                    if not callable(json_method):
-                        raise RuntimeError("get_nodes_as_json is unavailable")
-                    payload = json_method(assembly, fullname)
-                    nodes = generator_nodes_from_json(payload)
-                    generator_node_diagnostics["json_fallback_success_count"] += 1
-                    if len(generator_node_diagnostics["samples"]) < 20:
-                        generator_node_diagnostics["samples"].append({
-                            "assembly": safe_name(assembly),
-                            "class": safe_name(fullname),
-                            "node_count": len(nodes),
-                            "node_export": "json_only",
-                        })
-                    return nodes
-                except Exception as json_exc:
-                    generator_node_diagnostics["json_fallback_failure_count"] += 1
-                    if len(generator_node_diagnostics["samples"]) < 20:
-                        generator_node_diagnostics["samples"].append({
-                            "assembly": safe_name(assembly),
-                            "class": safe_name(fullname),
-                            "json_error": type(json_exc).__name__ + ": " + safe_name(json_exc)[:400],
-                            "node_export": "failed",
-                        })
-                    raise RuntimeError(
-                        "TypeTreeGenerator JSON node export failed: "
-                        + type(json_exc).__name__ + ": " + safe_name(json_exc)[:400]
-                    ) from json_exc
-            generator.get_nodes = get_nodes_from_json
-            try:
-                header_object = next(obj for obj in objects
-                                     if safe_name(getattr(getattr(obj,"type",None),"name",None)) == "MonoBehaviour")
-                base_header_node = header_object._get_typetree_node()
-                original_get_nodes_up = generator.get_nodes_up
-                def get_nodes_up_with_canonical_header(assembly, fullname):
-                    generated_node = original_get_nodes_up(assembly, fullname)
-                    base_children = list(base_header_node.m_Children)
-                    generated_children = list(generated_node.m_Children)
-                    expected_header = ["m_GameObject", "m_Enabled", "m_Script", "m_Name"]
-                    base_header_names = [node.m_Name for node in base_children[:4]]
-                    generated_header_names = [node.m_Name for node in generated_children[:4]]
-                    if base_header_names != expected_header:
-                        raise ValueError("Unexpected canonical MonoBehaviour header: " + repr(base_header_names))
-                    if generated_header_names != expected_header:
-                        raise ValueError("Unexpected generated MonoBehaviour header: " + repr(generated_header_names))
-                    base_name_index = next(i for i,node in enumerate(base_children) if node.m_Name == "m_Name")
-                    generated_name_index = next(i for i,node in enumerate(generated_children) if node.m_Name == "m_Name")
-                    # TypeTreeGeneratorAPI currently returns a flat tree whose first
-                    # node can be level 1. Reusing that root makes UnityPy's raw-node
-                    # dumper reject the tree ("failed to dump nodes raw"). Rebuild
-                    # the root from UnityPy's canonical MonoBehaviour node instead.
-                    merged_children = (
-                        base_children[:base_name_index + 1]
-                        + generated_children[generated_name_index + 1:]
-                    )
-                    root = TypeTreeNode(
-                        base_header_node.m_Level,
-                        base_header_node.m_Type,
-                        base_header_node.m_Name,
-                        0,
-                        0,
-                        m_MetaFlag=base_header_node.m_MetaFlag,
-                        m_Children=merged_children,
-                        m_Index=base_header_node.m_Index,
-                    )
-                    generator.cache[(assembly, fullname)] = root
-                    return root
-                generator.get_nodes_up = get_nodes_up_with_canonical_header
-                header_alignment_patch["enabled"] = True
-            except Exception as exc:
-                header_alignment_patch["error"] = type(exc).__name__ + ": " + safe_name(exc)[:300]
-            env.typetree_generator = generator
-            typetree_generator_status.update({
-                "enabled":True,"unity_version":unity_version,
-                "header_alignment_patch":header_alignment_patch,
-                "node_export_diagnostics":generator_node_diagnostics
-            })
-        else:
-            typetree_generator_status.update({"error":"matching IL2CPP binary or metadata is unavailable"})
-    else:
-        typetree_generator_status.update({"error":"Unity environment contains no objects"})
+    header_object = next(obj for obj in objects
+                         if safe_name(getattr(getattr(obj, "type", None), "name", None)) == "MonoBehaviour")
+    base_header_node = header_object._get_typetree_node()
+    typetree_generator_status.update({
+        "enabled": False,
+        "unity_version": safe_name(getattr(header_object.assets_file, "unity_version", "")),
+        "error": "disabled_after_native_generator_sigsegv; canonical_header_fallback_only",
+    })
 except Exception as exc:
-    typetree_generator_status.update({"error":type(exc).__name__ + ": " + safe_name(exc)[:400]})
+    typetree_generator_status.update({
+        "error": "canonical MonoBehaviour header unavailable: "
+                 + type(exc).__name__ + ": " + safe_name(exc)[:400]
+    })
+
 type_counts=Counter()
 file_counts=Counter()
 targets=[]
