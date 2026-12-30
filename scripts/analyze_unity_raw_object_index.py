@@ -257,44 +257,40 @@ try:
                 "json_fallback_failure_count": 0,
                 "samples": [],
             }
-            original_get_nodes = generator.get_nodes
-            def get_nodes_with_json_fallback(assembly, fullname):
+            # Never call the native raw-node export here: on this APK it can
+            # terminate the Python process with SIGSEGV, which cannot be caught
+            # by the exception fallback below. The JSON API is managed and gives
+            # us the same serialized node fields needed by the indexer.
+            def get_nodes_from_json(assembly, fullname):
                 try:
-                    return original_get_nodes(assembly, fullname)
-                except Exception as raw_exc:
-                    generator_node_diagnostics["raw_api_failure_count"] += 1
-                    try:
-                        json_method = getattr(generator, "get_nodes_as_json", None)
-                        if not callable(json_method):
-                            raise RuntimeError("get_nodes_as_json is unavailable")
-                        payload = json_method(assembly, fullname)
-                        nodes = generator_nodes_from_json(payload)
-                        generator_node_diagnostics["json_fallback_success_count"] += 1
-                        if len(generator_node_diagnostics["samples"]) < 20:
-                            generator_node_diagnostics["samples"].append({
-                                "assembly": safe_name(assembly),
-                                "class": safe_name(fullname),
-                                "node_count": len(nodes),
-                                "raw_error": type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:240],
-                                "json_fallback": "success",
-                            })
-                        return nodes
-                    except Exception as json_exc:
-                        generator_node_diagnostics["json_fallback_failure_count"] += 1
-                        if len(generator_node_diagnostics["samples"]) < 20:
-                            generator_node_diagnostics["samples"].append({
-                                "assembly": safe_name(assembly),
-                                "class": safe_name(fullname),
-                                "raw_error": type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:240],
-                                "json_error": type(json_exc).__name__ + ": " + safe_name(json_exc)[:400],
-                                "json_fallback": "failed",
-                            })
-                        raise RuntimeError(
-                            "TypeTreeGenerator raw and JSON node export both failed: "
-                            + type(raw_exc).__name__ + ": " + safe_name(raw_exc)[:180]
-                            + " | JSON: " + type(json_exc).__name__ + ": " + safe_name(json_exc)[:240]
-                        ) from json_exc
-            generator.get_nodes = get_nodes_with_json_fallback
+                    json_method = getattr(generator, "get_nodes_as_json", None)
+                    if not callable(json_method):
+                        raise RuntimeError("get_nodes_as_json is unavailable")
+                    payload = json_method(assembly, fullname)
+                    nodes = generator_nodes_from_json(payload)
+                    generator_node_diagnostics["json_fallback_success_count"] += 1
+                    if len(generator_node_diagnostics["samples"]) < 20:
+                        generator_node_diagnostics["samples"].append({
+                            "assembly": safe_name(assembly),
+                            "class": safe_name(fullname),
+                            "node_count": len(nodes),
+                            "node_export": "json_only",
+                        })
+                    return nodes
+                except Exception as json_exc:
+                    generator_node_diagnostics["json_fallback_failure_count"] += 1
+                    if len(generator_node_diagnostics["samples"]) < 20:
+                        generator_node_diagnostics["samples"].append({
+                            "assembly": safe_name(assembly),
+                            "class": safe_name(fullname),
+                            "json_error": type(json_exc).__name__ + ": " + safe_name(json_exc)[:400],
+                            "node_export": "failed",
+                        })
+                    raise RuntimeError(
+                        "TypeTreeGenerator JSON node export failed: "
+                        + type(json_exc).__name__ + ": " + safe_name(json_exc)[:400]
+                    ) from json_exc
+            generator.get_nodes = get_nodes_from_json
             try:
                 header_object = next(obj for obj in objects
                                      if safe_name(getattr(getattr(obj,"type",None),"name",None)) == "MonoBehaviour")
