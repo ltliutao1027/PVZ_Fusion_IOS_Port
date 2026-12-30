@@ -59,10 +59,10 @@ assert '"direct_component_mono_behaviour_read_mode_counts":direct_component_mono
 
 assert 'key not in base_header_fields and key != "object_reader"' in source, "UnityPy reader internals must not be classified as serialized custom fields"
 
-assert 'from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator' in source, "MonoBehaviour TypeTree generator must be wired"
-assert 'generator.load_il2cpp(il2cpp_path.read_bytes(), metadata_path.read_bytes())' in source, "Generator must load the matching Android IL2CPP binary and metadata"
-assert 'env.typetree_generator = generator' in source, "Generated TypeTrees must be attached to the Unity environment"
 assert '"typetree_generator":typetree_generator_status' in source, "Generator availability and failures must be reported"
+assert "disabled_after_native_generator_sigsegv" in source, "Raw indexer must isolate itself from the crashing native TypeTree generator"
+assert "base_header_node = header_object._get_typetree_node()" in source, "Canonical MonoBehaviour header fallback must remain available"
+assert "canonical_header_fallback_only" in source, "Raw indexer must report its conservative header-only mode"
 assert '"typetree_error": safe_name(first_error)' in source, "Per-object TypeTree failures must be retained"
 assert 'active_generator = env.typetree_generator' in source and 'env.typetree_generator = None' in source, "Failed generated reads must retry the canonical base header without the generator"
 assert 'first_error_traceback = traceback.format_exc()' in source, "Generated TypeTree failures must retain a diagnostic traceback"
@@ -104,8 +104,4 @@ assert "il2cpp_declared_fields_including_bases" in schema_indexer
 assert '"native_offsets_are_serialized_offsets": False' in schema_indexer
 assert "SerializeField" in schema_indexer and "SerializeReference" in schema_indexer
 
-assert "def generator_nodes_from_json(payload):" in source, "JSON node export fallback parser is missing"
-assert "original_get_nodes(assembly, fullname)" in source, "Raw TypeTree node export must remain the primary path"
-assert 'getattr(generator, "get_nodes_as_json", None)' in source, "JSON node export must be used when raw marshalling fails"
-assert '"json_fallback_success_count"' in source and '"json_fallback_failure_count"' in source
 assert '"typetree_node_export_diagnostics"' in source, "The raw-vs-JSON TypeTree export result must be reported"
